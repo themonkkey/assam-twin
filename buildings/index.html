@@ -9,7 +9,7 @@
   :root { --bg: #0f1216; --panel: rgba(15,18,22,.9); --fg: #e8eaed; --muted: #9aa0a6; --line: #2c323a; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 13px/1.45 system-ui, sans-serif; overflow: hidden; }
   canvas { display: block; }
-  .panel { position: absolute; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .panel { position: absolute; z-index: 3; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
   #info { top: 12px; left: 12px; width: 300px; max-height: calc(100vh - 40px); overflow: auto; }
   #info h1 { font-size: 15px; margin: 0 0 2px; } #info .sub { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
   .tag { display: inline-block; font-size: 10px; letter-spacing: .05em; background: #6b4a00; color: #ffd27a; border-radius: 3px; padding: 1px 5px; margin-left: 6px; vertical-align: 2px; }
@@ -20,10 +20,21 @@
   .seg button.on { background: #e8eaed; color: #111; }
   .stats { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin-top: 8px; font-variant-numeric: tabular-nums; }
   .stats b { text-align: right; } .stats .h { grid-column: 1 / -1; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin-top: 6px; }
-  #legend { bottom: 12px; left: 12px; font-size: 12px; }
+  #legend { top: 12px; right: 12px; font-size: 12px; max-width: 260px; }
   .sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -2px; }
-  #src { bottom: 12px; right: 12px; max-width: 420px; font-size: 11px; color: var(--muted); }
+  #src { bottom: 12px; right: 12px; max-width: 420px; max-height: 50vh; overflow: auto; font-size: 11px; color: var(--muted); }
+  #src summary { cursor: pointer; color: var(--fg); font-weight: 600; }
   #tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; display: none; }
+  .tog { display: flex; gap: 10px; margin-top: 6px; } .tog label { margin: 0; gap: 4px; align-items: center; color: var(--fg); }
+  .lbl { pointer-events: auto; font: 600 11px system-ui; color: #fff; background: rgba(20,24,30,.78); border-radius: 4px; padding: 2px 6px 2px 3px; white-space: nowrap; transform: translateY(-14px); }
+  .lbl i { font-style: normal; display: inline-block; min-width: 15px; height: 15px; line-height: 15px; text-align: center; border-radius: 3px; margin-right: 4px; color: #fff; font-size: 10px; }
+  .lbl.wet { outline: 2px solid #eb5757; } .lbl.small { font-weight: 500; font-size: 10px; opacity: .9; }
+  .vlab { font: 700 14px system-ui; color: #fff; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0,0,0,.6); white-space: nowrap; letter-spacing: .02em; text-align: center; pointer-events: none; }
+  .vlab small { display: block; font: 500 10px system-ui; opacity: .85; } .vlab.town { font-size: 18px; text-transform: uppercase; letter-spacing: .12em; }
+  #drone { bottom: 12px; left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--muted); text-align: center; padding: 6px 10px; }
+  #drone b { color: var(--fg); } #omkar canvas, #ildas canvas { width: 100%; height: 90px; display: block; margin-top: 4px; }
+  #omkar .h, #ildas .h { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin-top: 8px; display: block; }
+  #omkar .note, #ildas .note { color: var(--muted); font-size: 11px; margin-top: 3px; }
   a { color: #8ab4f8; text-decoration: none; font-size: 12px; }
   @media (max-width: 640px) { #info { width: calc(100% - 50px); max-height: 46vh; } #src, #legend { display: none; } }
 </style>
@@ -38,13 +49,18 @@
   <div class="sub" id="sub"></div>
   <select id="win"></select>
   <a id="back" href="#">&larr; Back to the district model</a>
-  <div class="seg" id="lookSeg"><button data-v="real" class="on">Water view</button><button data-v="impact">Flood impact</button></div>
+  <div class="seg" id="lookSeg"><button data-v="real" class="on">Water view</button><button data-v="impact">Flood impact</button><button data-v="depth">Depth map</button></div>
   <label>Water level vs observed <span id="dv">0.0 m</span></label>
   <input id="delta" type="range" min="-1" max="3" step="0.1" value="0">
   <label>Vertical exaggeration <span id="vv">2x</span></label>
   <input id="vert" type="range" min="1" max="5" step="0.5" value="2">
+  <div class="seg" id="groundSeg"><button data-v="sat" class="on">Ground: satellite</button><button data-v="lc">Land cover</button></div>
+  <div class="tog"><label><input type="checkbox" id="tTrees" checked> Trees</label><label><input type="checkbox" id="tLab" checked> Names</label><label><input type="checkbox" id="tVil" checked> Village lines</label></div>
   <div class="stats" id="stats"></div>
+  <div id="omkar"></div>
+  <div id="ildas"></div>
 </div>
+<div id="drone" class="panel"><b>Drone</b> <span id="alt"></span><br>W A S D move · Q / E down / up · arrows turn / tilt · Shift fast · click map first</div>
 <div id="legend" class="panel"></div>
 <div id="src" class="panel"></div>
 <div id="tip"></div>
@@ -52,11 +68,15 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { CSS2DRenderer, CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
 
 const qs = new URLSearchParams(location.search);
 const IDX = (await (await fetch("data/index.json")).json()).windows;
 const FILE = IDX.some(w => w.file === qs.get("d")) ? qs.get("d") : IDX[0].file;
 const D = await (await fetch(`data/${FILE}.json`)).json();
+const OM = await fetch(`data/${FILE}_omkar.json`).then(r => r.ok ? r.json() : null).catch(() => null);  // src/sim25d_omkar.py
+const IL = await fetch(`data/${FILE}_ildas.json`).then(r => r.ok ? r.json() : null).catch(() => null);  // src/sim25d_ildas.py
+const C = await fetch(`data/${FILE}_ctx.json`).then(r => r.ok ? r.json() : null).catch(() => null);   // src/sim25d_context.py
 const $ = id => document.getElementById(id);
 $("win").innerHTML = IDX.map(w => `<option value="${w.file}" ${w.file === FILE ? "selected" : ""}>${w.label}</option>`).join("");
 $("win").onchange = e => { location.search = "?d=" + e.target.value; };
@@ -87,6 +107,8 @@ const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixel
 renderer.setSize(innerWidth, innerHeight); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 document.body.prepend(renderer.domElement);
+const labelR = new CSS2DRenderer(); labelR.setSize(innerWidth, innerHeight);
+Object.assign(labelR.domElement.style, { position: "absolute", top: "0", left: "0", pointerEvents: "none", zIndex: "1" }); document.body.insertBefore(labelR.domElement, renderer.domElement.nextSibling);
 const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xb9cbd9, 2500, 8000);
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 2, 20000);
 const controls = new OrbitControls(camera, renderer.domElement); controls.maxPolarAngle = Math.PI * .47; controls.enableDamping = true;
@@ -94,7 +116,7 @@ const hemi = new THREE.HemisphereLight(0xdfe9f3, 0x4a4237, 1.2); scene.add(hemi)
 const sun = new THREE.DirectionalLight(0xfff3e0, 2.4); sun.position.set(SIZE_X / 2 - 1400, 1800, SIZE_Y / 2 + 900); sun.castShadow = true;
 Object.assign(sun.shadow.camera, { left: -2000, right: 2000, top: 2000, bottom: -2000, near: 100, far: 6000 }); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004;
 sun.target.position.set(SIZE_X / 2, 0, SIZE_Y / 2); scene.add(sun, sun.target);
-const U = { uV: { value: 2 }, uZ0: { value: Z0 }, uImpact: { value: 0 }, uNight: { value: 0 }, uTime: { value: 0 } };
+const U = { uV: { value: 2 }, uZ0: { value: Z0 }, uImpact: { value: 0 }, uDepthMap: { value: 0 }, uNight: { value: 0 }, uTime: { value: 0 } };
 
 // ---- terrain (Sentinel-2 image draped)
 const terrGeo = new THREE.PlaneGeometry(SIZE_X, SIZE_Y, GC - 1, GR - 1); terrGeo.rotateX(-Math.PI / 2);
@@ -109,7 +131,7 @@ waterMat.onBeforeCompile = s => {
   s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aDepth; varying float vDepth; varying vec3 vW;")
     .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvDepth = aDepth; vW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
   s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
-uniform float uTime, uNight; varying float vDepth; varying vec3 vW;
+uniform float uTime, uNight, uDepthMap; varying float vDepth; varying vec3 vW;
 float wv(vec2 p, vec2 d, float f, float sp) { return sin(dot(p, d) * f + uTime * sp); }`)
     .replace("#include <color_fragment>", `#include <color_fragment>
 float dd = clamp(vDepth / 2.5, 0.0, 1.0);
@@ -117,7 +139,11 @@ vec3 shallow = vec3(0.22, 0.30, 0.28), deep = vec3(0.05, 0.11, 0.15);
 vec3 wc = mix(shallow, deep, dd);
 float fr = pow(1.0 - clamp(normalize(cameraPosition - vW).y, 0.0, 1.0), 5.0);
 diffuseColor.rgb = mix(wc, vec3(0.62, 0.70, 0.78), fr * 0.3);
-diffuseColor.a = smoothstep(0.0, 0.06, vDepth) * mix(0.86, 0.97, dd);`)
+diffuseColor.a = smoothstep(0.0, 0.06, vDepth) * mix(0.86, 0.97, dd);
+if (uDepthMap > 0.5) {                                   // banded depth (same bands as the legend)
+  vec3 b = vDepth < 0.5 ? vec3(.62,.85,.95) : vDepth < 1.0 ? vec3(.35,.66,.88) : vDepth < 2.0 ? vec3(.16,.42,.75) : vDepth < 3.0 ? vec3(.12,.22,.58) : vec3(.25,.07,.42);
+  diffuseColor.rgb = b; diffuseColor.a = smoothstep(0.0, 0.06, vDepth) * 0.92;
+}`)
     .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
 vec2 p = vW.xz;
 float gx = cos(dot(p, vec2(.8,.6)) * .9 + uTime * 1.3) * .8 * .9 + cos(dot(p, vec2(-.4,.9)) * 1.7 + uTime * 1.9) * -.4 * .5 + cos(p.x * 3.1 + uTime * 2.7) * .25;
@@ -149,6 +175,9 @@ uniform float uV, uZ0, uImpact, uNight; varying vec3 vPaint, vRoof, vImp, vW, vN
 float wall = 1.0 - step(0.6, abs(vNw.y));
 float zm = vW.y / uV + uZ0, above = zm - vInfo.x, hgt = vInfo.y, wl = vInfo.w;
 vec3 col = mix(vRoof, vPaint, wall);
+if (wall > 0.5) {                                        // lighting only: contact shadow at the wall foot + darker band under the roof edge
+  col *= mix(0.66, 1.0, smoothstep(0.0, 2.5, above)) * (1.0 - 0.16 * smoothstep(hgt - 0.45, hgt - 0.08, above));
+} else col *= 1.05;
 if (wall > 0.5) {
   float wet = step(zm, wl);
   col = mix(col, col * vec3(.48, .44, .36), wet);                      // wall below the water level at this building
@@ -161,7 +190,7 @@ let bmesh = null, ranges = [], delta = 0;
 
 // ---- roads + rail: ribbons draped on the ground, coloured by water depth in impact view
 const ROADC = { motorway: [0x3a3d42, 1], trunk: [0x3a3d42, 1], primary: [0x45484d, 1], secondary: [0x55585c, 1], tertiary: [0x6b6a66, 1], residential: [0x8b8478, 0], other: [0x8b8478, 0], track: [0x9a8a6a, 0] };
-let roadMesh = null, roadSegs = [], railMesh = null, lampPts = null, lampPos = [];
+let vergeMesh = null, parapetMesh = null, roadMesh = null, roadSegs = [], railMesh = null, lampPts = null, lampPos = [];
 
 function ribbon(p, w, yOff, densify = 8) {
   const pos = [], mids = [];
@@ -179,24 +208,147 @@ function ribbon(p, w, yOff, densify = 8) {
   return { pos, mids };
 }
 
+// road width: OSM width tag, else lanes x 3.5 m (IRC lane width), else a class default (assumption, listed on the page)
+const RW = { motorway: 10, trunk: 9, primary: 7, secondary: 7, tertiary: 5.5, unclassified: 4, residential: 4, living_street: 3.5, service: 3, track: 3, road: 4, path: 1.5, footway: 1.5, cycleway: 2 };
+const PAVED = new Set(["paved", "asphalt", "concrete", "concrete:plates", "paving_stones", "sett", "chipseal"]);
+const UNPAVED = new Set(["unpaved", "dirt", "earth", "ground", "gravel", "fine_gravel", "compacted", "mud", "sand", "grass", "pebblestone"]);
+const roadWidth = r => { const w = parseFloat(r.w); if (w > 0 && w < 40) return [w, "tag"]; const l = parseInt(r.l); if (l > 0) return [l * 3.5, "lanes"];
+  return [RW[r.c.replace("_link", "")] || 4, "default"]; };
+const roadColor = r => PAVED.has(r.s) ? (r.s.startsWith("concrete") ? 0x9c9a94 : 0x4b4e53) : UNPAVED.has(r.s) ? 0x9a8463 : null;
+let roadStat = { tag: 0, lanes: 0, default: 0, surf: 0, n: 0 };
 function buildRoads() {
-  for (const m of [roadMesh, railMesh, lampPts]) if (m) { scene.remove(m); m.geometry.dispose(); }
-  const pos = []; roadSegs = []; lampPos = [];
-  for (const r of D.roads || []) {
-    const [hex] = ROADC[r.c] || ROADC.other, { pos: p, mids } = ribbon(r.p, Math.max(3, r.w || 4), 0.35);
+  for (const m of [roadMesh, railMesh, lampPts, vergeMesh, parapetMesh]) if (m) { scene.remove(m); m.geometry.dispose(); }
+  const pos = [], verge = [], para = []; roadSegs = []; lampPos = []; roadStat = { tag: 0, lanes: 0, default: 0, surf: 0, n: 0 };
+  const src = C ? C.osm.roads.slice().sort((a, b) => roadWidth(a)[0] - roadWidth(b)[0]) : (D.roads || []);
+  src.forEach((r, k) => {
+    const [w, how] = C ? roadWidth(r) : [Math.max(3, r.w || 4), "default"]; roadStat[how]++; roadStat.n++;
+    const sc = C ? roadColor(r) : null; if (sc !== null) roadStat.surf++;
+    const yo = 0.3 + w * 0.01 + (r.b ? 0.5 : 0), hex = sc ?? (r.b ? 0xb3ada2 : (ROADC[r.c] || ROADC.other)[0]), base = new THREE.Color(hex), major = (ROADC[r.c] || ROADC.other)[1];
+    const { pos: p, mids } = ribbon(r.p, w, yo); let i0 = pos.length / 3;
     for (const v of p) pos.push(v);
-    for (const [x, y, L] of mids) roadSegs.push({ x, y, L, base: new THREE.Color(hex), major: (ROADC[r.c] || ROADC.other)[1] });
-  }
+    for (const [x, y, L] of mids) { roadSegs.push({ x, y, L, base, major, i0, n: 6 }); i0 += 6; }
+    // round joints at each OSM vertex so bends have no gaps (same colour logic as the road)
+    const V = U.uV.value;
+    for (let i = 2; i < r.p.length - 2; i += 2) {
+      const x = r.p[i], y = r.p[i + 1], z = (sample(ground, x, y) - Z0) * V + yo, j0 = pos.length / 3;
+      for (let t = 0; t < 10; t++) { const a0 = t / 10 * 6.2832, a1 = (t + 1) / 10 * 6.2832;
+        pos.push(x, z, SIZE_Y - y, x + Math.cos(a1) * w / 2, z, SIZE_Y - y - Math.sin(a1) * w / 2, x + Math.cos(a0) * w / 2, z, SIZE_Y - y - Math.sin(a0) * w / 2); }
+      roadSegs.push({ x, y, L: 0, base, major, i0: j0, n: 30 });
+    }
+    // verge: a darker earth strip 0.7 m each side of paved roads (display; edges read better from above)
+    if (w >= 3.5 && !r.b) for (const v of ribbon(r.p, w + 1.4, yo - 0.12).pos) verge.push(v);
+    // bridge (OSM bridge=yes): parapet walls 0.9 m high along both edges
+    if (r.b) for (const sd of [-1, 1]) { const P = r.p;
+      for (let i = 0; i < P.length - 2; i += 2) { const dx = P[i + 2] - P[i], dy = P[i + 3] - P[i + 1], L = Math.hypot(dx, dy) || 1, ox = -dy / L * w / 2 * sd, oy = dx / L * w / 2 * sd;
+        const a = [P[i] + ox, P[i + 1] + oy], b = [P[i + 2] + ox, P[i + 3] + oy], za = (sample(ground, ...a) - Z0) * V + yo, zb = (sample(ground, ...b) - Z0) * V + yo, hh = 0.9 * V;
+        para.push(a[0], za, SIZE_Y - a[1], b[0], zb, SIZE_Y - b[1], a[0], za + hh, SIZE_Y - a[1], b[0], zb, SIZE_Y - b[1], b[0], zb + hh, SIZE_Y - b[1], a[0], za + hh, SIZE_Y - a[1]); } }
+  });
+  const mkS = (arr, col, off) => { const gg = new THREE.BufferGeometry(); gg.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3)); gg.computeVertexNormals();
+    const mm = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ color: col, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: off })); mm.receiveShadow = true; scene.add(mm); return mm; };
+  vergeMesh = mkS(verge, 0x6f6553, -1); parapetMesh = mkS(para, 0xc9c4b9, 0); parapetMesh.castShadow = true;
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3)); g.computeVertexNormals();
-  roadMesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2 }));
+  roadMesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, polygonOffset: true, polygonOffsetFactor: -2 }));
   roadMesh.receiveShadow = true; scene.add(roadMesh);
-  const rp = []; for (const r of D.rail || []) for (const v of ribbon(r.p, 3, 0.45).pos) rp.push(v);
-  const rg = new THREE.BufferGeometry(); rg.setAttribute("position", new THREE.Float32BufferAttribute(rp, 3)); rg.computeVertexNormals();
-  railMesh = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: 0x4a3b30, roughness: .9 })); scene.add(railMesh);
+  // rail: ballast bed + two steel rails at Indian Railways broad gauge (1,676 mm); platforms as concrete strips
+  const bal = [], st = [], pl = [];
+  for (const r of (C ? C.osm.rail : D.rail) || []) {
+    if (r.c === "platform") { for (const v of ribbon(r.p, 4, 0.5).pos) pl.push(v); continue; }
+    for (const v of ribbon(r.p, 3.2, 0.4).pos) bal.push(v);
+    const P = r.p; for (const s of [-0.838, 0.838]) {                        // offset polyline sideways by half the gauge
+      const q = []; for (let i = 0; i < P.length; i += 2) { const j = Math.min(i + 2, P.length - 2), h = Math.max(i - 2, 0), dx = P[j] - P[h], dy = P[j + 1] - P[h + 1], L = Math.hypot(dx, dy) || 1;
+        q.push(P[i] - dy / L * s, P[i + 1] + dx / L * s); }
+      for (const v of ribbon(q, 0.12, 0.62).pos) st.push(v);
+    }
+  }
+  const mk = (arr, col, rough, metal = 0) => { const gg = new THREE.BufferGeometry(); gg.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3)); gg.computeVertexNormals();
+    const mm = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ color: col, roughness: rough, metalness: metal, polygonOffset: true, polygonOffsetFactor: -3 })); mm.receiveShadow = true; return mm; };
+  railMesh = new THREE.Group(); railMesh.geometry = { dispose() { railMesh.children.forEach(c => c.geometry.dispose()); } };
+  railMesh.add(mk(bal, 0x6d655c, 1), mk(st, 0xb8bcc2, .35, .8), mk(pl, 0xa8a49c, .9)); scene.add(railMesh);
 }
 
+// ---- trees: one crown per Meta/WRI 1 m canopy-height peak; crown width + tree height are data, the crown shape is a display choice
+let treeG = null;
+function buildTrees() {
+  if (treeG) { scene.remove(treeG); treeG.children.forEach(m => m.geometry.dispose()); treeG = null; }
+  const T = C?.trees?.xyhr; if (!T) return;
+  const n = T.length / 4, V = U.uV.value, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
+  const crownGeo = new THREE.IcosahedronGeometry(1, 1), trunkGeo = new THREE.CylinderGeometry(.6, 1, 1, 5); trunkGeo.translate(0, .5, 0);
+  const crown = new THREE.InstancedMesh(crownGeo, new THREE.MeshStandardMaterial({ roughness: .95, flatShading: true }), n);
+  const trunk = new THREE.InstancedMesh(trunkGeo, new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 1 }), n);
+  for (let i = 0; i < n; i++) {
+    const x = T[i * 4], y = T[i * 4 + 1], h = T[i * 4 + 2], r = Math.max(T[i * 4 + 3], 1), base = (sample(ground, x, y) - Z0) * V;
+    const ch = Math.min(h * .65, r * 1.8), top = base + h * V;                         // crown depth: up to 65% of height
+    p.set(x, top - ch / 2 * V, SIZE_Y - y); s.set(r, ch / 2 * V, r); m4.compose(p, q, s); crown.setMatrixAt(i, m4);
+    const th = (h - ch * .6) * V, tr = Math.min(.08 * r + .1, .45); p.set(x, base, SIZE_Y - y); s.set(tr, th, tr); m4.compose(p, q, s); trunk.setMatrixAt(i, m4);
+    const k = hash(i * 7.3 + x * .01); col.setHSL(.27 + k * .06, .38 + k * .12, .2 + (h > 15 ? .02 : .06) + k * .06); crown.setColorAt(i, col);
+  }
+  crown.castShadow = crown.receiveShadow = trunk.castShadow = true;
+  treeG = new THREE.Group(); treeG.add(trunk, crown); treeG.visible = $("tTrees").checked; scene.add(treeG);
+}
+
+// ---- names: OSM facilities + place names, Census 2011 village names + outlines
+const POIS = { hospital: ["H", "#d93025", "Hospital"], clinic: ["+", "#e8710a", "Clinic / doctor"], pharmacy: ["Rx", "#e8710a", "Pharmacy"],
+  school: ["S", "#1a73e8", "School"], college: ["C", "#1a73e8", "College"], police: ["P", "#3c4043", "Police"], fire: ["F", "#c5221f", "Fire station"],
+  post: ["@", "#9334e6", "Post office"], bank: ["₹", "#188038", "Bank / ATM"], govt: ["G", "#5f6368", "Government office"], market: ["M", "#b06000", "Market"],
+  fuel: ["⛽", "#b06000", "Fuel"], worship: ["W", "#7b5e00", "Place of worship"], bus: ["B", "#0b8043", "Bus stand / stop"], rail: ["R", "#3949ab", "Railway station"],
+  power: ["⚡", "#f9ab00", "Power substation / plant"], water: ["~", "#1967d2", "Water works"], sport: ["◎", "#188038", "Stadium"], shelter: ["⌂", "#c5221f", "Shelter"] };
+const MINOR = new Set(["clinic", "pharmacy", "bank", "fuel", "worship"]);
+let labG = null, vilG = null, labels = [];
+function buildLabels() {
+  for (const g of [labG, vilG]) if (g) { scene.remove(g); g.traverse(o => { if (o.element) o.element.remove(); if (o.geometry) o.geometry.dispose(); }); }
+  labG = new THREE.Group(); vilG = new THREE.Group(); labels = []; if (!C) return;
+  const V = U.uV.value, zAt = (x, y) => (sample(ground, x, y) - Z0) * V;
+  const add = (el, x, y, lift, maxD, poi) => { const o = new CSS2DObject(el); o.position.set(x, zAt(x, y) + lift, SIZE_Y - y); labG.add(o); labels.push({ o, el, maxD, poi }); };
+  for (const p of C.osm.pois) {
+    const [ic, cc, nm] = POIS[p.c] || ["•", "#5f6368", p.c], el = document.createElement("div");
+    el.className = "lbl" + (MINOR.has(p.c) ? " small" : ""); el.innerHTML = `<i style="background:${cc}">${ic}</i>${p.n || nm}`;
+    el.title = `${nm} (OpenStreetMap)`; add(el, p.x, p.y, 6, MINOR.has(p.c) ? 900 : 4000, p);
+  }
+  for (const v of C.villages || []) {
+    const el = document.createElement("div"), town = /\((MB|CT)\)/.test(v.n || "");
+    el.className = "vlab" + (/\(MB\)/.test(v.n || "") ? " town" : "");
+    el.innerHTML = `${(v.n || "").replace(/\s*\((MB|CT)\)/, "")}<small>${/\(MB\)/.test(v.n) ? "Municipal board" : /\(CT\)/.test(v.n) ? "Census town" : "Village"}${v.hh ? " · " + v.hh.toLocaleString("en-IN") + " households" : ""}${v.share < .95 ? " · part" : ""}</small>`;
+    add(el, v.x, v.y, 40, 9000, null);
+    for (const ring of v.rings) {                                              // outline draped on the ground, densified every 15 m
+      const pts = [];
+      for (let i = 0; i < ring.length - 2; i += 2) { const x0 = ring[i], y0 = ring[i + 1], x1 = ring[i + 2], y1 = ring[i + 3], k = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 15));
+        for (let j = 0; j < k; j++) { const x = x0 + (x1 - x0) * j / k, y = y0 + (y1 - y0) * j / k; pts.push(new THREE.Vector3(x, zAt(x, y) + 1.2, SIZE_Y - y)); } }
+      vilG.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .55 })));
+    }
+  }
+  for (const r of C.osm.roads) if (r.n && r.p.length >= 8 && !labels.some(l => l.road === r.n)) {   // one label per named road, at its middle vertex
+    const k = Math.floor(r.p.length / 4) * 2, el = document.createElement("div"); el.className = "lbl small"; el.style.background = "rgba(60,60,60,.7)"; el.textContent = r.n;
+    add(el, r.p[k], r.p[k + 1], 3, 1500, null); labels[labels.length - 1].road = r.n;
+  }
+  labG.visible = $("tLab").checked; vilG.visible = $("tVil").checked; scene.add(labG, vilG);
+}
+
+// ---- land cover texture (our Sentinel-2 model, 30 m)
+const LCC = { 0: "#6f6f6f", 1: "#9ccc3c", 2: "#e5c35c", 3: "#22622a", 4: "#a3b87a", 5: "#c2786a", 6: "#3f7fc0" };
+let satTex = null, lcTex = null;
+if (C?.lc) {
+  const [h, w] = C.lc.shape, cv = document.createElement("canvas"); cv.width = w; cv.height = h; const cx = cv.getContext("2d");
+  for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) { cx.fillStyle = LCC[C.lc.grid[r * w + c]] || "#000"; cx.fillRect(c, h - 1 - r, 1, 1); }
+  lcTex = new THREE.CanvasTexture(cv); lcTex.colorSpace = THREE.SRGBColorSpace; lcTex.magFilter = THREE.NearestFilter;
+}
+
+// buildings that hold an OSM facility (point inside the footprint, else nearest centre within 15 m) take its colour
+const inPoly = (P, x, y) => { let k = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j];
+  if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) k = !k; } return k; };
+let facDone = false, nFac = 0;
+function markFacilities() {
+  if (facDone || !C) return; facDone = true;
+  for (const p of C.osm.pois) {
+    if (MINOR.has(p.c) && p.c !== "fuel") continue;
+    const near = blds.filter(b => Math.abs(b.cx - p.x) < 60 && Math.abs(b.cy - p.y) < 60);
+    let hit = near.find(b => inPoly(b.pts, p.x, p.y));
+    if (!hit) { const n = near.map(b => [Math.hypot(b.cx - p.x, b.cy - p.y), b]).sort((a, b) => a[0] - b[0])[0]; if (n && n[0] < 15) hit = n[1]; }
+    if (hit && !hit.fac) { hit.fac = (POIS[p.c] || [, "#5f6368"])[1]; hit.facName = p.n || POIS[p.c]?.[2]; nFac++; }
+  }
+}
 function buildBuildings() {
+  markFacilities();
   if (bmesh) { scene.remove(bmesh); bmesh.geometry.dispose(); }
   const geos = []; ranges = []; let start = 0; const V = U.uV.value, c = new THREE.Color(), r = new THREE.Color();
   for (const b of blds) {
@@ -205,6 +357,7 @@ function buildBuildings() {
     g.rotateX(-Math.PI / 2); g.translate(0, (b.base - Z0) * V, SIZE_Y); g = g.index ? g.toNonIndexed() : g;
     const n = g.attributes.position.count;
     c.setHex(0xe4e0d8); r.setHex(0xcfcbc3);
+    if (b.fac) { c.lerp(new THREE.Color(b.fac), .5); r.lerp(new THREE.Color(b.fac), .62); }
     const P = new Float32Array(n * 3), R = new Float32Array(n * 3), I = new Float32Array(n * 4);
     for (let j = 0; j < n; j++) { P.set([c.r, c.g, c.b], j * 3); R.set([r.r, r.g, r.b], j * 3); I.set([b.base, b.h, b.seed, -999], j * 4); }
     g.setAttribute("aPaint", new THREE.BufferAttribute(P, 3)); g.setAttribute("aRoof", new THREE.BufferAttribute(R, 3));
@@ -243,36 +396,66 @@ function update() {
       const d = Math.max(0, sample(level, s.x, s.y) + delta - sample(ground, s.x, s.y)); s.d = d; km += s.L;
       if (d > 0.05) kmWet += s.L; if (d >= IMPASSABLE) kmBad += s.L;
       const cc = U.uImpact.value ? (d >= IMPASSABLE ? bad : d > 0.05 ? w : dry) : s.base;
-      for (let j = i * 6; j < i * 6 + 6; j++) col.setXYZ(j, cc.r, cc.g, cc.b);
+      for (let j = s.i0; j < s.i0 + s.n; j++) col.setXYZ(j, cc.r, cc.g, cc.b);
     });
     col.needsUpdate = true;
   }
-  const wet = blds.length - cnt[0];
-  $("stats").innerHTML = `<span class="h">Buildings</span><span>In view</span><b>${blds.length}</b><span>With water</span><b>${wet}</b>` +
+  const wetF = [];
+  for (const l of labels) if (l.poi) { const p = l.poi, d = Math.max(0, sample(level, p.x, p.y) + delta - sample(ground, p.x, p.y)); l.el.classList.toggle("wet", d > 0.05);
+    l.el.title = `${(POIS[p.c] || [, , p.c])[2]} (OpenStreetMap) · water ${d.toFixed(2)} m (MODEL)`; if (d > 0.05) wetF.push([p, d]); }
+  const nF = labels.filter(l => l.poi && !MINOR.has(l.poi.c)).length;
+  const wet = blds.length - cnt[0], band = [0, 0, 0, 0, 0];
+  for (let i = 0; i < GR * GC; i++) { if (perm[i]) continue; const d = level[i] + delta - ground[i]; if (d > 0.05) band[d < .5 ? 0 : d < 1 ? 1 : d < 2 ? 2 : d < 3 ? 3 : 4] += RES * RES / 1e6; }
+  $("stats").innerHTML = `<span class="h">Flood depth (MODEL, 30 m)</span>` + DBANDS.map((b, i) => `<span>&nbsp;&nbsp;${b[0]}</span><b>${band[i].toFixed(2)} km&sup2;</b>`).join("") +
+    `<span>&nbsp;&nbsp;River / permanent water</span><b>${(perm.reduce((a, b) => a + b, 0) * RES * RES / 1e6).toFixed(2)} km&sup2;</b>` +
+    `<span class="h">Buildings</span><span>In view</span><b>${blds.length}</b><span>With water</span><b>${wet}</b>` +
     CLASSES.slice(1).map((k, i) => `<span>&nbsp;&nbsp;${k.name}</span><b>${cnt[i + 1]}</b>`).join("") +
     (km ? `<span class="h">Roads (OSM)</span><span>Mapped</span><b>${(km / 1000).toFixed(1)} km</b><span>Under water</span><b>${(kmWet / 1000).toFixed(1)} km</b><span>&nbsp;&nbsp;Impassable (&ge; 30 cm)</span><b>${(kmBad / 1000).toFixed(1)} km</b>`
-        : `<span class="h">Roads</span><span>None mapped in OSM here</span><b>-</b>`);
+        : `<span class="h">Roads</span><span>None mapped in OSM here</span><b>-</b>`) +
+    (C ? `<span class="h">Facilities (OSM)</span><span>Mapped here</span><b>${C.osm.pois.length}</b><span>With water</span><b>${wetF.length}</b>` +
+      wetF.sort((a, b) => b[1] - a[1]).slice(0, 6).map(([p, d]) => `<span>&nbsp;&nbsp;${p.n || POIS[p.c]?.[2] || p.c}</span><b>${d.toFixed(1)} m</b>`).join("") : "") +
+    (C?.trees ? `<span class="h">Trees (Meta 1 m canopy)</span><span>Crowns</span><b>${C.trees.n.toLocaleString("en-IN")}</b><span>Canopy &ge; 3 m</span><b>${Math.round(C.trees.canopy_share * 100)}%</b>` : "") +
+    (C?.lc ? `<span class="h">Land cover ${C.lc.year} (MODEL)</span>` + [1, 2, 3, 5, 6].map(k => `<span>&nbsp;&nbsp;${C.lc.classes[k]}</span><b>${Math.round(C.lc.share[C.lc.classes[k]] * 100)}%</b>`).join("") : "");
 }
-function buildAll() { buildTerrain(); buildBuildings(); buildRoads(); update(); }
+const DBANDS = [["< 0.5 m", "#9ed9f2"], ["0.5 - 1 m", "#59a8e0"], ["1 - 2 m", "#296bbf"], ["2 - 3 m", "#1f3894"], ["> 3 m", "#40126b"]];
+function buildAll() { buildTerrain(); buildBuildings(); buildRoads(); buildTrees(); buildLabels(); update(); }
 
+const SKY = (() => { const cv = document.createElement("canvas"); cv.width = 2; cv.height = 256; const x = cv.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0, "#6f9cc7"); g.addColorStop(.55, "#a9c3da"); g.addColorStop(1, "#c3d2de"); x.fillStyle = g; x.fillRect(0, 0, 2, 256);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })();
 // ---- look: real vs impact, day vs night
 function setLook() {
   const impact = U.uImpact.value;
-  scene.background = new THREE.Color(0xb9cbd9); scene.fog.color.copy(scene.background);
+  scene.background = SKY; scene.fog.color.set(0xc3d2de);
   $("legend").innerHTML = impact ? CLASSES.map(k => `<div><span class="sw" style="background:#${k.col.toString(16).padStart(6, "0")}"></span>${k.name}</div>`).join("") +
       `<div style="margin-top:4px"><span class="sw" style="background:#eb5757"></span>Road impassable (&ge; 30 cm)</div><div><span class="sw" style="background:#f2c94c"></span>Road with water</div>`
     : `<div><span class="sw" style="background:#2f4a4a"></span>Floodwater, darker = deeper (modelled depth)</div><div><span class="sw" style="background:#6e6a5f"></span>Wall below the water level</div>`;
+  if (U.uDepthMap.value) $("legend").innerHTML = `<div style="color:var(--muted)">Flood depth 18 Jun 2022 (MODEL)</div>` + DBANDS.map(b => `<div><span class="sw" style="background:${b[1]}"></span>${b[0]}</div>`).join("") +
+    `<div style="color:var(--muted);margin-top:4px;max-width:220px">Sentinel-1 radar water + FwDET depth on FABDEM 30 m; hover the ground for the depth at a point</div>`;
+  if (lcTex && terrMat.map === lcTex) $("legend").innerHTML += `<div style="margin-top:6px;color:var(--muted)">Land cover ${C.lc.year} (MODEL, 30 m)</div>` +
+    [1, 2, 3, 4, 5, 6].map(k => `<div><span class="sw" style="background:${LCC[k]}"></span>${C.lc.classes[k]}</div>`).join("");
+  if (C) $("legend").innerHTML += `<div style="margin-top:6px"><span class="sw" style="background:#fff;outline:2px solid #eb5757"></span>Facility with water (MODEL)</div>` +
+    (nFac ? `<div><span class="sw" style="background:#d98a84"></span>Building holding an OSM facility (${nFac}), tinted by type</div>` : "");
+  if (OM) $("legend").innerHTML += `<div style="margin-top:6px;color:var(--muted)">GloFAS river cell (Omkar method)</div>` + OMC.map((c, i) => `<div><span class="sw" style="background:${c}"></span>${OMN[i]}</div>`).join("");
   update();
 }
 const seg = (id, fn) => $(id).querySelectorAll("button").forEach(b => b.onclick = () => { $(id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); fn(b.dataset.v); });
-seg("lookSeg", v => { U.uImpact.value = v === "impact" ? 1 : 0; setLook(); });
+seg("lookSeg", v => { U.uImpact.value = v === "impact" ? 1 : 0; U.uDepthMap.value = v === "depth" ? 1 : 0; setLook(); });
+seg("groundSeg", v => { if (!satTex) satTex = terrMat.map; terrMat.map = v === "lc" && lcTex ? lcTex : satTex; terrMat.needsUpdate = true; setLook(); });
+if (!lcTex) $("groundSeg").style.display = "none";
+$("tTrees").onchange = e => { if (treeG) treeG.visible = e.target.checked; };
+$("tLab").onchange = () => {};                                                  // read every frame in the render loop
+$("tVil").onchange = e => { if (vilG) vilG.visible = e.target.checked; };
 
 // ---- UI text
 $("title").innerHTML = `${D.name}, ${D.date}<span class="tag">MODEL</span>`;
 $("sub").textContent = `${(SIZE_X / 1000).toFixed(1)} x ${(SIZE_Y / 1000).toFixed(1)} km around ${D.lonlat_sw[1].toFixed(3)}N ${D.lonlat_sw[0].toFixed(3)}E (SW corner)`;
 const nG = blds.filter(b => b.src === 1).length;
-$("src").textContent = D.sources + ` Heights here: ${nG} of ${blds.length} measured by Google Open Buildings 2.5D Temporal (2022, 4 m), the rest estimated. Roads and rail: OpenStreetMap. Image: ${D.texture_source || "district texture"}. ` +
-  "Assumptions (no data): floors = depth / 3 m; building floor at ground level (plinth height unknown); water carried up to 300 m from radar-seen water; slider = bathtub (no flow); road impassable at 30 cm (US NWS: 12 inches of moving water can carry away most cars). Water colour is a display choice; its shade follows the modelled depth.";
+const setSrc = () => $("src").innerHTML = "<details><summary>Sources and assumptions</summary>" + D.sources + ` Heights here: ${nG} of ${blds.length} measured by Google Open Buildings 2.5D Temporal (2022, 4 m), the rest estimated. Roads and rail: OpenStreetMap. Image: ${D.texture_source || "district texture"}. ` +
+  "Assumptions (no data): floors = depth / 3 m; building floor at ground level (plinth height unknown); water carried up to 300 m from radar-seen water; slider = bathtub (no flow); road impassable at 30 cm (US NWS: 12 inches of moving water can carry away most cars). Water colour is a display choice; its shade follows the modelled depth." +
+  (OM ? ` | ${OM.source}` : "") + (IL ? ` | ${IL.source} ${IL.note}` : "") + (C ? ` | ${Object.values(C.sources).join(". ")}. Display choices (no data): building shading (darker wall foot and roof edge) is lighting only; a building takes a facility colour when an OSM facility point lies in it or within 15 m; earth verge 0.7 m beside roads and rounded joints at bends; bridge parapets 0.9 m on OSM bridge=yes; tree crown drawn as a rounded shape on a trunk (height and width from the canopy data, colour shade varied for look); ` +
+    `road width from OSM width or lanes x 3.5 m where tagged, else a class default (${roadStat.default} of ${roadStat.n} roads here); road colour from the OSM surface tag (${roadStat.surf} of ${roadStat.n} tagged), else by class; rail at broad gauge 1,676 mm. ` +
+    `Not in OpenStreetMap here, so not shown: bus stand, schools, power lines. Village names and lines are Census 2011 boundaries.` : "") + "</details>";
 $("delta").oninput = e => { delta = +e.target.value; $("dv").textContent = (delta >= 0 ? "+" : "") + delta.toFixed(1) + " m"; update(); };
 $("vert").oninput = e => { U.uV.value = +e.target.value; $("vv").textContent = U.uV.value + "x"; buildAll(); };
 
@@ -280,14 +463,123 @@ const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 renderer.domElement.addEventListener("pointermove", e => {
   mouse.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1); ray.setFromCamera(mouse, camera);
   const hit = bmesh && ray.intersectObject(bmesh)[0];
-  if (!hit) { $("tip").style.display = "none"; return; }
+  if (!hit) {
+    const g = ray.intersectObject(terr)[0];
+    if (!g) { $("tip").style.display = "none"; return; }
+    const x = g.point.x, y = SIZE_Y - g.point.z, wl = sample(level, x, y) + delta, gz = sample(ground, x, y), d = Math.max(0, wl - gz);
+    const pi = Math.min(GR - 1, Math.max(0, Math.floor(y / RES))) * GC + Math.min(GC - 1, Math.max(0, Math.floor(x / RES)));
+    const lcName = C?.lc ? C.lc.classes[C.lc.grid[Math.min(C.lc.shape[0] - 1, Math.floor(y / 30)) * C.lc.shape[1] + Math.min(C.lc.shape[1] - 1, Math.floor(x / 30))]] : null;
+    $("tip").style.display = "block"; $("tip").style.left = e.clientX + 12 + "px"; $("tip").style.top = e.clientY + 12 + "px";
+    $("tip").innerHTML = (perm[pi] ? "River / permanent water" : d > 0.05 ? `Flood depth <b>${d.toFixed(2)} m</b> (MODEL)` : "Dry at this level") +
+      `<br>Ground ${gz.toFixed(1)} m (FABDEM)` + (lcName ? `<br>Land cover: ${lcName}` : "");
+    return;
+  }
   const vi = hit.face.a, i = ranges.findIndex(([s, n]) => vi >= s && vi < s + n), b = blds[i];
   $("tip").style.display = "block"; $("tip").style.left = e.clientX + 12 + "px"; $("tip").style.top = e.clientY + 12 + "px";
-  $("tip").innerHTML = `Height ${b.h} m (${b.src ? "Google 2.5D, 2022" : "estimated"})<br>Water ${b.depth.toFixed(2)} m · ${(b.depth / STOREY).toFixed(1)} floors`;
+  $("tip").innerHTML = (b.facName ? `<b>${b.facName}</b> (OSM)<br>` : "") + `Height ${b.h} m (${b.src ? "Google 2.5D, 2022" : "estimated"})<br>Water ${b.depth.toFixed(2)} m · ${(b.depth / STOREY).toFixed(1)} floors`;
 });
-addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); labelR.setSize(innerWidth, innerHeight); });
 
-buildAll(); setLook();
+// ---- ILDAS (WCAI v1.0, 0.1 deg daily, MODEL): the cell(s) this window sits in, values on the flood date + May-Sep chart
+let ildG = null;
+function buildIldas() {
+  if (!IL) return;
+  if (ildG) { scene.remove(ildG); ildG.traverse(o => { if (o.element) o.element.remove(); if (o.geometry) o.geometry.dispose(); }); }
+  ildG = new THREE.Group(); const V = U.uV.value, k = IL.days.indexOf(IL.date);
+  const cell = IL.cells.slice().sort((a, b) => b.window_share_of_cell - a.window_share_of_cell)[0];
+  for (const c of IL.cells) {                                   // cell edges that cross the window, draped
+    const [x0, y0, x1, y1] = c.rect, edges = [[x0, y0, x0, y1], [x1, y0, x1, y1], [x0, y0, x1, y0], [x0, y1, x1, y1]];
+    for (const [a, b, cc, d] of edges) {
+      const ins = (a === cc) ? (a > 0 && a < SIZE_X) : (b > 0 && b < SIZE_Y); if (!ins) continue;
+      const pts = []; for (let t = 0; t <= 200; t++) { const x = Math.min(Math.max(a + (cc - a) * t / 200, 0), SIZE_X), y = Math.min(Math.max(b + (d - b) * t / 200, 0), SIZE_Y);
+        pts.push(new THREE.Vector3(x, (sample(ground, x, y) - Z0) * V + 3, SIZE_Y - y)); }
+      ildG.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xff9f1c })));
+    }
+    const cx = Math.min(Math.max((x0 + x1) / 2, 150), SIZE_X - 150), cy = Math.min(Math.max((y0 + y1) / 2, 150), SIZE_Y - 150), el = document.createElement("div");
+    el.className = "lbl"; el.style.background = "rgba(120,60,0,.85)";
+    el.innerHTML = `<i style="background:#ff9f1c">IL</i>ILDAS cell ${c.lat}N ${c.lon}E: flooded ${Math.round((c.series.ff[k] || 0) * 100)}% (MODEL)`;
+    const o = new CSS2DObject(el); o.position.set(cx, (sample(ground, cx, cy) - Z0) * V + 60, SIZE_Y - cy); ildG.add(o); labels.push({ o, el, maxD: 1e9, poi: null });
+  }
+  scene.add(ildG);
+  const v = key => cell.series[key][k], f = (x, n = 1) => x == null ? "-" : (+x).toFixed(n);
+  $("ildas").innerHTML = `<span class="h">ILDAS model, ${IL.date} (10 km cell)</span>` +
+    `<div class="stats" style="margin-top:2px"><span>Flooded share of cell</span><b>${f(v("ff") * 100, 0)}%</b><span>Our radar, window part</span><b>${f(cell.radar_wet_share * 100, 0)}%</b>` +
+    `<span>River depth (channel)</span><b>${f(v("rd"))} m</b><span>Streamflow</span><b>${Math.round(v("q") || 0).toLocaleString("en-IN")} m&sup3;/s</b>` +
+    `<span>Rain that day</span><b>${f(v("rain"))} mm</b><span>Surface runoff</span><b>${f(v("qs"))} mm</b><span>Surface water storage</span><b>${f(v("sws"), 0)} mm</b>` +
+    `<span>Topsoil moisture</span><b>${f(v("sm"), 2)} m&sup3;/m&sup3;</b></div><canvas id="ilc" width="560" height="180"></canvas>` +
+    `<div class="note">Bars: rain (mm/day). Line: ILDAS flooded share, 1 May - 30 Sep ${IL.date.slice(0, 4)}. Red: ${IL.date}; dot: our radar share. Window = ${Math.round(cell.window_share_of_cell * 100)}% of the cell, so the two need not match.</div>`;
+  const cv = $("ilc"), x = cv.getContext("2d"), W = cv.width, H = cv.height, n = IL.days.length, R = cell.series.rain, FF = cell.series.ff;
+  const rmax = Math.max(...R.map(r => r || 0), 1); x.fillStyle = "#1c2128"; x.fillRect(0, 0, W, H);
+  x.fillStyle = "#5f86b5"; R.forEach((r, i) => { const h = (r || 0) / rmax * H * .45; x.fillRect(i / n * W, 0, W / n * .8, h); });
+  x.strokeStyle = "#2ec4b6"; x.lineWidth = 3; x.beginPath(); FF.forEach((q, i) => { const px = (i + .5) / n * W, py = H - 8 - (q || 0) * (H - 16); i ? x.lineTo(px, py) : x.moveTo(px, py); }); x.stroke();
+  const mx = (k + .5) / n * W; x.strokeStyle = "#eb5757"; x.lineWidth = 2; x.beginPath(); x.moveTo(mx, 0); x.lineTo(mx, H); x.stroke();
+  x.fillStyle = "#fff"; x.beginPath(); x.arc(mx, H - 8 - cell.radar_wet_share * (H - 16), 6, 0, 7); x.fill();
+  x.fillStyle = "#9aa0a6"; x.font = "20px system-ui"; ["May", "Jun", "Jul", "Aug", "Sep"].forEach((m, i) => x.fillText(m, i * 30.6 / n * W + 4, H - 4));
+  x.fillText(`rain max ${Math.round(rmax)} mm`, W - 190, 22);
+}
+// ---- Omkar's method: GloFAS river cells vs 2/5/10-year levels + district score S1 (MODEL)
+const OMC = ["#7f8c8d", "#f2c94c", "#f2994a", "#eb5757"], OMN = ["normal", "2-yr flood", "5-yr flood", "10-yr flood"];
+let omG = null;
+function chart(cv, n, k, series, opts = {}) {              // simple line chart; series = [{v, col, w}], hlines = [{y, col, txt}]
+  const x = cv.getContext("2d"), W = cv.width, H = cv.height, all = series.flatMap(s => s.v).concat((opts.h || []).map(h => h.y)).filter(v => v != null);
+  const lo = opts.lo ?? Math.min(...all), hi = Math.max(...all) * 1.05, Y = v => H - 22 - (v - lo) / (hi - lo || 1) * (H - 34);
+  x.fillStyle = "#1c2128"; x.fillRect(0, 0, W, H); x.font = "18px system-ui";
+  for (const h of opts.h || []) { x.strokeStyle = h.col; x.setLineDash([8, 6]); x.lineWidth = 2; x.beginPath(); x.moveTo(0, Y(h.y)); x.lineTo(W, Y(h.y)); x.stroke(); x.setLineDash([]); x.fillStyle = h.col; x.fillText(h.txt, 6, Y(h.y) - 4); }
+  for (const s of series) { x.strokeStyle = s.col; x.lineWidth = s.w || 3; x.beginPath(); s.v.forEach((v, i) => { const px = (i + .5) / n * W; i ? x.lineTo(px, Y(v)) : x.moveTo(px, Y(v)); }); x.stroke(); }
+  const mx = (k + .5) / n * W; x.strokeStyle = "#eb5757"; x.lineWidth = 2; x.beginPath(); x.moveTo(mx, 0); x.lineTo(mx, H); x.stroke();
+  x.fillStyle = "#9aa0a6"; ["May", "Jun", "Jul", "Aug", "Sep"].forEach((m, i) => x.fillText(m, i * 30.6 / n * W + 4, H - 4));
+}
+function buildOmkar() {
+  if (!OM) return;
+  if (omG) { scene.remove(omG); omG.traverse(o => { if (o.element) o.element.remove(); if (o.geometry) o.geometry.dispose(); }); }
+  omG = new THREE.Group(); const V = U.uV.value, k = OM.days.indexOf(OM.date);
+  for (const c of OM.cells) {                                // beacon at each GloFAS river-cell centre that lies in the window
+    if (c.x < 0 || c.x > SIZE_X || c.y < 0 || c.y > SIZE_Y) continue;
+    const z = (sample(ground, c.x, c.y) - Z0) * V, col = new THREE.Color(OMC[c.cls[k]]);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(4, 4, 120, 12), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .75 }));
+    m.position.set(c.x, z + 60, SIZE_Y - c.y); omG.add(m);
+    const el = document.createElement("div"); el.className = "lbl"; el.style.background = "rgba(20,24,30,.9)";
+    el.innerHTML = `<i style="background:${OMC[c.cls[k]]};color:#111">G</i>GloFAS river cell: ${OMN[c.cls[k]]} · ${c.flow[k].toLocaleString("en-IN")} m&sup3;/s (2-yr ${c.q2.toLocaleString("en-IN")})`;
+    const o = new CSS2DObject(el); o.position.set(c.x, z + 125, SIZE_Y - c.y); omG.add(o); labels.push({ o, el, maxD: 1e9, poi: null });
+  }
+  scene.add(omG);
+  const c0 = OM.cells[0], s1 = OM.s1[k];
+  $("omkar").innerHTML = `<span class="h">Omkar's method, ${OM.date} (GloFAS, MODEL)</span>` +
+    `<div class="stats" style="margin-top:2px"><span>${OM.district} district score S1</span><b style="color:${s1 >= .3 ? "#eb5757" : s1 >= .1 ? "#f2c94c" : "inherit"}">${s1.toFixed(2)}</b>` +
+    `<span>&nbsp;&nbsp;alert bar</span><b>${s1 >= .3 ? "above 0.3" : s1 >= .1 ? "above 0.1" : "below 0.1"}</b>` +
+    `<span>River cells within ${OM.radius_km} km</span><b>${OM.cells.length}</b>` + [3, 2, 1].map(q => `<span>&nbsp;&nbsp;at ${OMN[q]}+</span><b>${OM.cells.filter(c => c.cls[k] >= q).length}</b>`).join("") +
+    (c0 ? `<span>Nearest cell (${c0.km} km)</span><b>${c0.flow[k].toLocaleString("en-IN")} m&sup3;/s</b><span>&nbsp;&nbsp;2 / 5 / 10-yr level</span><b>${[c0.q2, c0.q5, c0.q10].map(v => (v / 1000).toFixed(1) + "k").join(" / ")}</b>` : "") +
+    `</div><canvas id="omS" width="560" height="150"></canvas>` + (c0 ? `<canvas id="omQ" width="560" height="150"></canvas>` : "") +
+    `<div class="note">Top: district score S1, 1 May - 30 Sep (dashed: 0.1 and 0.3 bars). ${c0 ? "Bottom: nearest river cell flow vs its 2 / 5 / 10-year levels. " : ""}${OM.check}</div>`;
+  chart($("omS"), OM.days.length, k, [{ v: OM.s1, col: "#8ab4f8" }], { lo: 0, h: [{ y: .1, col: "#f2c94c", txt: "0.1" }, { y: .3, col: "#eb5757", txt: "0.3" }] });
+  if (c0) chart($("omQ"), OM.days.length, k, [{ v: c0.flow, col: "#2ec4b6" }], { h: [{ y: c0.q2, col: OMC[1], txt: "2-yr" }, { y: c0.q5, col: OMC[2], txt: "5-yr" }, { y: c0.q10, col: OMC[3], txt: "10-yr" }] });
+}
+buildAll(); setLook(); setSrc(); buildIldas(); buildOmkar();
+$("vert").addEventListener("input", () => { buildIldas(); buildOmkar(); });
+
+// ---- drone: keyboard flight (W A S D move, Q / E down / up, arrows turn / tilt, Shift fast)
+const keys = new Set();
+addEventListener("keydown", e => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if ("wasdqe".includes(k) || k.startsWith("Arrow")) { keys.add(k); e.preventDefault(); } if (e.key === "Shift") keys.add("Shift"); });
+addEventListener("keyup", e => { keys.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key); if (e.key === "Shift") keys.delete("Shift"); });
+addEventListener("blur", () => keys.clear());
+const _f = new THREE.Vector3(), _r = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
+function drone(dt) {
+  const V = U.uV.value, gx = camera.position.x, gz = camera.position.z, gy = (sample(ground, gx, SIZE_Y - gz) - Z0) * V, alt = (camera.position.y - gy) / V;
+  $("alt").textContent = `${Math.round(alt)} m above ground`;
+  if (!keys.size) return;
+  const sp = Math.min(Math.max(alt * 1.2, 25), 600) * (keys.has("Shift") ? 3 : 1) * dt, mv = new THREE.Vector3();
+  camera.getWorldDirection(_f); _f.y = 0; _f.normalize(); _r.crossVectors(_f, _up).normalize();
+  if (keys.has("w")) mv.add(_f); if (keys.has("s")) mv.sub(_f); if (keys.has("d")) mv.add(_r); if (keys.has("a")) mv.sub(_r);
+  mv.normalize().multiplyScalar(sp);
+  if (keys.has("e")) mv.y += sp * .7; if (keys.has("q")) mv.y -= sp * .7;
+  camera.position.add(mv); controls.target.add(mv);
+  const yaw = (keys.has("ArrowLeft") ? 1 : 0) - (keys.has("ArrowRight") ? 1 : 0), tilt = (keys.has("ArrowUp") ? 1 : 0) - (keys.has("ArrowDown") ? 1 : 0);
+  if (yaw) { const off = controls.target.clone().sub(camera.position).applyAxisAngle(_up, yaw * 1.2 * dt); controls.target.copy(camera.position).add(off); }
+  if (tilt) { const off = controls.target.clone().sub(camera.position), L = off.length(); off.y += tilt * L * 0.8 * dt; off.setLength(L); controls.target.copy(camera.position).add(off); }
+  const ny = (sample(ground, camera.position.x, SIZE_Y - camera.position.z) - Z0) * V + 6 * V;   // never below 6 m above ground
+  if (camera.position.y < ny) { controls.target.y += ny - camera.position.y; camera.position.y = ny; }
+}
 { // start close to the flooded houses (or the densest block if nothing is wet)
   const w = blds.filter(b => b.depth > 0.3), f = w.length ? w : blds, sub = f.length > 1500 ? f.filter((_, i) => i % Math.ceil(f.length / 1500) === 0) : f;
   const best = sub.reduce((a, b) => { const n = sub.filter(o => Math.hypot(o.cx - b.cx, o.cy - b.cy) < 200).length; return n > a[0] ? [n, b] : a; }, [0, sub[0]])[1];
@@ -295,7 +587,13 @@ buildAll(); setLook();
   controls.target.set(tx, ty0, tz); camera.position.set(tx - 160, ty0 + 300, tz + 300); controls.update();
 }
 const clock = new THREE.Clock();
-renderer.setAnimationLoop(() => { U.uTime.value = clock.getElapsedTime(); controls.update(); renderer.render(scene, camera); });
+const _v = new THREE.Vector3();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), .1); U.uTime.value = clock.elapsedTime; drone(dt); controls.update(); renderer.render(scene, camera);
+  const on = $("tLab").checked;                                                // names: hide small ones when the camera is far away
+  for (const l of labels) l.o.visible = on && l.o.getWorldPosition(_v).distanceTo(camera.position) < l.maxD;
+  labelR.render(scene, camera);
+});
 </script>
 </body>
 </html>
