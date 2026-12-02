@@ -58,6 +58,11 @@ export async function setupTwin(A) {
     catch (e) { console.warn('twin mode', k, e); delete inst[k]; side.innerHTML = `<h3>${MODES.find(m => m[0] === k)[1]}</h3><div class="tw-sub">This view could not start: ${e.message}</div>`; }
     finally { busy = false; } }
   for (const [k, t] of MODES) { const b = el('button', '', t); b.dataset.k = k; b.onclick = () => set(k); bar.appendChild(b); }
+  // Buildings 2.5D: separate page (buildings/), only for districts that have an exported window
+  fetch('buildings/data/index.json').then(r => r.ok ? r.json() : null).then(J => {
+    const w = J && J.windows.find(x => x.slug === A.slug); if (!w) return;
+    const b = el('button', '', 'Buildings 2.5D'); b.title = 'Flood at each building, with measured heights'; b.onclick = () => { location.href = `buildings/?d=${w.file}`; };
+    bar.appendChild(b); }).catch(() => {});
 
   // coordinates under the pointer (X lon, Y lat, Z ground height), like a survey viewer
   let lastXYZ = 0;

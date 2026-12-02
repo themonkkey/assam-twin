@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Building Flood 2.5D</title>
+<!-- 2.5D building flood view (MODEL). Data: sim25d/data/<slug>_<date>.json from src/sim25d_export.py -->
+<style>
+  :root { --bg: #0f1216; --panel: rgba(15,18,22,.9); --fg: #e8eaed; --muted: #9aa0a6; --line: #2c323a; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 13px/1.45 system-ui, sans-serif; overflow: hidden; }
+  canvas { display: block; }
+  .panel { position: absolute; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  #info { top: 12px; left: 12px; width: 290px; }
+  #info h1 { font-size: 15px; margin: 0 0 2px; } #info .sub { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+  .tag { display: inline-block; font-size: 10px; letter-spacing: .05em; background: #6b4a00; color: #ffd27a; border-radius: 3px; padding: 1px 5px; margin-left: 6px; vertical-align: 2px; }
+  label { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: 6px; }
+  input[type=range] { width: 100%; }
+  .stats { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .stats b { text-align: right; }
+  #legend { bottom: 12px; left: 12px; font-size: 12px; }
+  .sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -2px; }
+  #src { bottom: 12px; right: 12px; max-width: 420px; font-size: 11px; color: var(--muted); }
+  #tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; display: none; }
+  @media (max-width: 640px) { #info { width: calc(100% - 50px); } #src { display: none; } }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="info" class="panel">
+  <h1 id="title">Building flood</h1>
+  <div class="sub" id="sub"></div>
+  <select id="win" style="width:100%;background:#1c2128;color:var(--fg);border:1px solid var(--line);border-radius:5px;padding:4px;margin-bottom:4px"></select>
+  <a id="back" style="color:#8ab4f8;font-size:12px;text-decoration:none" href="#">&larr; Back to the district model</a>
+  <label>Water level vs observed <span id="dv">0.0 m</span></label>
+  <input id="delta" type="range" min="-1" max="3" step="0.1" value="0">
+  <label>Vertical exaggeration <span id="vv">2x</span></label>
+  <input id="vert" type="range" min="1" max="5" step="0.5" value="2">
+  <div class="stats" id="stats"></div>
+</div>
+<div id="legend" class="panel"></div>
+<div id="src" class="panel"></div>
+<div id="tip"></div>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+
+const qs = new URLSearchParams(location.search);
+const IDX = (await (await fetch("data/index.json")).json()).windows;
+const FILE = IDX.some(w => w.file === qs.get("d")) ? qs.get("d") : IDX[0].file;
+const D = await (await fetch(`data/${FILE}.json`)).json();
+const $ = id => document.getElementById(id);
+$("win").innerHTML = IDX.map(w => `<option value="${w.file}" ${w.file === FILE ? "selected" : ""}>${w.label}</option>`).join("");
+$("win").onchange = e => { location.search = "?d=" + e.target.value; };
+$("back").href = `../district.html?d=${D.slug}&look=depth`;
+const [GR, GC] = D.grid_shape, RES = D.res, SIZE_X = GC * RES, SIZE_Y = GR * RES;
+const ground = Float32Array.from(D.ground), level = Float32Array.from(D.water_level), perm = Uint8Array.from(D.perm_water);
+const Z0 = ground.reduce((a, b) => Math.min(a, b), 1e9);
+
+// grids are row 0 = south; cell centres at (c+.5)*RES, (r+.5)*RES
+function sample(A, x, y) {
+  const fx = Math.min(Math.max(x / RES - .5, 0), GC - 1.001), fy = Math.min(Math.max(y / RES - .5, 0), GR - 1.001);
+  const c = Math.floor(fx), r = Math.floor(fy), tx = fx - c, ty = fy - r, i = r * GC + c;
+  return (A[i] * (1 - tx) + A[i + 1] * tx) * (1 - ty) + (A[i + GC] * (1 - tx) + A[i + GC + 1] * tx) * ty;
+}
+
+const CLASSES = [
+  { name: "Dry", col: 0xd8d2c6, test: (d, h) => d <= 0.05 },
+  { name: "Water < 0.5 m", col: 0xf2c94c, test: (d, h) => d < 0.5 },
+  { name: "0.5 - 1 m", col: 0xf2994a, test: (d, h) => d < 1 },
+  { name: "1 - 2 m (ground floor)", col: 0xeb5757, test: (d, h) => d < 2 },
+  { name: "> 2 m", col: 0x9b1c1c, test: (d, h) => d < h },
+  { name: "Fully under water", col: 0x6c3fb5, test: () => true },
+];
+const klass = (d, h) => CLASSES.findIndex(k => k.test(d, h));
+
+// ---- scene
+const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xaec4d6); scene.fog = new THREE.Fog(0xaec4d6, 4000, 9000);
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 5, 20000);
+camera.position.set(SIZE_X * .5, 1300, SIZE_Y * 1.25);
+const controls = new OrbitControls(camera, renderer.domElement); controls.target.set(SIZE_X / 2, 0, SIZE_Y / 2);
+controls.maxPolarAngle = Math.PI * .47; controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xdfe9f3, 0x4a4237, 1.3));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(-1500, 2200, 900); sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left: -2200, right: 2200, top: 2200, bottom: -2200, near: 100, far: 6000 });
+sun.shadow.mapSize.set(4096, 4096); sun.target.position.set(SIZE_X / 2, 0, SIZE_Y / 2); scene.add(sun, sun.target);
+
+// world: x east, y up, z = -north (local y)
+const grp = new THREE.Group(); scene.add(grp);
+const terrGeo = new THREE.PlaneGeometry(SIZE_X, SIZE_Y, GC - 1, GR - 1); terrGeo.rotateX(-Math.PI / 2);
+const waterGeo = terrGeo.clone();
+const terr = new THREE.Mesh(terrGeo, new THREE.MeshLambertMaterial({ map: new THREE.TextureLoader().load(`data/${D.texture}`, t => { t.colorSpace = THREE.SRGBColorSpace; }) }));
+terr.receiveShadow = true; grp.add(terr);
+const water = new THREE.Mesh(waterGeo, new THREE.MeshPhongMaterial({ color: 0x2a6496, transparent: true, opacity: .84, shininess: 80, specular: 0x9fc6e8 }));
+water.receiveShadow = true; grp.add(water);
+
+// buildings: one merged mesh, per-building vertex ranges for recolouring
+const blds = D.buildings.map(b => {
+  const xy = b.xy, pts = []; let cx = 0, cy = 0;
+  for (let i = 0; i < xy.length; i += 2) { pts.push(new THREE.Vector2(xy[i], xy[i + 1])); cx += xy[i]; cy += xy[i + 1]; }
+  const n = pts.length; return { ...b, pts, cx: cx / n, cy: cy / n };
+});
+let bmesh = null, ranges = [], V = 2, delta = 0;
+
+function build() {
+  // terrain + water vertices (PlaneGeometry rows go north -> south after rotation: row 0 = far edge = north)
+  const tp = terrGeo.attributes.position, wp = waterGeo.attributes.position;
+  for (let r = 0; r < GR; r++) for (let c = 0; c < GC; c++) {
+    const vi = r * GC + c, gi = (GR - 1 - r) * GC + c, g = (ground[gi] - Z0) * V;
+    tp.setY(vi, g);
+    const wl = level[gi] + delta, wet = perm[gi] || wl > ground[gi] + 0.02;
+    wp.setY(vi, wet ? (wl - Z0) * V + 0.3 : g - 2);
+  }
+  tp.needsUpdate = wp.needsUpdate = true; terrGeo.computeVertexNormals(); waterGeo.computeVertexNormals();
+  terr.position.set(SIZE_X / 2, 0, SIZE_Y / 2); water.position.copy(terr.position);
+  // buildings
+  if (bmesh) { grp.remove(bmesh); bmesh.geometry.dispose(); }
+  const geos = []; ranges = []; let start = 0;
+  for (const b of blds) {
+    b.base = sample(ground, b.cx, b.cy);
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(b.pts), { depth: b.h * V, bevelEnabled: false });
+    g.rotateX(-Math.PI / 2); g.translate(0, (b.base - Z0) * V, SIZE_Y);   // shape y = local north -> world -z
+    const n = g.attributes.position.count; g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    geos.push(g.toNonIndexed ? g : g); ranges.push([start, n]); start += n;
+  }
+  const merged = mergeGeometries(geos.map(g => g.index ? g.toNonIndexed() : g)); geos.forEach(g => g.dispose());
+  bmesh = new THREE.Mesh(merged, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  bmesh.position.z = 0; bmesh.castShadow = bmesh.receiveShadow = true; grp.add(bmesh);
+  recolor();
+}
+
+function recolor() {
+  const col = bmesh.geometry.attributes.color, cnt = CLASSES.map(() => 0), c = new THREE.Color();
+  let wet = 0;
+  blds.forEach((b, i) => {
+    const d = Math.max(0, sample(level, b.cx, b.cy) + delta - b.base); b.depth = d;
+    const k = klass(d, b.h); cnt[k]++; if (k > 0) wet++;
+    c.setHex(CLASSES[k].col); const [s, n] = ranges[i];
+    for (let j = s; j < s + n; j++) col.setXYZ(j, c.r, c.g, c.b);
+  });
+  col.needsUpdate = true;
+  $("stats").innerHTML = `<span>Buildings in view</span><b>${blds.length}</b><span>With water</span><b>${wet}</b>` +
+    CLASSES.slice(1).map((k, i) => `<span>&nbsp;&nbsp;${k.name}</span><b>${cnt[i + 1]}</b>`).join("");
+}
+
+// ---- UI
+$("title").innerHTML = `${D.name}, ${D.date}<span class="tag">MODEL</span>`;
+$("sub").textContent = `${(SIZE_X / 1000).toFixed(1)} x ${(SIZE_Y / 1000).toFixed(1)} km around ${D.lonlat_sw[1].toFixed(3)}N ${D.lonlat_sw[0].toFixed(3)}E (SW corner)`;
+$("legend").innerHTML = CLASSES.map(k => `<div><span class="sw" style="background:#${k.col.toString(16).padStart(6, "0")}"></span>${k.name}</div>`).join("") +
+  `<div style="margin-top:4px"><span class="sw" style="background:#2a6496"></span>Flood water</div>`;
+const nG = blds.filter(b => b.src === 1).length;
+$("src").textContent = D.sources + ` Heights here: ${nG} of ${blds.length} measured by Google Open Buildings 2.5D Temporal (2022, 4 m), the rest estimated. Image: ${D.texture_source || "district texture"}. ` +
+  "Floors = depth / 3 m. Raising the level floods cells whose ground is below the nearest observed water level (bathtub, no flow).";
+$("delta").oninput = e => { delta = +e.target.value; $("dv").textContent = (delta >= 0 ? "+" : "") + delta.toFixed(1) + " m"; build(); };
+$("vert").oninput = e => { V = +e.target.value; $("vv").textContent = V + "x"; build(); };
+
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+renderer.domElement.addEventListener("pointermove", e => {
+  mouse.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1); ray.setFromCamera(mouse, camera);
+  const hit = bmesh && ray.intersectObject(bmesh)[0];
+  if (!hit) { $("tip").style.display = "none"; return; }
+  const vi = hit.face.a, i = ranges.findIndex(([s, n]) => vi >= s && vi < s + n), b = blds[i];
+  $("tip").style.display = "block"; $("tip").style.left = e.clientX + 12 + "px"; $("tip").style.top = e.clientY + 12 + "px";
+  $("tip").innerHTML = `Height ${b.h} m (${b.src ? "Google 2.5D, 2022" : "estimated"})<br>Water ${b.depth.toFixed(2)} m · ${(b.depth / 3).toFixed(1)} floors`;
+});
+addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+build();
+{ // start close to the flooded houses
+  const w = blds.filter(b => b.depth > 0.3), f = w.length ? w : blds;
+  const best = f.reduce((a, b) => { const n = f.filter(o => Math.hypot(o.cx - b.cx, o.cy - b.cy) < 200).length; return n > a[0] ? [n, b] : a; }, [0, f[0]])[1];
+  const tx = best.cx, ty = best.cy, tz = SIZE_Y - ty, ty0 = (sample(ground, tx, ty) - Z0) * V;
+  controls.target.set(tx, ty0, tz); camera.position.set(tx - 180, ty0 + 420, tz + 380); controls.update();}
+renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>

@@ -544,6 +544,6 @@ window.__app = { updateView, sim, meta, impact, T, BG, TG, R, renderer, camera, 
   groups: { bld: G_bld, trees: G_trees, roads: G_roads, rail: G_rail, rivers: G_rivers, dykes: G_dykes, labels: G_labels, pois: G_pois, bound: G_bound, water: T.water } };
 if (new URLSearchParams(location.search).has('demo')) import('./demo.js?v=14');
 if (qs.has('deep')) import('./deepdive.js?v=21').then(m => m.deepDive());   // guided-tour district deep dive (forecast impact replay)
-else { import('./rotate.js').then(m => m.hintRotate()); import('./twin.js?v=4').then(m => m.setupTwin(window.__app)).catch(e => console.warn('twin', e)); }
+else { import('./rotate.js').then(m => m.hintRotate()); import('./twin.js?v=5').then(m => m.setupTwin(window.__app)).catch(e => console.warn('twin', e)); }
 window.__go = (x, y, d, tilt = 45, head = 0) => { const ex = world.scale.y, t = THREE.MathUtils.degToRad(tilt), h = THREE.MathUtils.degToRad(head);
   controls.target.set(x, zAt(x, y) * ex, -y); camera.position.set(x - Math.sin(t) * d * Math.sin(h), zAt(x, y) * ex + Math.cos(t) * d, -y + Math.sin(t) * d * Math.cos(h)); controls.update(); updateView(true); for (const g of [G_labels, G_pois]) for (const s of g.children) { tmpV.copy(s.position); tmpV.y *= ex; s.visible = tmpV.distanceTo(camera.position) < s.userData.lod; } renderer.render(scene, camera); };
