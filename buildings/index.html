@@ -4,24 +4,28 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Building Flood 2.5D</title>
-<!-- 2.5D building flood view (MODEL). Data: sim25d/data/<slug>_<date>.json from src/sim25d_export.py -->
+<!-- 2.5D building flood view (MODEL). Data: data/<window>.json from src/sim25d_export.py. Copied to gh_twin/buildings/. -->
 <style>
   :root { --bg: #0f1216; --panel: rgba(15,18,22,.9); --fg: #e8eaed; --muted: #9aa0a6; --line: #2c323a; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 13px/1.45 system-ui, sans-serif; overflow: hidden; }
   canvas { display: block; }
   .panel { position: absolute; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
-  #info { top: 12px; left: 12px; width: 290px; }
-  #info h1 { font-size: 15px; margin: 0 0 2px; } #info .sub { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+  #info { top: 12px; left: 12px; width: 300px; max-height: calc(100vh - 40px); overflow: auto; }
+  #info h1 { font-size: 15px; margin: 0 0 2px; } #info .sub { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
   .tag { display: inline-block; font-size: 10px; letter-spacing: .05em; background: #6b4a00; color: #ffd27a; border-radius: 3px; padding: 1px 5px; margin-left: 6px; vertical-align: 2px; }
   label { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: 6px; }
   input[type=range] { width: 100%; }
+  select { width: 100%; background: #1c2128; color: var(--fg); border: 1px solid var(--line); border-radius: 5px; padding: 4px; margin-bottom: 4px; }
+  .seg { display: flex; gap: 4px; margin-top: 6px; } .seg button { flex: 1; background: #1c2128; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 4px; font: 600 12px system-ui; cursor: pointer; }
+  .seg button.on { background: #e8eaed; color: #111; }
   .stats { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin-top: 8px; font-variant-numeric: tabular-nums; }
-  .stats b { text-align: right; }
+  .stats b { text-align: right; } .stats .h { grid-column: 1 / -1; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin-top: 6px; }
   #legend { bottom: 12px; left: 12px; font-size: 12px; }
   .sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -2px; }
   #src { bottom: 12px; right: 12px; max-width: 420px; font-size: 11px; color: var(--muted); }
   #tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; display: none; }
-  @media (max-width: 640px) { #info { width: calc(100% - 50px); } #src { display: none; } }
+  a { color: #8ab4f8; text-decoration: none; font-size: 12px; }
+  @media (max-width: 640px) { #info { width: calc(100% - 50px); max-height: 46vh; } #src, #legend { display: none; } }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -32,8 +36,9 @@
 <div id="info" class="panel">
   <h1 id="title">Building flood</h1>
   <div class="sub" id="sub"></div>
-  <select id="win" style="width:100%;background:#1c2128;color:var(--fg);border:1px solid var(--line);border-radius:5px;padding:4px;margin-bottom:4px"></select>
-  <a id="back" style="color:#8ab4f8;font-size:12px;text-decoration:none" href="#">&larr; Back to the district model</a>
+  <select id="win"></select>
+  <a id="back" href="#">&larr; Back to the district model</a>
+  <div class="seg" id="lookSeg"><button data-v="real" class="on">Water view</button><button data-v="impact">Flood impact</button></div>
   <label>Water level vs observed <span id="dv">0.0 m</span></label>
   <input id="delta" type="range" min="-1" max="3" step="0.1" value="0">
   <label>Vertical exaggeration <span id="vv">2x</span></label>
@@ -59,106 +64,217 @@ $("back").href = `../district.html?d=${D.slug}&look=depth`;
 const [GR, GC] = D.grid_shape, RES = D.res, SIZE_X = GC * RES, SIZE_Y = GR * RES;
 const ground = Float32Array.from(D.ground), level = Float32Array.from(D.water_level), perm = Uint8Array.from(D.perm_water);
 const Z0 = ground.reduce((a, b) => Math.min(a, b), 1e9);
+const STOREY = 3, IMPASSABLE = 0.3;
 
-// grids are row 0 = south; cell centres at (c+.5)*RES, (r+.5)*RES
+// grids: row 0 = south; cell centres at (c+.5)*RES, (r+.5)*RES
 function sample(A, x, y) {
   const fx = Math.min(Math.max(x / RES - .5, 0), GC - 1.001), fy = Math.min(Math.max(y / RES - .5, 0), GR - 1.001);
   const c = Math.floor(fx), r = Math.floor(fy), tx = fx - c, ty = fy - r, i = r * GC + c;
   return (A[i] * (1 - tx) + A[i + 1] * tx) * (1 - ty) + (A[i + GC] * (1 - tx) + A[i + GC + 1] * tx) * ty;
 }
-
 const CLASSES = [
-  { name: "Dry", col: 0xd8d2c6, test: (d, h) => d <= 0.05 },
-  { name: "Water < 0.5 m", col: 0xf2c94c, test: (d, h) => d < 0.5 },
-  { name: "0.5 - 1 m", col: 0xf2994a, test: (d, h) => d < 1 },
-  { name: "1 - 2 m (ground floor)", col: 0xeb5757, test: (d, h) => d < 2 },
+  { name: "Dry", col: 0xd8d2c6, test: d => d <= 0.05 },
+  { name: "Water < 0.5 m", col: 0xf2c94c, test: d => d < 0.5 },
+  { name: "0.5 - 1 m", col: 0xf2994a, test: d => d < 1 },
+  { name: "1 - 2 m (ground floor)", col: 0xeb5757, test: d => d < 2 },
   { name: "> 2 m", col: 0x9b1c1c, test: (d, h) => d < h },
   { name: "Fully under water", col: 0x6c3fb5, test: () => true },
 ];
 const klass = (d, h) => CLASSES.findIndex(k => k.test(d, h));
 
-// ---- scene
+// ---- renderer, scene, light
 const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 document.body.prepend(renderer.domElement);
-const scene = new THREE.Scene(); scene.background = new THREE.Color(0xaec4d6); scene.fog = new THREE.Fog(0xaec4d6, 4000, 9000);
-const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 5, 20000);
-camera.position.set(SIZE_X * .5, 1300, SIZE_Y * 1.25);
-const controls = new OrbitControls(camera, renderer.domElement); controls.target.set(SIZE_X / 2, 0, SIZE_Y / 2);
-controls.maxPolarAngle = Math.PI * .47; controls.enableDamping = true;
-scene.add(new THREE.HemisphereLight(0xdfe9f3, 0x4a4237, 1.3));
-const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(-1500, 2200, 900); sun.castShadow = true;
-Object.assign(sun.shadow.camera, { left: -2200, right: 2200, top: 2200, bottom: -2200, near: 100, far: 6000 });
-sun.shadow.mapSize.set(4096, 4096); sun.target.position.set(SIZE_X / 2, 0, SIZE_Y / 2); scene.add(sun, sun.target);
+const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xb9cbd9, 2500, 8000);
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 2, 20000);
+const controls = new OrbitControls(camera, renderer.domElement); controls.maxPolarAngle = Math.PI * .47; controls.enableDamping = true;
+const hemi = new THREE.HemisphereLight(0xdfe9f3, 0x4a4237, 1.2); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff3e0, 2.4); sun.position.set(SIZE_X / 2 - 1400, 1800, SIZE_Y / 2 + 900); sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left: -2000, right: 2000, top: 2000, bottom: -2000, near: 100, far: 6000 }); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004;
+sun.target.position.set(SIZE_X / 2, 0, SIZE_Y / 2); scene.add(sun, sun.target);
+const U = { uV: { value: 2 }, uZ0: { value: Z0 }, uImpact: { value: 0 }, uNight: { value: 0 }, uTime: { value: 0 } };
 
-// world: x east, y up, z = -north (local y)
-const grp = new THREE.Group(); scene.add(grp);
+// ---- terrain (Sentinel-2 image draped)
 const terrGeo = new THREE.PlaneGeometry(SIZE_X, SIZE_Y, GC - 1, GR - 1); terrGeo.rotateX(-Math.PI / 2);
-const waterGeo = terrGeo.clone();
-const terr = new THREE.Mesh(terrGeo, new THREE.MeshLambertMaterial({ map: new THREE.TextureLoader().load(`data/${D.texture}`, t => { t.colorSpace = THREE.SRGBColorSpace; }) }));
-terr.receiveShadow = true; grp.add(terr);
-const water = new THREE.Mesh(waterGeo, new THREE.MeshPhongMaterial({ color: 0x2a6496, transparent: true, opacity: .84, shininess: 80, specular: 0x9fc6e8 }));
-water.receiveShadow = true; grp.add(water);
+const terrMat = new THREE.MeshStandardMaterial({ roughness: 1, map: new THREE.TextureLoader().load(`data/${D.texture}`, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; }) });
+const terr = new THREE.Mesh(terrGeo, terrMat); terr.receiveShadow = true; terr.position.set(SIZE_X / 2, 0, SIZE_Y / 2); scene.add(terr);
 
-// buildings: one merged mesh, per-building vertex ranges for recolouring
-const blds = D.buildings.map(b => {
+// ---- floodwater: muddy (Brahmaputra silt), colour + opacity by depth, animated ripples and sun glint
+const waterGeo = terrGeo.clone(); waterGeo.setAttribute("aDepth", new THREE.BufferAttribute(new Float32Array(GR * GC), 1));
+const waterMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.07, metalness: 0.0, transparent: true, depthWrite: false });
+waterMat.onBeforeCompile = s => {
+  Object.assign(s.uniforms, U);
+  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aDepth; varying float vDepth; varying vec3 vW;")
+    .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvDepth = aDepth; vW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+  s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+uniform float uTime, uNight; varying float vDepth; varying vec3 vW;
+float wv(vec2 p, vec2 d, float f, float sp) { return sin(dot(p, d) * f + uTime * sp); }`)
+    .replace("#include <color_fragment>", `#include <color_fragment>
+float dd = clamp(vDepth / 2.5, 0.0, 1.0);
+vec3 shallow = vec3(0.22, 0.30, 0.28), deep = vec3(0.05, 0.11, 0.15);
+vec3 wc = mix(shallow, deep, dd);
+float fr = pow(1.0 - clamp(normalize(cameraPosition - vW).y, 0.0, 1.0), 5.0);
+diffuseColor.rgb = mix(wc, vec3(0.62, 0.70, 0.78), fr * 0.3);
+diffuseColor.a = smoothstep(0.0, 0.06, vDepth) * mix(0.86, 0.97, dd);`)
+    .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+vec2 p = vW.xz;
+float gx = cos(dot(p, vec2(.8,.6)) * .9 + uTime * 1.3) * .8 * .9 + cos(dot(p, vec2(-.4,.9)) * 1.7 + uTime * 1.9) * -.4 * .5 + cos(p.x * 3.1 + uTime * 2.7) * .25;
+float gz = cos(dot(p, vec2(.8,.6)) * .9 + uTime * 1.3) * .6 * .9 + cos(dot(p, vec2(-.4,.9)) * 1.7 + uTime * 1.9) * .9 * .5 + cos(p.y * 2.6 + uTime * 2.3) * .25;
+vec3 nW = normalize(vec3(-gx * .16, 1.0, -gz * .16));
+normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);`);
+};
+const water = new THREE.Mesh(waterGeo, waterMat); water.position.copy(terr.position); water.renderOrder = 2; scene.add(water);
+
+// ---- buildings: paint, tin roofs, windows per 3 m storey, wet line, night lights (off where flooded = power cut)
+// buildings: one neutral colour (no paint/roof/window data exists); walls darken below the measured water line
+const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const blds = D.buildings.map((b, i) => {
   const xy = b.xy, pts = []; let cx = 0, cy = 0;
-  for (let i = 0; i < xy.length; i += 2) { pts.push(new THREE.Vector2(xy[i], xy[i + 1])); cx += xy[i]; cy += xy[i + 1]; }
-  const n = pts.length; return { ...b, pts, cx: cx / n, cy: cy / n };
+  for (let k = 0; k < xy.length; k += 2) { pts.push(new THREE.Vector2(xy[k], xy[k + 1])); cx += xy[k]; cy += xy[k + 1]; }
+  return { ...b, pts, cx: cx / pts.length, cy: cy / pts.length, seed: hash(i + 1) };
 });
-let bmesh = null, ranges = [], V = 2, delta = 0;
+const bMat = new THREE.MeshStandardMaterial({ vertexColors: false, roughness: 0.85, metalness: 0.0 });
+bMat.onBeforeCompile = s => {
+  Object.assign(s.uniforms, U);
+  s.vertexShader = s.vertexShader.replace("#include <common>", `#include <common>
+attribute vec3 aPaint, aRoof, aImp; attribute vec4 aInfo; varying vec3 vPaint, vRoof, vImp, vW, vNw; varying vec4 vInfo;`)
+    .replace("#include <worldpos_vertex>", `#include <worldpos_vertex>
+vPaint = aPaint; vRoof = aRoof; vImp = aImp; vInfo = aInfo; vW = (modelMatrix * vec4(transformed, 1.0)).xyz; vNw = normalize(mat3(modelMatrix) * objectNormal);`);
+  s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
+uniform float uV, uZ0, uImpact, uNight; varying vec3 vPaint, vRoof, vImp, vW, vNw; varying vec4 vInfo;
+`)
+    .replace("#include <color_fragment>", `#include <color_fragment>
+float wall = 1.0 - step(0.6, abs(vNw.y));
+float zm = vW.y / uV + uZ0, above = zm - vInfo.x, hgt = vInfo.y, wl = vInfo.w;
+vec3 col = mix(vRoof, vPaint, wall);
+if (wall > 0.5) {
+  float wet = step(zm, wl);
+  col = mix(col, col * vec3(.48, .44, .36), wet);                      // wall below the water level at this building
+}
+col = mix(col, vImp, uImpact);
+diffuseColor.rgb = col * mix(1.0, .55, uNight);`)
+;
+};
+let bmesh = null, ranges = [], delta = 0;
 
-function build() {
-  // terrain + water vertices (PlaneGeometry rows go north -> south after rotation: row 0 = far edge = north)
-  const tp = terrGeo.attributes.position, wp = waterGeo.attributes.position;
-  for (let r = 0; r < GR; r++) for (let c = 0; c < GC; c++) {
-    const vi = r * GC + c, gi = (GR - 1 - r) * GC + c, g = (ground[gi] - Z0) * V;
-    tp.setY(vi, g);
-    const wl = level[gi] + delta, wet = perm[gi] || wl > ground[gi] + 0.02;
-    wp.setY(vi, wet ? (wl - Z0) * V + 0.3 : g - 2);
+// ---- roads + rail: ribbons draped on the ground, coloured by water depth in impact view
+const ROADC = { motorway: [0x3a3d42, 1], trunk: [0x3a3d42, 1], primary: [0x45484d, 1], secondary: [0x55585c, 1], tertiary: [0x6b6a66, 1], residential: [0x8b8478, 0], other: [0x8b8478, 0], track: [0x9a8a6a, 0] };
+let roadMesh = null, roadSegs = [], railMesh = null, lampPts = null, lampPos = [];
+
+function ribbon(p, w, yOff, densify = 8) {
+  const pos = [], mids = [];
+  const P = []; for (let i = 0; i < p.length; i += 2) P.push([p[i], p[i + 1]]);
+  const Q = []; for (let i = 0; i < P.length - 1; i++) { const [x0, y0] = P[i], [x1, y1] = P[i + 1], L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(L / densify));
+    for (let k = 0; k < n; k++) Q.push([x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n]); }
+  Q.push(P[P.length - 1]);
+  for (let i = 0; i < Q.length - 1; i++) {
+    const [x0, y0] = Q[i], [x1, y1] = Q[i + 1], L = Math.hypot(x1 - x0, y1 - y0) || 1, nx = -(y1 - y0) / L * w / 2, ny = (x1 - x0) / L * w / 2;
+    const z = (x, y) => (sample(ground, x, y) - Z0) * U.uV.value + yOff;
+    const a = [x0 + nx, y0 + ny], b = [x0 - nx, y0 - ny], c = [x1 + nx, y1 + ny], d = [x1 - nx, y1 - ny];
+    for (const [x, y] of [a, b, c, b, d, c]) pos.push(x, z(x, y), SIZE_Y - y);
+    mids.push([(x0 + x1) / 2, (y0 + y1) / 2, L]);
   }
-  tp.needsUpdate = wp.needsUpdate = true; terrGeo.computeVertexNormals(); waterGeo.computeVertexNormals();
-  terr.position.set(SIZE_X / 2, 0, SIZE_Y / 2); water.position.copy(terr.position);
-  // buildings
-  if (bmesh) { grp.remove(bmesh); bmesh.geometry.dispose(); }
-  const geos = []; ranges = []; let start = 0;
+  return { pos, mids };
+}
+
+function buildRoads() {
+  for (const m of [roadMesh, railMesh, lampPts]) if (m) { scene.remove(m); m.geometry.dispose(); }
+  const pos = []; roadSegs = []; lampPos = [];
+  for (const r of D.roads || []) {
+    const [hex] = ROADC[r.c] || ROADC.other, { pos: p, mids } = ribbon(r.p, Math.max(3, r.w || 4), 0.35);
+    for (const v of p) pos.push(v);
+    for (const [x, y, L] of mids) roadSegs.push({ x, y, L, base: new THREE.Color(hex), major: (ROADC[r.c] || ROADC.other)[1] });
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3)); g.computeVertexNormals();
+  roadMesh = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95, polygonOffset: true, polygonOffsetFactor: -2 }));
+  roadMesh.receiveShadow = true; scene.add(roadMesh);
+  const rp = []; for (const r of D.rail || []) for (const v of ribbon(r.p, 3, 0.45).pos) rp.push(v);
+  const rg = new THREE.BufferGeometry(); rg.setAttribute("position", new THREE.Float32BufferAttribute(rp, 3)); rg.computeVertexNormals();
+  railMesh = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ color: 0x4a3b30, roughness: .9 })); scene.add(railMesh);
+}
+
+function buildBuildings() {
+  if (bmesh) { scene.remove(bmesh); bmesh.geometry.dispose(); }
+  const geos = []; ranges = []; let start = 0; const V = U.uV.value, c = new THREE.Color(), r = new THREE.Color();
   for (const b of blds) {
     b.base = sample(ground, b.cx, b.cy);
-    const g = new THREE.ExtrudeGeometry(new THREE.Shape(b.pts), { depth: b.h * V, bevelEnabled: false });
-    g.rotateX(-Math.PI / 2); g.translate(0, (b.base - Z0) * V, SIZE_Y);   // shape y = local north -> world -z
-    const n = g.attributes.position.count; g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
-    geos.push(g.toNonIndexed ? g : g); ranges.push([start, n]); start += n;
+    let g = new THREE.ExtrudeGeometry(new THREE.Shape(b.pts), { depth: b.h * V, bevelEnabled: false });
+    g.rotateX(-Math.PI / 2); g.translate(0, (b.base - Z0) * V, SIZE_Y); g = g.index ? g.toNonIndexed() : g;
+    const n = g.attributes.position.count;
+    c.setHex(0xe4e0d8); r.setHex(0xcfcbc3);
+    const P = new Float32Array(n * 3), R = new Float32Array(n * 3), I = new Float32Array(n * 4);
+    for (let j = 0; j < n; j++) { P.set([c.r, c.g, c.b], j * 3); R.set([r.r, r.g, r.b], j * 3); I.set([b.base, b.h, b.seed, -999], j * 4); }
+    g.setAttribute("aPaint", new THREE.BufferAttribute(P, 3)); g.setAttribute("aRoof", new THREE.BufferAttribute(R, 3));
+    g.setAttribute("aInfo", new THREE.BufferAttribute(I, 4)); g.setAttribute("aImp", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
+    geos.push(g); ranges.push([start, n]); start += n;
   }
-  const merged = mergeGeometries(geos.map(g => g.index ? g.toNonIndexed() : g)); geos.forEach(g => g.dispose());
-  bmesh = new THREE.Mesh(merged, new THREE.MeshLambertMaterial({ vertexColors: true }));
-  bmesh.position.z = 0; bmesh.castShadow = bmesh.receiveShadow = true; grp.add(bmesh);
-  recolor();
+  bmesh = new THREE.Mesh(mergeGeometries(geos), bMat); geos.forEach(g => g.dispose());
+  bmesh.castShadow = bmesh.receiveShadow = true; scene.add(bmesh);
 }
 
-function recolor() {
-  const col = bmesh.geometry.attributes.color, cnt = CLASSES.map(() => 0), c = new THREE.Color();
-  let wet = 0;
+function buildTerrain() {
+  const tp = terrGeo.attributes.position, V = U.uV.value;
+  for (let r = 0; r < GR; r++) for (let c = 0; c < GC; c++) tp.setY(r * GC + c, (ground[(GR - 1 - r) * GC + c] - Z0) * V);
+  tp.needsUpdate = true; terrGeo.computeVertexNormals();
+}
+
+// water level change: water surface, building wet lines + impact colours, road colours, lamps, stats
+function update() {
+  const V = U.uV.value, wp = waterGeo.attributes.position, wd = waterGeo.attributes.aDepth;
+  for (let r = 0; r < GR; r++) for (let c = 0; c < GC; c++) {
+    const vi = r * GC + c, gi = (GR - 1 - r) * GC + c, wl = level[gi] + delta, d = perm[gi] ? Math.max(wl - ground[gi], 1) : wl - ground[gi];
+    wp.setY(vi, d > 0 ? (wl - Z0) * V + 0.15 : (ground[gi] - Z0) * V - 0.5); wd.setX(vi, Math.max(d, 0));
+  }
+  wp.needsUpdate = wd.needsUpdate = true; waterGeo.computeVertexNormals();
+  const info = bmesh.geometry.attributes.aInfo, imp = bmesh.geometry.attributes.aImp, cnt = CLASSES.map(() => 0), c = new THREE.Color();
   blds.forEach((b, i) => {
-    const d = Math.max(0, sample(level, b.cx, b.cy) + delta - b.base); b.depth = d;
-    const k = klass(d, b.h); cnt[k]++; if (k > 0) wet++;
+    const wl = sample(level, b.cx, b.cy) + delta, d = Math.max(0, wl - b.base); b.depth = d; const k = klass(d, b.h); cnt[k]++;
     c.setHex(CLASSES[k].col); const [s, n] = ranges[i];
-    for (let j = s; j < s + n; j++) col.setXYZ(j, c.r, c.g, c.b);
+    for (let j = s; j < s + n; j++) { info.setW(j, d > 0.05 ? wl : -999); imp.setXYZ(j, c.r, c.g, c.b); }
   });
-  col.needsUpdate = true;
-  $("stats").innerHTML = `<span>Buildings in view</span><b>${blds.length}</b><span>With water</span><b>${wet}</b>` +
-    CLASSES.slice(1).map((k, i) => `<span>&nbsp;&nbsp;${k.name}</span><b>${cnt[i + 1]}</b>`).join("");
+  info.needsUpdate = imp.needsUpdate = true;
+  let kmWet = 0, kmBad = 0, km = 0;
+  if (roadMesh) {
+    const col = roadMesh.geometry.attributes.color, w = new THREE.Color(0xf2c94c), bad = new THREE.Color(0xeb5757), dry = new THREE.Color(0xe6e2da);
+    roadSegs.forEach((s, i) => {
+      const d = Math.max(0, sample(level, s.x, s.y) + delta - sample(ground, s.x, s.y)); s.d = d; km += s.L;
+      if (d > 0.05) kmWet += s.L; if (d >= IMPASSABLE) kmBad += s.L;
+      const cc = U.uImpact.value ? (d >= IMPASSABLE ? bad : d > 0.05 ? w : dry) : s.base;
+      for (let j = i * 6; j < i * 6 + 6; j++) col.setXYZ(j, cc.r, cc.g, cc.b);
+    });
+    col.needsUpdate = true;
+  }
+  const wet = blds.length - cnt[0];
+  $("stats").innerHTML = `<span class="h">Buildings</span><span>In view</span><b>${blds.length}</b><span>With water</span><b>${wet}</b>` +
+    CLASSES.slice(1).map((k, i) => `<span>&nbsp;&nbsp;${k.name}</span><b>${cnt[i + 1]}</b>`).join("") +
+    (km ? `<span class="h">Roads (OSM)</span><span>Mapped</span><b>${(km / 1000).toFixed(1)} km</b><span>Under water</span><b>${(kmWet / 1000).toFixed(1)} km</b><span>&nbsp;&nbsp;Impassable (&ge; 30 cm)</span><b>${(kmBad / 1000).toFixed(1)} km</b>`
+        : `<span class="h">Roads</span><span>None mapped in OSM here</span><b>-</b>`);
 }
+function buildAll() { buildTerrain(); buildBuildings(); buildRoads(); update(); }
 
-// ---- UI
+// ---- look: real vs impact, day vs night
+function setLook() {
+  const impact = U.uImpact.value;
+  scene.background = new THREE.Color(0xb9cbd9); scene.fog.color.copy(scene.background);
+  $("legend").innerHTML = impact ? CLASSES.map(k => `<div><span class="sw" style="background:#${k.col.toString(16).padStart(6, "0")}"></span>${k.name}</div>`).join("") +
+      `<div style="margin-top:4px"><span class="sw" style="background:#eb5757"></span>Road impassable (&ge; 30 cm)</div><div><span class="sw" style="background:#f2c94c"></span>Road with water</div>`
+    : `<div><span class="sw" style="background:#2f4a4a"></span>Floodwater, darker = deeper (modelled depth)</div><div><span class="sw" style="background:#6e6a5f"></span>Wall below the water level</div>`;
+  update();
+}
+const seg = (id, fn) => $(id).querySelectorAll("button").forEach(b => b.onclick = () => { $(id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); fn(b.dataset.v); });
+seg("lookSeg", v => { U.uImpact.value = v === "impact" ? 1 : 0; setLook(); });
+
+// ---- UI text
 $("title").innerHTML = `${D.name}, ${D.date}<span class="tag">MODEL</span>`;
 $("sub").textContent = `${(SIZE_X / 1000).toFixed(1)} x ${(SIZE_Y / 1000).toFixed(1)} km around ${D.lonlat_sw[1].toFixed(3)}N ${D.lonlat_sw[0].toFixed(3)}E (SW corner)`;
-$("legend").innerHTML = CLASSES.map(k => `<div><span class="sw" style="background:#${k.col.toString(16).padStart(6, "0")}"></span>${k.name}</div>`).join("") +
-  `<div style="margin-top:4px"><span class="sw" style="background:#2a6496"></span>Flood water</div>`;
 const nG = blds.filter(b => b.src === 1).length;
-$("src").textContent = D.sources + ` Heights here: ${nG} of ${blds.length} measured by Google Open Buildings 2.5D Temporal (2022, 4 m), the rest estimated. Image: ${D.texture_source || "district texture"}. ` +
-  "Floors = depth / 3 m. Raising the level floods cells whose ground is below the nearest observed water level (bathtub, no flow).";
-$("delta").oninput = e => { delta = +e.target.value; $("dv").textContent = (delta >= 0 ? "+" : "") + delta.toFixed(1) + " m"; build(); };
-$("vert").oninput = e => { V = +e.target.value; $("vv").textContent = V + "x"; build(); };
+$("src").textContent = D.sources + ` Heights here: ${nG} of ${blds.length} measured by Google Open Buildings 2.5D Temporal (2022, 4 m), the rest estimated. Roads and rail: OpenStreetMap. Image: ${D.texture_source || "district texture"}. ` +
+  "Assumptions (no data): floors = depth / 3 m; building floor at ground level (plinth height unknown); water carried up to 300 m from radar-seen water; slider = bathtub (no flow); road impassable at 30 cm (US NWS: 12 inches of moving water can carry away most cars). Water colour is a display choice; its shade follows the modelled depth.";
+$("delta").oninput = e => { delta = +e.target.value; $("dv").textContent = (delta >= 0 ? "+" : "") + delta.toFixed(1) + " m"; update(); };
+$("vert").oninput = e => { U.uV.value = +e.target.value; $("vv").textContent = U.uV.value + "x"; buildAll(); };
 
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 renderer.domElement.addEventListener("pointermove", e => {
@@ -167,16 +283,19 @@ renderer.domElement.addEventListener("pointermove", e => {
   if (!hit) { $("tip").style.display = "none"; return; }
   const vi = hit.face.a, i = ranges.findIndex(([s, n]) => vi >= s && vi < s + n), b = blds[i];
   $("tip").style.display = "block"; $("tip").style.left = e.clientX + 12 + "px"; $("tip").style.top = e.clientY + 12 + "px";
-  $("tip").innerHTML = `Height ${b.h} m (${b.src ? "Google 2.5D, 2022" : "estimated"})<br>Water ${b.depth.toFixed(2)} m · ${(b.depth / 3).toFixed(1)} floors`;
+  $("tip").innerHTML = `Height ${b.h} m (${b.src ? "Google 2.5D, 2022" : "estimated"})<br>Water ${b.depth.toFixed(2)} m · ${(b.depth / STOREY).toFixed(1)} floors`;
 });
 addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
-build();
-{ // start close to the flooded houses
-  const w = blds.filter(b => b.depth > 0.3), f = w.length ? w : blds;
-  const best = f.reduce((a, b) => { const n = f.filter(o => Math.hypot(o.cx - b.cx, o.cy - b.cy) < 200).length; return n > a[0] ? [n, b] : a; }, [0, f[0]])[1];
-  const tx = best.cx, ty = best.cy, tz = SIZE_Y - ty, ty0 = (sample(ground, tx, ty) - Z0) * V;
-  controls.target.set(tx, ty0, tz); camera.position.set(tx - 180, ty0 + 420, tz + 380); controls.update();}
-renderer.setAnimationLoop(() => { controls.update(); renderer.render(scene, camera); });
+
+buildAll(); setLook();
+{ // start close to the flooded houses (or the densest block if nothing is wet)
+  const w = blds.filter(b => b.depth > 0.3), f = w.length ? w : blds, sub = f.length > 1500 ? f.filter((_, i) => i % Math.ceil(f.length / 1500) === 0) : f;
+  const best = sub.reduce((a, b) => { const n = sub.filter(o => Math.hypot(o.cx - b.cx, o.cy - b.cy) < 200).length; return n > a[0] ? [n, b] : a; }, [0, sub[0]])[1];
+  const tx = best.cx, ty = best.cy, tz = SIZE_Y - ty, ty0 = (sample(ground, tx, ty) - Z0) * U.uV.value;
+  controls.target.set(tx, ty0, tz); camera.position.set(tx - 160, ty0 + 300, tz + 300); controls.update();
+}
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => { U.uTime.value = clock.getElapsedTime(); controls.update(); renderer.render(scene, camera); });
 </script>
 </body>
 </html>
