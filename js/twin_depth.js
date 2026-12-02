@@ -15,7 +15,7 @@ export async function setupDepth(A, ui) {
   const { meta, mask, nx, ny, res, H, world, T, camera, layers } = A;
   const IX = await fetchJSON(`overview/twin/${A.slug}/index.json`).catch(() => null);
   if (!IX || !IX.dates || !IX.dates.length) return { on() {
-      ui.side.innerHTML = `<h3>Flood depth</h3><div class="tw-sub">No radar water maps for ${meta.name || A.slug} yet, so nothing is drawn here. Nalbari has them for June and July 2022: <a href="district.html?d=nalbari&look=depth">open Nalbari</a>.</div>${SRC}`; }, off() {} };
+      ui.side.innerHTML = `<h3>Flood depth</h3><div class="tw-sub">No radar water maps for ${meta.name || A.slug} yet, so nothing is drawn here. Nalbari and Barpeta have them for June and July 2022: <a href="district.html?d=nalbari&look=depth">open Nalbari</a>, <a href="district.html?d=barpeta&look=depth">open Barpeta</a>.</div>${SRC}`; }, off() {} };
 
   // ---- drape: observed depth (DEM grid) + flow arrows on a finer canvas
   const S = innerWidth < 900 ? 1 : Math.min(1.6, 3600 / Math.max(nx, ny)), CW = Math.round(nx * S), CH = Math.round(ny * S);
@@ -30,17 +30,17 @@ export async function setupDepth(A, ui) {
   const kx = 111320 * Math.cos(meta.latc * Math.PI / 180), riverAt = new Map();
   if (LG && DD) for (const [c, at] of LG.centre) { const r = (DD.cells[c] || {}).river; if (!r) continue; const o = riverAt.get(r); if (!o || at[2] > o[2]) riverAt.set(r, at); }
 
-  let cur = IX.dates.reduce((a, b) => b.flood_km2 > a.flood_km2 ? b : a), U = null, calls = [];
+  let cur = IX.dates.filter(x => x.seen_frac >= 0.3).reduce((a, b) => b.flood_km2 > a.flood_km2 ? b : a, IX.dates[0]), U = null, calls = [];
   async function load(row) {
     ui.status(`flood depth: ${row.date}…`); U = await fetchBytes(`overview/twin/${A.slug}/${row.date}.u8`); ui.status('');
-    const d8 = img.data; d8.fill(0); const best = [];
+    const d8 = img.data; d8.fill(0); const best = [], pop = A.popGrid; let over3 = 0;
     for (let k = 0; k < nx * ny; k++) { const v = U[k]; if (v < 2 || (mask && !mask[k])) continue;
       if (v === 2) { d8.set([58, 82, 108, 215], k * 4); continue; }
-      const d = (v - 3) * 0.05, [r, g, b] = ramp(Math.min(d, DMAX)); d8.set([r, g, b, 205], k * 4); if (d > 0.5 && (k & 3) === 0) best.push([d, k]); }
-    sx.putImageData(img, 0, 0);
+      const d = (v - 3) * 0.05, [r, g, b] = ramp(Math.min(d, DMAX)); d8.set([r, g, b, 205], k * 4); if (d > 3) over3++; else if (d > 0.3 && pop && pop[k] >= 5 && (k & 1) === 0) best.push([d, k]); }   // callouts: where people live (MoHFW grid >= 5 per cell), up to 3 m (deeper is mostly channel)
+    row.over3 = over3 * res * res / 1e6; sx.putImageData(img, 0, 0);
     best.sort((a, b) => b[0] - a[0]); calls = []; const spots = [];
     for (const [d, k] of best) { const x = (k % nx + .5) * res, y = H - (Math.floor(k / nx) + .5) * res;
-      if (spots.some(s => Math.hypot(s[0] - x, s[1] - y) < 3000)) continue; spots.push([x, y]); calls.push({ x, y, t: `Depth ${d.toFixed(1)} m` }); if (spots.length >= 4) break; }
+      if (spots.some(s => Math.hypot(s[0] - x, s[1] - y) < 3000)) continue; spots.push([x, y]); calls.push({ x, y, t: `${d.toFixed(1)} m deep where people live` }); if (spots.length >= 4) break; }
     for (const [r, v] of row.rivers.filter(t => t[1] > 0)) { const at = riverAt.get(r); if (at) calls.push({ x: (at[0] - meta.bbox[0]) * kx, y: (at[1] - meta.bbox[1]) * 110574, t: `${r} · ${CN[v]} level` }); }
     paint(); drawCalls(); panel(); }
   function paint() {
@@ -75,12 +75,13 @@ export async function setupDepth(A, ui) {
   function panel() {
     const r = cur, L = n => n == null ? '-' : Math.round(n).toLocaleString('en-IN'), mx = Math.max(...IX.dates.map(x => x.flood_km2), 1);
     ui.side.innerHTML = `<h3>Flood depth: seen from space</h3><div class="tw-sub">Water on each Sentinel-1 radar pass, ${IX.year}. Pick a date.</div>
-      <div style="display:flex;align-items:flex-end;gap:2px;height:46px;margin:8px 0 2px">${IX.dates.map(x => `<button data-d="${x.date}" title="${fmtD(x.date)}: ${x.flood_km2} km²" style="flex:1;height:${Math.max(8, x.flood_km2 / mx * 100)}%;padding:0;border:0;border-radius:2px;cursor:pointer;background:${x.date === r.date ? '#e8eef5' : CC[x.max_class]}"></button>`).join('')}</div>
-      <div style="display:flex;justify-content:space-between;color:#8496a8;font-size:10.5px"><span>${fmtD(IX.dates[0].date)}</span><span>bar colour = highest river level that day</span><span>${fmtD(IX.dates[IX.dates.length - 1].date)}</span></div>
+      <div style="display:flex;align-items:flex-end;gap:2px;height:46px;margin:8px 0 2px">${IX.dates.map(x => `<button data-d="${x.date}" title="${fmtD(x.date)}: ${x.flood_km2} km²${x.seen_frac < 0.3 ? `, radar saw only ${Math.round(x.seen_frac * 100)}% of the district` : ''}" style="flex:1;height:${Math.max(8, x.flood_km2 / mx * 100)}%;opacity:${x.seen_frac < 0.3 ? .35 : 1};padding:0;border:0;border-radius:2px;cursor:pointer;background:${x.date === r.date ? '#e8eef5' : CC[x.max_class]}"></button>`).join('')}</div>
+      <div style="display:flex;justify-content:space-between;color:#8496a8;font-size:10.5px"><span>${fmtD(IX.dates[0].date)}</span><span>colour = river level · faded = partial pass</span><span>${fmtD(IX.dates[IX.dates.length - 1].date)}</span></div>
       <div class="tw-k">${fmtD(r.date)} ${IX.year} · ${r.orbit} pass</div>
-      <div class="tw-row"><span>Water on land</span><b>${r.flood_km2} km²</b></div><div class="tw-row"><span>Deeper than 1 m</span><b>${r.deep_km2} km²</b></div>
+      <div class="tw-row"><span>Water on land</span><b>${r.flood_km2} km²</b></div><div class="tw-row"><span>Deeper than 1 m</span><b>${r.deep_km2} km²</b></div>${r.over3 > 0.5 ? `<div class="tw-row"><span>Deeper than 3 m<br><span style="color:#8496a8;font-size:11px">mostly river channels: the 30 m DEM cannot see the bed, so not reliable</span></span><b>${r.over3.toFixed(1)} km²</b></div>` : ''}
       <div class="tw-row"><span>People where water is over 30 cm</span><b>${L(r.people)}</b></div><div class="tw-row"><span>Buildings in water over 30 cm</span><b>${L(r.buildings)}</b></div>
       <div class="tw-row"><span>Share of the district the radar can judge</span><b>${Math.round(r.seen_frac * 100)} %</b></div>
+      ${r.seen_frac < 0.3 ? `<div class="tw-note" style="color:#ffb86b">This pass only clipped the district: low numbers mean not seen, not dry.</div>` : ''}
       ${r.rivers.length ? `<div class="tw-k">River level that day (GloFAS)</div>` + r.rivers.map(([n, v]) => `<div class="tw-row"><span>${n}</span><b style="color:${CC[v]}">${CN[v]}</b></div>`).join('') : ''}
       <div class="tw-note">Radar misses water under trees and between houses, and only judges low ground, so these counts are a floor, not the full flood.</div>${SRC}`;
     ui.side.querySelectorAll('[data-d]').forEach(b => b.onclick = () => { cur = IX.dates.find(x => x.date === b.dataset.d); load(cur); });

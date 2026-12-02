@@ -45,7 +45,7 @@ export async function setupTwin(A) {
   const MODES = [['std', 'Standard'], ['clay', 'Clay'], ['depth', 'Flood depth'], ['points', 'Point cloud']];
   const LOAD = { std: () => Promise.resolve({ on: () => innerWidth > 760 && sensors(A, ui), off() {} }),
     clay: () => import('./twin_clay.js?v=1').then(m => m.setupClay(A, ui)),
-    depth: () => import('./twin_depth.js?v=1').then(m => m.setupDepth(A, ui)),
+    depth: () => import('./twin_depth.js?v=4').then(m => m.setupDepth(A, ui)),
     points: () => import('./twin_points.js?v=1').then(m => m.setupPoints(A, ui)) };
   const inst = {}, st0 = (document.querySelector('#status') || {}).textContent; let cur = null, busy = false;
   async function set(k) {

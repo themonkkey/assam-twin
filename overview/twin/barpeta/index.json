@@ -1,0 +1,682 @@
+{
+ "slug": "barpeta",
+ "year": "2022",
+ "source": "Sentinel-1 RTC (Microsoft Planetary Computer), water by VV Otsu threshold; depth: FwDET on FABDEM 30 m; people: MoHFW 2025 grid; buildings: footprint centres; river class: GloFAS v4 vs each cell's own 2/5/10-year level",
+ "encoding": "u8: 0 no data, 1 dry, 2 permanent water, 3..255 flood, depth m = (v-3)*0.05",
+ "nx": 2233,
+ "ny": 2339,
+ "classes": [
+  "below its 2-year level",
+  "2-year",
+  "5-year",
+  "10-year"
+ ],
+ "dates": [
+  {
+   "date": "2022-06-04",
+   "orbit": "ascending",
+   "seen_frac": 0.991,
+   "flood_km2": 179.1,
+   "deep_km2": 11.9,
+   "depth_p90": 0.47,
+   "people": 15389,
+   "buildings": 2,
+   "rivers": [
+    [
+     "Beki",
+     0
+    ],
+    [
+     "Brahmaputra side channels",
+     0
+    ],
+    [
+     "Bhelengi River",
+     0
+    ],
+    [
+     "Aai",
+     0
+    ],
+    [
+     "Brahmaputra (main)",
+     0
+    ],
+    [
+     "Kaldiya Nadi",
+     0
+    ]
+   ],
+   "max_class": 0
+  },
+  {
+   "date": "2022-06-06",
+   "orbit": "descending",
+   "seen_frac": 0.013,
+   "flood_km2": 3.4,
+   "deep_km2": 0.1,
+   "depth_p90": 0.08,
+   "people": 126,
+   "buildings": 0,
+   "rivers": [
+    [
+     "Beki",
+     0
+    ],
+    [
+     "Brahmaputra side channels",
+     0
+    ],
+    [
+     "Bhelengi River",
+     0
+    ],
+    [
+     "Aai",
+     0
+    ],
+    [
+     "Brahmaputra (main)",
+     0
+    ],
+    [
+     "Kaldiya Nadi",
+     0
+    ]
+   ],
+   "max_class": 0
+  },
+  {
+   "date": "2022-06-09",
+   "orbit": "ascending",
+   "seen_frac": 0.797,
+   "flood_km2": 196.7,
+   "deep_km2": 19.3,
+   "depth_p90": 0.96,
+   "people": 25164,
+   "buildings": 7,
+   "rivers": [
+    [
+     "Beki",
+     0
+    ],
+    [
+     "Brahmaputra side channels",
+     0
+    ],
+    [
+     "Bhelengi River",
+     0
+    ],
+    [
+     "Aai",
+     0
+    ],
+    [
+     "Brahmaputra (main)",
+     0
+    ],
+    [
+     "Kaldiya Nadi",
+     0
+    ]
+   ],
+   "max_class": 0
+  },
+  {
+   "date": "2022-06-11",
+   "orbit": "descending",
+   "seen_frac": 0.991,
+   "flood_km2": 202.2,
+   "deep_km2": 10.5,
+   "depth_p90": 0.33,
+   "people": 16094,
+   "buildings": 7,
+   "rivers": [
+    [
+     "Beki",
+     0
+    ],
+    [
+     "Brahmaputra side channels",
+     0
+    ],
+    [
+     "Bhelengi River",
+     0
+    ],
+    [
+     "Aai",
+     0
+    ],
+    [
+     "Brahmaputra (main)",
+     0
+    ],
+    [
+     "Kaldiya Nadi",
+     0
+    ]
+   ],
+   "max_class": 0
+  },
+  {
+   "date": "2022-06-16",
+   "orbit": "ascending",
+   "seen_frac": 0.991,
+   "flood_km2": 333.1,
+   "deep_km2": 12.9,
+   "depth_p90": 0.18,
+   "people": 19207,
+   "buildings": 9,
+   "rivers": [
+    [
+     "Brahmaputra side channels",
+     2
+    ],
+    [
+     "Bhelengi River",
+     2
+    ],
+    [
+     "Kaldiya Nadi",
+     2
+    ],
+    [
+     "Tihu Nadi",
+     2
+    ],
+    [
+     "Beki",
+     0
+    ],
+    [
+     "Aai",
+     0
+    ]
+   ],
+   "max_class": 2
+  },
+  {
+   "date": "2022-06-18",
+   "orbit": "descending",
+   "seen_frac": 0.011,
+   "flood_km2": 8.5,
+   "deep_km2": 0.9,
+   "depth_p90": 1.78,
+   "people": 513,
+   "buildings": 0,
+   "rivers": [
+    [
+     "Beki",
+     1
+    ],
+    [
+     "Brahmaputra side channels",
+     1
+    ],
+    [
+     "Bhelengi River",
+     1
+    ],
+    [
+     "Aai",
+     1
+    ],
+    [
+     "Brahmaputra (main)",
+     1
+    ],
+    [
+     "Kaldiya Nadi",
+     1
+    ]
+   ],
+   "max_class": 1
+  },
+  {
+   "date": "2022-06-21",
+   "orbit": "ascending",
+   "seen_frac": 0.798,
+   "flood_km2": 466.7,
+   "deep_km2": 50.8,
+   "depth_p90": 1.21,
+   "people": 60292,
+   "buildings": 80,
+   "rivers": [
+    [
+     "Beki",
+     0
+    ],
+    [
+     "Brahmaputra side channels",
+     0
+    ],
+    [
+     "Bhelengi River",
+     0
+    ],
+    [
+     "Aai",
+     0
+    ],
+    [
+     "Brahmaputra (main)",
+     0
+    ],
+    [
+     "Kaldiya Nadi",
+     0
+    ]
+   ],
+   "max_class": 0
+  },
+  {
+   "date": "2022-06-23",
+   "orbit": "descending",
+   "seen_frac": 0.991,
+   "flood_km2": 314.7,
+   "deep_km2": 10.9,
+   "depth_p90": 0.16,
+   "people": 17325,
+   "buildings": 15,
+   "rivers": [
+    [
+     "Beki",
+     0
+    ],
+    [
+     "Brahmaputra side channels",
+     0
+    ],
+    [
+     "Bhelengi River",
+     0
+    ],
+    [
+     "Aai",
+     0
+    ],
+    [
+     "Brahmaputra (main)",
+     0
+    ],
+    [
+     "Kaldiya Nadi",
+     0
+    ]
+   ],
+   "max_class": 0
+  },
+  {
+   "date": "2022-06-28",
+   "orbit": "ascending",
+   "seen_frac": 0.991,
+   "flood_km2": 425.8,
+   "deep_km2": 25.8,
+   "depth_p90": 0.36,
+   "people": 33213,
+   "buildings": 50,
+   "rivers": [
+    [
+     "Beki",
+     0
+    ],
+    [
+     "Brahmaputra side channels",
+     0
+    ],
+    [
+     "Bhelengi River",
+     0
+    ],
+    [
+     "Aai",
+     0
+    ],
+    [
+     "Brahmaputra (main)",
+     0
+    ],
+    [
+     "Kaldiya Nadi",
+     0
+    ]
+   ],
+   "max_class": 0
+  },
+  {
+   "date": "2022-06-30",
+   "orbit": "descending",
+   "seen_frac": 0.013,
+   "flood_km2": 8.2,
+   "deep_km2": 0.5,
+   "depth_p90": 0.18,
+   "people": 549,
+   "buildings": 0,
+   "rivers": [
+    [
+     "Beki",
+     0
+    ],
+    [
+     "Brahmaputra side channels",
+     0
+    ],
+    [
+     "Bhelengi River",
+     0
+    ],
+    [
+     "Aai",
+     0
+    ],
+    [
+     "Brahmaputra (main)",
+     0
+    ],
+    [
+     "Kaldiya Nadi",
+     0
+    ]
+   ],
+   "max_class": 0
+  },
+  {
+   "date": "2022-07-03",
+   "orbit": "ascending",
+   "seen_frac": 0.798,
+   "flood_km2": 350.3,
+   "deep_km2": 34.3,
+   "depth_p90": 0.96,
+   "people": 42967,
+   "buildings": 74,
+   "rivers": [
+    [
+     "Beki",
+     0
+    ],
+    [
+     "Brahmaputra side channels",
+     0
+    ],
+    [
+     "Bhelengi River",
+     0
+    ],
+    [
+     "Aai",
+     0
+    ],
+    [
+     "Brahmaputra (main)",
+     0
+    ],
+    [
+     "Kaldiya Nadi",
+     0
+    ]
+   ],
+   "max_class": 0
+  },
+  {
+   "date": "2022-07-05",
+   "orbit": "descending",
+   "seen_frac": 0.991,
+   "flood_km2": 248.7,
+   "deep_km2": 9.1,
+   "depth_p90": 0.2,
+   "people": 14923,
+   "buildings": 25,
+   "rivers": [
+    [
+     "Beki",
+     0
+    ],
+    [
+     "Brahmaputra side channels",
+     0
+    ],
+    [
+     "Bhelengi River",
+     0
+    ],
+    [
+     "Aai",
+     0
+    ],
+    [
+     "Brahmaputra (main)",
+     0
+    ],
+    [
+     "Kaldiya Nadi",
+     0
+    ]
+   ],
+   "max_class": 0
+  },
+  {
+   "date": "2022-07-12",
+   "orbit": "descending",
+   "seen_frac": 0.012,
+   "flood_km2": 4.0,
+   "deep_km2": 0.2,
+   "depth_p90": 0.1,
+   "people": 240,
+   "buildings": 0,
+   "rivers": [
+    [
+     "Beki",
+     0
+    ],
+    [
+     "Brahmaputra side channels",
+     0
+    ],
+    [
+     "Bhelengi River",
+     0
+    ],
+    [
+     "Aai",
+     0
+    ],
+    [
+     "Brahmaputra (main)",
+     0
+    ],
+    [
+     "Kaldiya Nadi",
+     0
+    ]
+   ],
+   "max_class": 0
+  },
+  {
+   "date": "2022-07-15",
+   "orbit": "ascending",
+   "seen_frac": 0.799,
+   "flood_km2": 207.4,
+   "deep_km2": 17.0,
+   "depth_p90": 0.68,
+   "people": 23195,
+   "buildings": 39,
+   "rivers": [
+    [
+     "Beki",
+     0
+    ],
+    [
+     "Brahmaputra side channels",
+     0
+    ],
+    [
+     "Bhelengi River",
+     0
+    ],
+    [
+     "Aai",
+     0
+    ],
+    [
+     "Brahmaputra (main)",
+     0
+    ],
+    [
+     "Kaldiya Nadi",
+     0
+    ]
+   ],
+   "max_class": 0
+  },
+  {
+   "date": "2022-07-17",
+   "orbit": "descending",
+   "seen_frac": 0.991,
+   "flood_km2": 100.0,
+   "deep_km2": 3.0,
+   "depth_p90": 0.18,
+   "people": 6239,
+   "buildings": 8,
+   "rivers": [
+    [
+     "Beki",
+     0
+    ],
+    [
+     "Brahmaputra side channels",
+     0
+    ],
+    [
+     "Bhelengi River",
+     0
+    ],
+    [
+     "Aai",
+     0
+    ],
+    [
+     "Brahmaputra (main)",
+     0
+    ],
+    [
+     "Kaldiya Nadi",
+     0
+    ]
+   ],
+   "max_class": 0
+  },
+  {
+   "date": "2022-07-22",
+   "orbit": "ascending",
+   "seen_frac": 0.991,
+   "flood_km2": 192.7,
+   "deep_km2": 9.3,
+   "depth_p90": 0.28,
+   "people": 15625,
+   "buildings": 20,
+   "rivers": [
+    [
+     "Beki",
+     0
+    ],
+    [
+     "Brahmaputra side channels",
+     0
+    ],
+    [
+     "Bhelengi River",
+     0
+    ],
+    [
+     "Aai",
+     0
+    ],
+    [
+     "Brahmaputra (main)",
+     0
+    ],
+    [
+     "Kaldiya Nadi",
+     0
+    ]
+   ],
+   "max_class": 0
+  },
+  {
+   "date": "2022-07-24",
+   "orbit": "descending",
+   "seen_frac": 0.012,
+   "flood_km2": 4.0,
+   "deep_km2": 0.1,
+   "depth_p90": 0.09,
+   "people": 275,
+   "buildings": 0,
+   "rivers": [
+    [
+     "Beki",
+     0
+    ],
+    [
+     "Brahmaputra side channels",
+     0
+    ],
+    [
+     "Bhelengi River",
+     0
+    ],
+    [
+     "Aai",
+     0
+    ],
+    [
+     "Brahmaputra (main)",
+     0
+    ],
+    [
+     "Kaldiya Nadi",
+     0
+    ]
+   ],
+   "max_class": 0
+  },
+  {
+   "date": "2022-07-27",
+   "orbit": "ascending",
+   "seen_frac": 0.799,
+   "flood_km2": 225.7,
+   "deep_km2": 21.7,
+   "depth_p90": 0.91,
+   "people": 28302,
+   "buildings": 60,
+   "rivers": [
+    [
+     "Beki",
+     0
+    ],
+    [
+     "Brahmaputra side channels",
+     0
+    ],
+    [
+     "Bhelengi River",
+     0
+    ],
+    [
+     "Aai",
+     0
+    ],
+    [
+     "Brahmaputra (main)",
+     0
+    ],
+    [
+     "Kaldiya Nadi",
+     0
+    ]
+   ],
+   "max_class": 0
+  }
+ ]
+}
