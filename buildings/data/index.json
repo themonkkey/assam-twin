@@ -9,6 +9,14 @@
    "label": "Bajali: flooded village block (3 km)"
   },
   {
+   "file": "bajali_2022-06-16_town",
+   "slug": "bajali",
+   "district": "Bajali",
+   "date": "2022-06-16",
+   "kind": "town",
+   "label": "Bajali: busiest town block (3 km)"
+  },
+  {
    "file": "baksa_2022-06-16_village",
    "slug": "baksa",
    "district": "Baksa",
