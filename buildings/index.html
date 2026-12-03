@@ -56,6 +56,20 @@
     box-shadow: 3px 4px 9px rgba(0,0,0,.35), inset 1px 1px 1px rgba(255,255,255,.06), inset -2px -3px 5px rgba(0,0,0,.2); transition: transform .3s var(--spring, ease), box-shadow .2s, color .2s; }
   .chips button:hover, .steps button:hover { transform: translateY(-1px); color: var(--ink, #ece6dc); }
   .chips button.on, .steps button.on { color: var(--ink, #ece6dc); transform: translateY(1px); box-shadow: inset 3px 4px 8px rgba(0,0,0,.5), inset -1px -1px 2px rgba(255,255,255,.05); }
+  .stephint { display: flex; align-items: center; gap: 8px; color: var(--soft); font-size: 12px; margin: 0 2px 10px; } .stephint b { margin-left: auto; color: var(--sand); font-weight: 600; font-size: 11px; }
+  .stephint .tap { display: inline-flex; color: var(--sand); animation: tap 1.6s ease-in-out infinite; } @keyframes tap { 0%,100% { transform: translateY(0); } 40% { transform: translateY(3px) scale(.92); } 55% { transform: translateY(0); } }
+  .steps { align-items: center; } .steps .arr { color: #4a5058; font-size: 18px; margin: 0 -2px; }
+  .steps button { display: inline-flex; align-items: center; gap: 8px; position: relative; }
+  .steps button i { font-style: normal; display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 11px; font-weight: 800; background: #2a3037; color: var(--soft); box-shadow: inset 1px 1px 2px rgba(0,0,0,.5); transition: background .3s, color .3s; }
+  .steps button.seen i { background: #3a4a37; color: var(--sage); } .steps button.on i { background: var(--sand); color: #2a2216; box-shadow: 0 0 0 3px rgba(232,194,124,.18); }
+  .steps button.nudge { color: var(--ink); animation: nudge 1.8s ease-in-out infinite; }
+  .steps button.nudge::after { content: "click me"; position: absolute; top: -9px; right: 8px; font-size: 9px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; background: var(--sand); color: #2a2216; padding: 1px 6px; border-radius: 999px; animation: bob 1.8s ease-in-out infinite; }
+  @keyframes nudge { 0%,100% { box-shadow: 3px 4px 9px rgba(0,0,0,.35), 0 0 0 0 rgba(232,194,124,.0), inset 1px 1px 1px rgba(255,255,255,.06); } 50% { box-shadow: 3px 4px 9px rgba(0,0,0,.35), 0 0 0 6px rgba(232,194,124,.22), inset 1px 1px 1px rgba(255,255,255,.06); transform: translateY(-2px); } }
+  @keyframes bob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+  .nextstep { margin: 10px 0 0 2px; background: var(--sand); color: #2a2216; border: 0; border-radius: 999px; padding: 7px 14px; font: 700 12px system-ui; cursor: pointer;
+    box-shadow: 3px 4px 10px rgba(0,0,0,.4), inset 2px 2px 2px rgba(255,255,255,.45), inset -2px -3px 5px rgba(120,80,20,.35); transition: transform .3s var(--spring); }
+  .nextstep span { display: inline-block; animation: slide 1.2s ease-in-out infinite; } @keyframes slide { 50% { transform: translateX(4px); } }
+  .nextstep:hover { transform: translateY(-2px); } .nextstep:active { transform: scale(.95); }
   .lab { padding: 16px; } .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
   #about svg { width: 100%; height: auto; border-radius: 14px; margin-top: 2px; display: block; }
   .lab-ctl { display: flex; align-items: center; gap: 16px; margin-top: 12px; flex-wrap: wrap; } .lab-ctl label { display: flex; gap: 10px; align-items: center; margin: 0; color: var(--ink); }
@@ -529,10 +543,11 @@ const setSrc = () => {
 
 <h3>Try it: how flood depth is worked out</h3>
 <div class="lab puff">
-  <div class="steps"><button data-s="1" class="on">1 &middot; Radar sees water</button><button data-s="2">2 &middot; Water level from the edge</button><button data-s="3">3 &middot; Depth = level &minus; ground</button><button data-s="4">4 &middot; Water between houses</button></div>
+  <div class="stephint"><span class="tap"><svg viewBox="0 0 24 24" width="16" height="16"><path d="M9 11V5.5a1.5 1.5 0 0 1 3 0V10l4.6.9a2 2 0 0 1 1.6 2.3l-.9 4.8A3 3 0 0 1 14.3 20H11a3 3 0 0 1-2.4-1.2L5.4 14.5a1.4 1.4 0 0 1 2-2L9 14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Click the steps one by one to see how depth is worked out <b id="stepcount">1 of 4 seen</b></div>
+<div class="steps">${["Radar sees water", "Water level from the edge", "Depth = level &minus; ground", "Water between houses"].map((t, i) => `<button data-s="${i + 1}" class="${i ? "" : "on seen"}"><i>${i + 1}</i>${t}</button>${i < 3 ? '<span class="arr">&rsaquo;</span>' : ""}`).join("")}</div>
   <svg id="dsvg" viewBox="0 0 760 250" xmlns="http://www.w3.org/2000/svg" font-family="system-ui" font-size="12"></svg>
   <div class="lab-ctl"><label>Water level <input id="dlev" type="range" min="0" max="100" value="35"></label><span id="dread"></span></div>
-  <p class="steptext" id="dtext"></p>
+  <p class="steptext" id="dtext"></p><button class="nextstep" id="nextStep">Next step <span>&rarr;</span></button>
 </div>
 
 <div class="hov puff" id="hovCard"><b>Last point you hovered</b><span id="hovBody">Hover the map, then open this panel: the numbers you saw are explained here with their source.</span></div>
@@ -666,7 +681,13 @@ ${card("assume", "&#9998;", "Look", "Display only", "Water colour, wall shading,
     $("dread").innerHTML = d > 0 ? `House: water <b>${d.toFixed(1)} m</b> &middot; ${Math.round(d / 3 * 100)}% of a 3 m storey${d >= 4 ? " &middot; <b style='color:#ff9e8a'>above roof (4 m house)</b>" : ""}` : "House: dry at this level";
     $("dtext").innerHTML = TXT[step];
   }
-  A.querySelectorAll(".steps button").forEach(b => b.onclick = () => { step = +b.dataset.s; A.querySelectorAll(".steps button").forEach(x => x.classList.toggle("on", x === b)); drawLab(); const t = $("dtext"); t.classList.remove("swap"); void t.offsetWidth; t.classList.add("swap"); });
+  const SB = [...A.querySelectorAll(".steps button")];
+  const go = n => { step = n; SB.forEach(x => { x.classList.toggle("on", +x.dataset.s === n); if (+x.dataset.s === n) x.classList.add("seen"); });
+    const nxt = SB.find(x => !x.classList.contains("seen")); SB.forEach(x => x.classList.toggle("nudge", x === nxt));
+    const seen = SB.filter(x => x.classList.contains("seen")).length; $("stepcount").textContent = seen === 4 ? "all 4 seen ✓" : `${seen} of 4 seen`;
+    $("nextStep").innerHTML = n < 4 ? "Next step <span>&rarr;</span>" : "Start again <span>&#8634;</span>";
+    drawLab(); const t = $("dtext"); t.classList.remove("swap"); void t.offsetWidth; t.classList.add("swap"); };
+  SB.forEach(b => b.onclick = () => go(+b.dataset.s)); $("nextStep").onclick = () => go(step < 4 ? step + 1 : 1); SB[1].classList.add("nudge");
   $("dlev").oninput = drawLab; drawLab();
 };
 let lastHover = null;
