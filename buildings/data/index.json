@@ -1,6 +1,14 @@
 {
  "windows": [
   {
+   "file": "bajali_2022-06-16_village",
+   "slug": "bajali",
+   "district": "Bajali",
+   "date": "2022-06-16",
+   "kind": "village",
+   "label": "Bajali: flooded village block (3 km)"
+  },
+  {
    "file": "baksa_2022-06-16_village",
    "slug": "baksa",
    "district": "Baksa",
@@ -215,6 +223,14 @@
    "date": "2022-06-13",
    "kind": "village",
    "label": "Jorhat: flooded village block (3 km)"
+  },
+  {
+   "file": "jorhat_2022-06-13_town",
+   "slug": "jorhat",
+   "district": "Jorhat",
+   "date": "2022-06-13",
+   "kind": "town",
+   "label": "Jorhat: busiest town block (3 km)"
   },
   {
    "file": "kamrup-metropolitan_2022-06-30_village",
