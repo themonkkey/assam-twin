@@ -174,17 +174,24 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 
 const qs = new URLSearchParams(location.search);
-const IDX = (await (await fetch("data/index.json")).json()).windows;
+// data loader: try <file>.gz (gunzipped in the browser, keeps 66 windows small on github.io), else the plain file
+async function getJ(u) {
+  try { const r = await fetch(u + ".gz"); if (r.ok) { const b = new Uint8Array(await r.arrayBuffer());
+      if (b[0] === 0x1f && b[1] === 0x8b) return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+      return JSON.parse(new TextDecoder().decode(b)); } } catch (e) {}
+  const r = await fetch(u); return r.ok ? r.json() : null; }
+const IDX = (await getJ("data/index.json")).windows;
 const FILE = IDX.some(w => w.file === qs.get("d")) ? qs.get("d") : IDX[0].file;
-const D = await (await fetch(`data/${FILE}.json`)).json();
-const OM = await fetch(`data/${FILE}_omkar.json`).then(r => r.ok ? r.json() : null).catch(() => null);  // src/sim25d_omkar.py
-const SOI = await fetch(`data/${FILE}_soi.json`).then(r => r.ok ? r.json() : null).catch(() => null);  // src/sim25d_soi.py (internal layer)
+const D = await getJ(`data/${FILE}.json`);
+const OM = await getJ(`data/${FILE}_omkar.json`).catch(() => null);  // src/sim25d_omkar.py
+const SOI = await getJ(`data/${FILE}_soi.json`).catch(() => null);  // src/sim25d_soi.py (internal layer)
 let VSET = "census";
-const BS = await fetch(`data/${FILE}_bsrc.json`).then(r => r.ok ? r.json() : null).catch(() => null);  // src/sim25d_bldsrc.py
-const IL = await fetch(`data/${FILE}_ildas.json`).then(r => r.ok ? r.json() : null).catch(() => null);  // src/sim25d_ildas.py
-const C = await fetch(`data/${FILE}_ctx.json`).then(r => r.ok ? r.json() : null).catch(() => null);   // src/sim25d_context.py
+const BS = await getJ(`data/${FILE}_bsrc.json`).catch(() => null);  // src/sim25d_bldsrc.py
+const IL = await getJ(`data/${FILE}_ildas.json`).catch(() => null);  // src/sim25d_ildas.py
+const C = await getJ(`data/${FILE}_ctx.json`).catch(() => null);   // src/sim25d_context.py
 const $ = id => document.getElementById(id);
-$("win").innerHTML = IDX.map(w => `<option value="${w.file}" ${w.file === FILE ? "selected" : ""}>${w.label}</option>`).join("");
+{ const grp = {}; for (const w of IDX) (grp[w.district || w.slug] ??= []).push(w);         // one group per district
+  $("win").innerHTML = Object.entries(grp).map(([d, ws]) => `<optgroup label="${d}">` + ws.map(w => `<option value="${w.file}" ${w.file === FILE ? "selected" : ""}>${w.label}${w.date ? " · " + w.date : ""}</option>`).join("") + "</optgroup>").join(""); }
 $("win").onchange = e => { location.search = "?d=" + e.target.value; };
 $("back").href = `../district.html?d=${D.slug}&look=depth`;
 const [GR, GC] = D.grid_shape, RES = D.res, SIZE_X = GC * RES, SIZE_Y = GR * RES;
@@ -398,6 +405,7 @@ const ROADC = { motorway: [0x3a3d42, 1], trunk: [0x3a3d42, 1], primary: [0x45484
 let markMesh = null, vergeMesh = null, parapetMesh = null, roadMesh = null, roadSegs = [], railMesh = null, lampPts = null, lampPos = [];
 
 function ribbon(p, w, yOff, densify = 8) {
+  if (Array.isArray(w)) return ribbonVar(p, w, yOff);
   const pos = [], mids = [];
   const P = []; for (let i = 0; i < p.length; i += 2) P.push([p[i], p[i + 1]]);
   const Q = []; for (let i = 0; i < P.length - 1; i++) { const [x0, y0] = P[i], [x1, y1] = P[i + 1], L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(L / densify));
@@ -411,6 +419,52 @@ function ribbon(p, w, yOff, densify = 8) {
     mids.push([(x0 + x1) / 2, (y0 + y1) / 2, L]);
   }
   return { pos, mids };
+}
+
+// variable-width strip (fitted roads): one quad per point pair, normals averaged at each point so bends have no gaps
+function ribbonVar(p, ws, yOff) {
+  const pos = [], mids = [], n = p.length / 2, V = U.uV.value, N = [];
+  for (let i = 0; i < n; i++) { const a = Math.max(i - 1, 0), b = Math.min(i + 1, n - 1), dx = p[b * 2] - p[a * 2], dy = p[b * 2 + 1] - p[a * 2 + 1], L = Math.hypot(dx, dy) || 1; N.push([-dy / L, dx / L]); }
+  const z = (x, y) => (sample(ground, x, y) - Z0) * V + yOff;
+  for (let i = 0; i < n - 1; i++) {
+    const x0 = p[i * 2], y0 = p[i * 2 + 1], x1 = p[i * 2 + 2], y1 = p[i * 2 + 3], h0 = ws[i] / 2, h1 = ws[i + 1] / 2;
+    const a = [x0 + N[i][0] * h0, y0 + N[i][1] * h0], b = [x0 - N[i][0] * h0, y0 - N[i][1] * h0], c = [x1 + N[i + 1][0] * h1, y1 + N[i + 1][1] * h1], d = [x1 - N[i + 1][0] * h1, y1 - N[i + 1][1] * h1];
+    for (const [x, y] of [a, b, c, b, d, c]) pos.push(x, z(x, y), SIZE_Y - y);
+    mids.push([(x0 + x1) / 2, (y0 + y1) / 2, Math.hypot(x1 - x0, y1 - y0)]);
+  }
+  return { pos, mids };
+}
+// road fit (idea from the Assam 3D district model, web/js/roads.js): OSM widths are class defaults, so a 4 m lane can run through houses.
+// At every 4 m along the road, rays left and right find the nearest footprint wall; where the gap is narrower than the road, the road
+// narrows to the gap (keeping 0.4 m off each wall, never below 2.2 m) and its centre shifts into the gap. Smoothed over ~20 m.
+let edgeGrid = null;
+function buildEdgeGrid() {
+  edgeGrid = new Map();
+  for (const b of blds) { const P = b.pts; for (let i = 0; i < P.length; i++) { const a = P[i], c = P[(i + 1) % P.length]; if (Math.hypot(c.x - a.x, c.y - a.y) > 250) continue;
+    for (let gx = Math.floor(Math.min(a.x, c.x) / 20); gx <= Math.floor(Math.max(a.x, c.x) / 20); gx++) for (let gy = Math.floor(Math.min(a.y, c.y) / 20); gy <= Math.floor(Math.max(a.y, c.y) / 20); gy++) {
+      const k = gx * 8192 + gy; let L = edgeGrid.get(k); if (!L) edgeGrid.set(k, L = []); L.push([a.x, a.y, c.x, c.y]); } } }
+}
+function rayHit(x, y, dx, dy, maxD) {                                // distance along (dx,dy) to the first footprint edge, or maxD
+  let best = maxD; const seen = new Set();
+  for (let t = 0; t <= maxD + 20; t += 20) { const k = Math.floor((x + dx * t) / 20) * 8192 + Math.floor((y + dy * t) / 20), L = edgeGrid.get(k); if (!L || seen.has(k)) continue; seen.add(k);
+    for (const [x0, y0, x1, y1] of L) { const ex = x1 - x0, ey = y1 - y0, den = dx * ey - dy * ex; if (Math.abs(den) < 1e-9) continue;
+      const u = ((x0 - x) * ey - (y0 - y) * ex) / den, v = ((x0 - x) * dy - (y0 - y) * dx) / den; if (u > 0 && u < best && v >= 0 && v <= 1) best = u; } }
+  return best;
+}
+let fitStat = { km: 0, kmNarrowed: 0 };
+function fitRoad(p, w) {
+  const Q = []; for (let i = 0; i < p.length - 2; i += 2) { const x0 = p[i], y0 = p[i + 1], x1 = p[i + 2], y1 = p[i + 3], L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(L / 4));
+    for (let k = 0; k < n; k++) Q.push([x0 + (x1 - x0) * k / n, y0 + (y1 - y0) * k / n]); } Q.push([p[p.length - 2], p[p.length - 1]]);
+  const n = Q.length, W = new Float32Array(n), S = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const a = Q[Math.max(i - 1, 0)], b = Q[Math.min(i + 1, n - 1)], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L;
+    const reach = w / 2 + 3, dl = rayHit(Q[i][0], Q[i][1], nx, ny, reach) - .4, dr = rayHit(Q[i][0], Q[i][1], -nx, -ny, reach) - .4;
+    if (dl + dr >= w || dl < 0 || dr < 0) { W[i] = w; S[i] = dl < w / 2 ? -(w / 2 - Math.max(dl, 0)) : dr < w / 2 ? (w / 2 - Math.max(dr, 0)) : 0; if (dl + dr < w) S[i] = 0; }
+    else { W[i] = Math.max(Math.min(w, dl + dr), Math.min(w, 2.2)); S[i] = (dl - dr) / 2; } }
+  const sm = A => { const o = new Float32Array(n); for (let i = 0; i < n; i++) { let t = 0, c = 0; for (let j = Math.max(0, i - 2); j <= Math.min(n - 1, i + 2); j++) { t += A[j]; c++; } o[i] = t / c; } return o; };
+  const Ws = sm(W), Ss = sm(S), out = [];
+  for (let i = 0; i < n; i++) { const a = Q[Math.max(i - 1, 0)], b = Q[Math.min(i + 1, n - 1)], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
+    out.push(Q[i][0] - dy / L * Ss[i], Q[i][1] + dx / L * Ss[i]); if (i) { const sl = Math.hypot(Q[i][0] - Q[i - 1][0], Q[i][1] - Q[i - 1][1]); fitStat.km += sl / 1000; if (Ws[i] < w - .3) { fitStat.kmNarrowed += sl / 1000; if (!fitStat.at && w >= 5) fitStat.at = [Q[i][0], Q[i][1], w, Ws[i]]; } } }
+  return { p: out, w: Array.from(Ws), narrowed: Ws.some(v => v < w - .3) };
 }
 
 // road width: OSM width tag, else lanes x 3.5 m (IRC lane width), else a class default (assumption, listed on the page)
@@ -430,17 +484,19 @@ function buildRoads() {
     for (let i = 0; i < P.length - 2; i += 2) { const x0 = P[i], y0 = P[i + 1], x1 = P[i + 2], y1 = P[i + 3], L = Math.hypot(x1 - x0, y1 - y0); let t = 0;
       while (t < L) { const per = on + off, ph = acc % per, inOn = ph < on, step = Math.min(L - t, inOn ? on - ph : per - ph), xa = x0 + (x1 - x0) * t / L, ya = y0 + (y1 - y0) * t / L, xb = x0 + (x1 - x0) * (t + step) / L, yb = y0 + (y1 - y0) * (t + step) / L;
         if (inOn) out.push([xa, ya, xb, yb]); t += step; acc += step; } } return out; }; roadSegs = []; lampPos = []; roadStat = { tag: 0, lanes: 0, default: 0, surf: 0, n: 0 };
+  if (!edgeGrid) buildEdgeGrid(); fitStat = { km: 0, kmNarrowed: 0 };
   const src = C ? C.osm.roads.slice().sort((a, b) => roadWidth(a)[0] - roadWidth(b)[0]) : (D.roads || []);
   src.forEach((r, k) => {
     const [w, how] = C ? roadWidth(r) : [Math.max(3, r.w || 4), "default"]; roadStat[how]++; roadStat.n++;
     const sc = C ? roadColor(r) : null; if (sc !== null) roadStat.surf++;
     const yo = 0.3 + w * 0.01 + (r.b ? 0.5 : 0), hex = sc ?? (r.b ? 0xb3ada2 : (ROADC[r.c] || ROADC.other)[0]), base = new THREE.Color(hex), major = (ROADC[r.c] || ROADC.other)[1];
-    const { pos: p, mids } = ribbon(r.p, w, yo); let i0 = pos.length / 3;
+    const F = r.b ? null : fitRoad(r.p, w), RP = F ? F.p : r.p;            // fitted between buildings (not bridges)
+    const { pos: p, mids } = F ? ribbon(F.p, F.w, yo) : ribbon(r.p, w, yo); let i0 = pos.length / 3;
     for (const v of p) pos.push(v);
     for (const [x, y, L] of mids) { roadSegs.push({ x, y, L, base, major, i0, n: 6 }); i0 += 6; }
     // round joints at each OSM vertex so bends have no gaps (same colour logic as the road)
     const V = U.uV.value;
-    for (let i = 2; i < r.p.length - 2; i += 2) {
+    if (!F) for (let i = 2; i < r.p.length - 2; i += 2) {
       const x = r.p[i], y = r.p[i + 1], z = (sample(ground, x, y) - Z0) * V + yo, j0 = pos.length / 3;
       for (let t = 0; t < 10; t++) { const a0 = t / 10 * 6.2832, a1 = (t + 1) / 10 * 6.2832;
         pos.push(x, z, SIZE_Y - y, x + Math.cos(a1) * w / 2, z, SIZE_Y - y - Math.sin(a1) * w / 2, x + Math.cos(a0) * w / 2, z, SIZE_Y - y - Math.sin(a0) * w / 2); }
@@ -448,11 +504,11 @@ function buildRoads() {
     }
     // markings (display; IRC style): dashed centre line on paved roads >= 5.5 m, edge lines >= 7 m; kutcha roads get two tyre ruts
     const paved = PAVED.has(r.s) || (!UNPAVED.has(r.s) && /^(motorway|trunk|primary|secondary|tertiary)/.test(r.c)), kutcha = UNPAVED.has(r.s) || r.c === "track";
-    if (C && paved && w >= 5.5) for (const [xa, ya, xb, yb] of dashes(r.p, 3, 4.5)) for (const v of ribbon([xa, ya, xb, yb], .15, yo + .06, 50).pos) white.push(v);
-    if (C && paved && w >= 7) for (const sd of [-1, 1]) for (const v of ribbon(offL(r.p, sd * (w / 2 - .35)), .12, yo + .06).pos) white.push(v);
-    if (C && kutcha && w >= 2.5 && !r.b) for (const sd of [-1, 1]) for (const v of ribbon(offL(r.p, sd * .8), .45, yo + .04).pos) ruts.push(v);
+    if (C && paved && w >= 5.5) for (const [xa, ya, xb, yb] of dashes(RP, 3, 4.5)) for (const v of ribbon([xa, ya, xb, yb], .15, yo + .06, 50).pos) white.push(v);
+    if (C && paved && w >= 7 && !(F && F.narrowed)) for (const sd of [-1, 1]) for (const v of ribbon(offL(RP, sd * (w / 2 - .35)), .12, yo + .06).pos) white.push(v);
+    if (C && kutcha && w >= 2.5 && !r.b) for (const sd of [-1, 1]) for (const v of ribbon(offL(RP, sd * .8), .45, yo + .04).pos) ruts.push(v);
     // verge: a darker earth strip 0.7 m each side of paved roads (display; edges read better from above)
-    if (w >= 3.5 && !r.b) for (const v of ribbon(r.p, w + 1.4, yo - 0.12).pos) verge.push(v);
+    if (w >= 3.5 && !r.b) for (const v of ribbon(F.p, F.w.map(x => x + 1.4), yo - 0.12).pos) verge.push(v);
     // bridge (OSM bridge=yes): parapet walls 0.9 m high along both edges
     if (r.b) for (const sd of [-1, 1]) { const P = r.p;
       for (let i = 0; i < P.length - 2; i += 2) { const dx = P[i + 2] - P[i], dy = P[i + 3] - P[i + 1], L = Math.hypot(dx, dy) || 1, ox = -dy / L * w / 2 * sd, oy = dx / L * w / 2 * sd;
@@ -624,11 +680,12 @@ function roofPlan(b) {
   const du = u1 - u0, dv = v1 - v0, rect = area / (du * dv);
   return { ux, uy, vx, vy, u0, u1, v0, v1, du, dv, area, rect };
 }
+let roofKit = null;
 const ROOFS = [0x9aa3a8, 0x8f989d, 0xa7adb0, 0x9aa3a8, 0x8e5c47, 0x5f8066, 0x587a96, 0x9aa3a8];   // galvanised most, some painted (display)
 function buildBuildings() {
   markFacilities();
   if (bmesh) { scene.remove(bmesh); bmesh.geometry.dispose(); }
-  const geos = []; ranges = []; let start = 0; const V = U.uV.value, c = new THREE.Color(), r = new THREE.Color(); let nGable = 0;
+  const geos = []; ranges = []; let start = 0; const V = U.uV.value, c = new THREE.Color(), r = new THREE.Color(); let nGable = 0; const tanks = [], cabins = [];
   for (const b of blds) {
     b.base = sample(ground, b.cx, b.cy);
     const rp = roofPlan(b), gable = rp && b.h >= 2.8 && b.h <= 7.5 && rp.area <= 260 && rp.rect >= .72 && rp.dv >= 3 && rp.dv <= 14;
@@ -660,7 +717,22 @@ function buildBuildings() {
     g.setAttribute("aPaint", new THREE.BufferAttribute(P, 3)); g.setAttribute("aRoof", new THREE.BufferAttribute(R, 3)); g.setAttribute("aMeta", new THREE.BufferAttribute(M, 3));
     g.setAttribute("aInfo", new THREE.BufferAttribute(I, 4)); g.setAttribute("aImp", new THREE.BufferAttribute(new Float32Array(n * 3), 3));
     geos.push(g); ranges.push([start, n]); start += n;
+    // roof kit (display): black plastic water tank on most flat RCC roofs, stair cabin on bigger ones (houses, apartments, shops)
+    if (!gable && rp && b.h >= 5.8 && rp.du >= 4 && rp.dv >= 4 && [0, 1, 2].includes(b.t ?? 0)) {
+      const at = (u, v) => [u * rp.ux + v * rp.vx, u * rp.uy + v * rp.vy];
+      if (b.seed < .8) { const [x, y] = at(rp.u0 + rp.du * (.25 + .5 * hash(b.seed * 91)), rp.v0 + rp.dv * (.25 + .5 * hash(b.seed * 37))); tanks.push([x, y, (b.base - Z0 + b.h) * V, b.seed]); }
+      if (rp.area > 60 && b.h >= 6 && rp.du > 6 && rp.dv > 6) { const [x, y] = at(rp.u0 + 1.5, rp.v1 - 1.5); cabins.push([x, y, (b.base - Z0 + b.h) * V, Math.atan2(rp.uy, rp.ux), c.clone()]); }
+    }
   }
+  if (roofKit) { scene.remove(roofKit); roofKit.children.forEach(m => m.geometry.dispose()); }
+  roofKit = new THREE.Group(); const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), sc = new THREE.Vector3(1, V, 1);
+  const tg = new THREE.CylinderGeometry(.55, .55, 1.1, 6); tg.translate(0, .55, 0);
+  const tm = new THREE.InstancedMesh(tg, new THREE.MeshStandardMaterial({ color: 0x1c1e21, roughness: .55 }), Math.max(1, tanks.length)); tm.count = tanks.length;
+  tanks.forEach(([x, y, z, k], i) => { e.set(0, k * 6.28, 0); q.setFromEuler(e); p.set(x, z, SIZE_Y - y); m4.compose(p, q, sc); tm.setMatrixAt(i, m4); });
+  const cg = new THREE.BoxGeometry(2.4, 2.4, 2.4); cg.translate(0, 1.2, 0);
+  const cm = new THREE.InstancedMesh(cg, new THREE.MeshStandardMaterial({ roughness: .9 }), Math.max(1, cabins.length)); cm.count = cabins.length;
+  cabins.forEach(([x, y, z, a, col], i) => { e.set(0, a, 0); q.setFromEuler(e); p.set(x, z, SIZE_Y - y); m4.compose(p, q, sc); cm.setMatrixAt(i, m4); cm.setColorAt(i, col); });
+  for (const m of [tm, cm]) { m.castShadow = m.receiveShadow = true; roofKit.add(m); } scene.add(roofKit);
   bmesh = new THREE.Mesh(mergeGeometries(geos), bMat); geos.forEach(g => g.dispose()); bmesh.userData.nGable = nGable;
   bmesh.castShadow = bmesh.receiveShadow = true; scene.add(bmesh);
 }
@@ -819,7 +891,7 @@ ${card("assume", "&#8614;", "Water carried 300 m from radar water", "Radar canno
 ${card("assume", "&#8960;", "Storey = 3 m, floor at ground", "No plinth data", "Raised homes get too much water.")}
 ${card("assume", "&#8645;", "Water slider = bathtub", "No flow model", "Raises the level evenly; real water flows and drains.")}
 ${card("assume", "&#9888;", "Road impassable at 30 cm", "US National Weather Service", "30 cm of moving water can carry most cars away.")}
-${card("assume", "&#9998;", "Look", "Display only", "Drawing choices, not data: water colour and wall shading; roofs (small near-rectangular houses up to 7.5 m get a corrugated-tin gable roof with the ridge at the measured height, others a flat concrete roof; roof colours, doors and windows are illustrative); tree shape (tall slender crowns drawn as palms, the rest broadleaf); road markings, tyre ruts, verge and joints, bridge walls 0.9 m; rail at broad gauge; time-of-day light (sun angles approximate for 26&deg;N in June, colours and glow an art choice). Motion is display physics too: the water drifts down the slope of the mapped water surface (direction from our data, speed 0.1-1.2 m/s illustrative) with foam and wakes behind houses and trees; boats, banana rafts, logs and water hyacinth are placed at random on water deeper than 0.6 m and drift with that flow; rain, wind sway, clouds and their shadows, and drone momentum and rotor ripples are illustrations, not measurements.")}
+${card("assume", "&#9998;", "Look", "Display only", "Drawing choices, not data: water colour and wall shading; roofs (small near-rectangular houses up to 7.5 m get a corrugated-tin gable roof with the ridge at the measured height, others a flat concrete roof; roof colours, doors and windows are illustrative); tree shape (tall slender crowns drawn as palms, the rest broadleaf); road markings, tyre ruts, verge and joints, bridge walls 0.9 m; rail at broad gauge; where a road's width (OSM tag, lanes or class default) would run into mapped buildings it is narrowed to the gap between footprints, 0.4 m off each wall, never below 2.2 m (idea from the Assam 3D district model); water tanks and stair cabins on flat concrete roofs; time-of-day light (sun angles approximate for 26&deg;N in June, colours and glow an art choice). Motion is display physics too: the water drifts down the slope of the mapped water surface (direction from our data, speed 0.1-1.2 m/s illustrative) with foam and wakes behind houses and trees; boats, banana rafts, logs and water hyacinth are placed at random on water deeper than 0.6 m and drift with that flow; rain, wind sway, clouds and their shadows, and drone momentum and rotor ripples are illustrations, not measurements.")}
 </div>
 <p class="foot">Footprints 2023 and image Nov 2022 vs flood Jun 2022: a few buildings may be newer than the flood. &copy; Pahle India Foundation. Raw source list: ${D.sources}</p>`;
   const A = $("about");
@@ -1090,6 +1162,7 @@ function droneShake(t) { camera.rotateZ(DR.bank + Math.sin(t * 1.3) * .0025 + Ma
 }
 window.__view = (x, y, dist = 120, h = 60) => { const z0 = (sample(ground, x, y) - Z0) * U.uV.value; controls.target.set(x, z0, SIZE_Y - y); camera.position.set(x - dist * .6, z0 + h, SIZE_Y - y + dist); vel.set(0, 0, 0); controls.update(); };
 window.__flo = () => FLO.map(f => [f.kind, Math.round(f.x), Math.round(f.y)]);
+window.__fit = () => fitStat;
 window.__cam = camera; window.__ctl = controls; window.__sunDir = sunDir;
 window.__blds = () => blds.map(b => [b.cx, b.cy, b.h]);
 
@@ -1203,7 +1276,7 @@ function stepWeather(dt) {
   cloudDome.material.uniforms.uSunCol.value.set(o.sun); cloudDome.position.copy(camera.position); RAIN.material.uniforms.uCam.value.copy(camera.position);
 }
 const clock = new THREE.Clock();
-const _v = new THREE.Vector3();
+const _v = new THREE.Vector3(), DC = { f: 0, dirty: true };
 const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
 const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .25, .45, .92); composer.addPass(bloom); composer.addPass(new OutputPass()); window.__bloom = bloom;
 addEventListener("resize", () => composer.setSize(innerWidth, innerHeight));
@@ -1225,7 +1298,14 @@ renderer.setAnimationLoop(() => {
   sunSprite.position.copy(camera.position).addScaledVector(sunDir, 9000); droneShake(clock.elapsedTime);
   composer.render();
   const on = $("tLab").checked;                                                // names: hide small ones when the camera is far away
-  for (const l of labels) l.o.visible = on && l.o.getWorldPosition(_v).distanceTo(camera.position) < l.maxD;
+  if (++DC.f % 6 === 0 || DC.dirty) { DC.dirty = false;                         // declutter every 6 frames: priority = bigger reach first, then nearer
+    const cand = [];
+    for (const l of labels) { const d = l.o.getWorldPosition(_v).distanceTo(camera.position); l.o.visible = false;
+      if (!on || d >= l.maxD) continue; _v.project(camera); if (_v.z > 1 || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.1) continue;
+      cand.push({ l, d, x: (_v.x + 1) * innerWidth / 2, y: (1 - _v.y) * innerHeight / 2 }); }
+    cand.sort((a, b) => b.l.maxD - a.l.maxD || a.d - b.d); const kept = [];
+    for (const c of cand) { const w = (c.l.w ??= c.l.el.offsetWidth || 80) / 2 + 4, h = (c.l.h ??= c.l.el.offsetHeight || 18) / 2 + 2;
+      if (kept.some(k => Math.abs(k.x - c.x) < k.w + w && Math.abs(k.y - c.y) < k.h + h)) continue; kept.push({ x: c.x, y: c.y, w, h }); c.l.o.visible = true; } }
   labelR.render(scene, camera);
 });
 </script>
