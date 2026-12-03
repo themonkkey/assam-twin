@@ -44,15 +44,20 @@
   .lab { background: #121a22; border: 1px solid #22303e; border-radius: 10px; padding: 10px; } .steps { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
   .lab-ctl { display: flex; align-items: center; gap: 14px; margin-top: 6px; } .lab-ctl label { display: flex; gap: 8px; align-items: center; margin: 0; color: var(--fg); } .lab-ctl input { width: 220px; }
   .steptext { margin: 8px 2px 0; min-height: 36px; }
-  .hov { margin-top: 12px; background: linear-gradient(90deg, rgba(138,180,248,.12), rgba(138,180,248,0)); border-left: 3px solid #8ab4f8; border-radius: 6px; padding: 8px 10px; }
-  .hov b:first-child { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #8ab4f8; margin-bottom: 3px; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
-  .card { background: #161b22; border: 1px solid var(--line); border-left: 4px solid; border-radius: 8px; padding: 8px 10px; cursor: pointer; transition: transform .15s, background .15s; }
-  .card:hover { transform: translateY(-2px); background: #1b222b; } .c-data { border-left-color: #4caf50; } .c-model { border-left-color: #f9ab00; } .c-assume { border-left-color: #e57373; }
-  .card .ch { display: flex; gap: 8px; align-items: flex-start; } .card .ic { font-size: 18px; width: 22px; text-align: center; opacity: .85; }
-  .card .ch div { flex: 1; } .card .ch b { display: block; margin-top: 3px; } .card .ch small { display: block; color: var(--muted); }
-  .card .chev { color: var(--muted); transition: transform .2s; } .card.open .chev { transform: rotate(180deg); }
-  .card .cb { max-height: 0; overflow: hidden; transition: max-height .25s; color: #cfd3d8; font-size: 12px; } .card.open .cb { max-height: 200px; margin-top: 6px; }
+  .hov { margin-top: 12px; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+  .hov b:first-child { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin-bottom: 3px; }
+  .grid { border-top: 1px solid var(--line); margin-bottom: 4px; }
+  .th, .card .ch { display: grid; grid-template-columns: 84px minmax(0,1fr) minmax(0,1.15fr) 14px; gap: 14px; align-items: baseline; }
+  .th { padding: 6px 6px; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
+  .card { border-bottom: 1px solid var(--line); padding: 9px 6px; cursor: pointer; }
+  .card:hover { background: rgba(255,255,255,.03); }
+  .card .kind { font-size: 10.5px; font-weight: 700; letter-spacing: .07em; }
+  .c-data .kind { color: #7cc47f; } .c-model .kind { color: #f2b544; } .c-assume .kind { color: #ef8a80; }
+  .card .ch b { font-weight: 600; } .card .src { color: var(--muted); font-size: 12px; }
+  .card .chev { color: var(--muted); font-size: 15px; line-height: 1; transition: transform .2s; } .card.open .chev { transform: rotate(45deg); }
+  .card .cb { max-height: 0; overflow: hidden; transition: max-height .25s, margin .25s; color: #cfd3d8; font-size: 12.5px; line-height: 1.55; padding-left: 98px; max-width: 760px; }
+  .card.open .cb { max-height: 400px; margin-top: 6px; }
+  @media (max-width: 640px) { .th { display: none; } .card .ch { grid-template-columns: 74px 1fr 14px; } .card .src { grid-column: 2; grid-row: 2; } .card .cb { padding-left: 0; } }
   #about .foot { color: var(--muted); font-size: 11px; margin-top: 14px; }
   #tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; display: none; }
   .tog { display: flex; gap: 10px; margin-top: 6px; } .tog label { margin: 0; gap: 4px; align-items: center; color: var(--fg); }
@@ -486,7 +491,7 @@ $("sub").textContent = `${(SIZE_X / 1000).toFixed(1)} x ${(SIZE_Y / 1000).toFixe
 const nG = blds.filter(b => b.src === 1).length;
 const setSrc = () => {
   const nE = blds.length - nG, K = { data: "MEASURED", model: "MODEL", assume: "ASSUMED" };
-  const card = (k, ic, what, src, how, tag = "") => `<div class="card c-${k}" data-k="${k}" ${tag}><div class="ch"><span class="ic">${ic}</span><div><span class="pill p-${k}">${K[k]}</span><b>${what}</b><small>${src}</small></div><span class="chev">&#9662;</span></div><div class="cb">${how}</div></div>`;
+  const card = (k, ic, what, src, how, tag = "") => `<div class="card c-${k}" data-k="${k}" ${tag}><div class="ch"><span class="kind">${K[k]}</span><b>${what}</b><span class="src">${src}</span><span class="chev">+</span></div><div class="cb">${how}</div></div>`;
   $("about").innerHTML = `<button class="x" aria-label="Close">&times;</button>
 <div class="hero"><div><h2>How this map is made</h2><p class="lead">${D.name} &middot; ${D.date} &middot; ${blds.length.toLocaleString("en-IN")} buildings. Every number here is one of three kinds:</p></div>
 <a class="dl" href="data/how_this_map_is_made.pdf" download>&#8681; Download notes (PDF)</a></div>
@@ -503,8 +508,8 @@ const setSrc = () => {
 
 <div class="hov" id="hovCard"><b>Last point you hovered</b><span id="hovBody">Hover the map, then open this panel: the numbers you saw are explained here with their source.</span></div>
 
-<h3>What the hover numbers mean <small>(click a card)</small></h3>
-<div class="grid">
+<h3>What the hover numbers mean <small>(click a row for how)</small></h3>
+<div class="grid"><div class="th"><span>Kind</span><span>What</span><span>Source</span><span></span></div>
 ${card("model", "&#8776;", "Flood depth (open ground)", "Sentinel-1 radar water + FABDEM ground", "The FwDET method in the lab above, on a 30 m grid. <b>Depths under 0.5 m are within the ground-model error</b>; 1-2 m and more are meaningful.")}
 ${card("data", "&#9650;", "Ground height", "FABDEM v1.2, University of Bristol", "Copernicus 30 m elevation with trees and buildings removed. Metres above sea level, error about &plusmn;1-2 m.")}
 ${card("model", "&#10047;", "Land cover", "Our Sentinel-2 model, kharif 2022", "Each 30 m pixel's greenness through the season. Paddy = flooded at transplanting, then green, then harvested. Not field-checked yet.")}
@@ -516,7 +521,7 @@ ${card("model", "&#9650;", "Water above roof height", "Depth &ge; building heigh
 </div>
 
 <h3>Everything else on the map</h3>
-<div class="grid">
+<div class="grid"><div class="th"><span>Kind</span><span>What</span><span>Source</span><span></span></div>
 ${card("data", "&#9645;", "Building outlines", "OSM + Microsoft + Google Open Buildings", "Footprints traced from satellite images (2023) and by volunteers.")}
 ${card("data", "&#10086;", "Trees", "Meta/WRI Global Canopy Height, 1 m", "One crown per local height peak. Height and width are data; the rounded shape is drawing only.")}
 ${card("data", "&#9881;", "Roads, rail, hospitals, station, substation", "OpenStreetMap", `Mapped by volunteers. Width from the OSM tag where present, else a class default (${roadStat.default} of ${roadStat.n} roads here). No bus stand, schools or power lines mapped here, so none are drawn.`)}
@@ -527,7 +532,7 @@ ${IL ? card("model", "&#9638;", "ILDAS 10 km cell", "ILDAS / WCAI v1.0 (Noah-MP 
 </div>
 
 <h3>Assumptions you can change</h3>
-<div class="grid">
+<div class="grid"><div class="th"><span>Kind</span><span>What</span><span>Source</span><span></span></div>
 ${card("assume", "&#8614;", "Water carried 300 m from radar water", "Radar cannot see water between houses", "<b>Biggest effect</b>: most wet buildings in the district come from this step (see step 4 in the lab).")}
 ${card("assume", "&#8960;", "Storey = 3 m, floor at ground", "No plinth data", "Raised homes get too much water.")}
 ${card("assume", "&#8645;", "Water slider = bathtub", "No flow model", "Raises the level evenly; real water flows and drains.")}
