@@ -224,17 +224,17 @@ Object.assign(sun.shadow.camera, { left: -2000, right: 2000, top: 2000, bottom: 
 sun.target.position.set(SIZE_X / 2, 0, SIZE_Y / 2); scene.add(sun, sun.target);
 // ---- time of day (display): sun angles approximate for Nalbari (26.2 N) in June; colours, haze and glow are an art choice
 const TOD = {
-  dawn:      { el: 7,  az: 68,  sun: "#ff9f74", si: 2.4, sky: "#a7b3e0", gnd: "#44385a", hi: .95, top: "#283f74", mid: "#9a90bd", hor: "#f9b089", fog: "#cdaaae", fn: 1000, ff: 6500, ex: 1.12, bloom: .5, ws: "#d9a397" },
+  dawn:      { el: 7,  az: 68,  sun: "#ffa878", si: 2.4, sky: "#a7b3e0", gnd: "#44385a", hi: .95, top: "#24417a", mid: "#8ea4cc", hor: "#f4b993", fog: "#b9b4b8", fn: 1700, ff: 8500, ex: 1.04, bloom: .26, ws: "#d9a397" },
   morning:   { el: 24, az: 82,  sun: "#ffe0b0", si: 2.5, sky: "#dce8f5", gnd: "#4b4235", hi: 1.1, top: "#4f86c2", mid: "#9cc0e0", hor: "#efe2cc", fog: "#d2dadd", fn: 1800, ff: 8000, ex: 1.05, bloom: .25, ws: "#a9c2d8" },
   noon:      { el: 80, az: 15,  sun: "#fffaf0", si: 3.1, sky: "#e6f0fa", gnd: "#58513f", hi: 1.35, top: "#2f72c0", mid: "#86b2de", hor: "#d7e3ec", fog: "#d3dee8", fn: 3000, ff: 10000, ex: 1.0, bloom: .12, ws: "#9cbad6" },
   afternoon: { el: 36, az: 278, sun: "#fff0d2", si: 2.7, sky: "#e3e9f0", gnd: "#55493a", hi: 1.15, top: "#4a84c4", mid: "#a6c3dd", hor: "#ecdcc4", fog: "#d9d6cd", fn: 2200, ff: 8500, ex: 1.05, bloom: .2, ws: "#b4c4d2" },
-  golden:    { el: 10, az: 292, sun: "#ffb265", si: 4.2, sky: "#9fb4dc", gnd: "#5a4230", hi: 1.05, top: "#3a5f9e", mid: "#e7a983", hor: "#ffd08a", fog: "#efbd92", fn: 1300, ff: 7000, ex: 1.22, bloom: .55, ws: "#f2bb8e" } };
+  golden:    { el: 10, az: 292, sun: "#ffb265", si: 4.2, sky: "#9fb4dc", gnd: "#5a4230", hi: 1.05, top: "#3a5f9e", mid: "#e7a983", hor: "#ffd08a", fog: "#dcb594", fn: 1900, ff: 9000, ex: 1.12, bloom: .3, ws: "#f2bb8e" } };
 const L = { cur: null, from: null, to: null, t: 1 };
 const skyCv = document.createElement("canvas"); skyCv.width = 2; skyCv.height = 256; const skyTex = new THREE.CanvasTexture(skyCv); skyTex.colorSpace = THREE.SRGBColorSpace;
 const sunSprite = (() => { const cv = document.createElement("canvas"); cv.width = cv.height = 256; const x = cv.getContext("2d"), g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
-  g.addColorStop(0, "rgba(255,255,245,1)"); g.addColorStop(.08, "rgba(255,246,220,1)"); g.addColorStop(.2, "rgba(255,210,150,.45)"); g.addColorStop(1, "rgba(255,180,120,0)"); x.fillStyle = g; x.fillRect(0, 0, 256, 256);
+  g.addColorStop(0, "rgba(255,255,245,1)"); g.addColorStop(.08, "rgba(255,246,220,1)"); g.addColorStop(.16, "rgba(255,226,180,.38)"); g.addColorStop(.45, "rgba(255,214,160,.08)"); g.addColorStop(1, "rgba(255,200,140,0)"); x.fillStyle = g; x.fillRect(0, 0, 256, 256);
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, color: 0xffffff, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); sp.scale.set(1400, 1400, 1); scene.add(sp); return sp; })();
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, color: 0xffffff, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); sp.scale.set(1000, 1000, 1); scene.add(sp); return sp; })();
 const sunDir = new THREE.Vector3();
 function lerpTod(a, b, t) { const o = {}; for (const k in a) o[k] = typeof a[k] === "number" ? a[k] + (b[k] - a[k]) * t : "#" + new THREE.Color(a[k]).lerp(new THREE.Color(b[k]), t).getHexString(); 
   let d = b.az - a.az; if (d > 180) d -= 360; if (d < -180) d += 360; o.az = a.az + d * t; return o; }
@@ -245,7 +245,7 @@ function applyTod(o) {
   hemi.color.set(o.sky); hemi.groundColor.set(o.gnd); hemi.intensity = o.hi;
   const x = skyCv.getContext("2d"), g = x.createLinearGradient(0, 0, 0, 256); g.addColorStop(0, o.top); g.addColorStop(.55, o.mid); g.addColorStop(1, o.hor); x.fillStyle = g; x.fillRect(0, 0, 2, 256); skyTex.needsUpdate = true;
   scene.background = skyTex; scene.fog.color.set(o.fog); scene.fog.near = o.fn; scene.fog.far = o.ff; renderer.toneMappingExposure = o.ex; U.uSky.value.set(o.ws);
-  sunSprite.material.color.set(o.sun); sunSprite.material.opacity = Math.min(1, .35 + 2.2 * Math.max(0, 1 - o.el / 60)) * .9;
+  sunSprite.material.color.set(o.sun).lerp(new THREE.Color(1, 1, 1), .5); sunSprite.material.opacity = Math.min(1, .35 + 1.6 * Math.max(0, 1 - o.el / 60)) * .7;
   if (window.__bloom) window.__bloom.strength = o.bloom; L.cur = o; }
 function setTod(k, instant) { const tgt = TOD[k]; if (!L.cur || instant) { applyTod(tgt); L.t = 1; return; } L.from = { ...L.cur }; L.to = tgt; L.t = 0; L.t0 = performance.now(); }
 function stepTod(dt) { if (L.t >= 1 || !L.to) return; L.t = Math.min(1, (performance.now() - L.t0) / 1600); const e = L.t * L.t * (3 - 2 * L.t); applyTod(lerpTod(L.from, L.to, e)); }
@@ -259,7 +259,7 @@ const terr = new THREE.Mesh(terrGeo, terrMat); terr.receiveShadow = true; terr.p
 
 // ---- floodwater: muddy (Brahmaputra silt), colour + opacity by depth, animated ripples and sun glint
 const waterGeo = terrGeo.clone(); waterGeo.setAttribute("aDepth", new THREE.BufferAttribute(new Float32Array(GR * GC), 1));
-const waterMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.07, metalness: 0.0, transparent: true, depthWrite: false });
+const waterMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.0, transparent: true, depthWrite: false });
 waterMat.onBeforeCompile = s => {
   Object.assign(s.uniforms, U);
   s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aDepth; varying float vDepth; varying vec3 vW;")
@@ -1024,11 +1024,12 @@ function drone(dt) {
   controls.target.set(tx, ty0, tz); camera.position.set(tx - 160, ty0 + 300, tz + 300); controls.update();
 }
 window.__view = (x, y, dist = 120, h = 60) => { const z0 = (sample(ground, x, y) - Z0) * U.uV.value; controls.target.set(x, z0, SIZE_Y - y); camera.position.set(x - dist * .6, z0 + h, SIZE_Y - y + dist); controls.update(); };
+window.__cam = camera; window.__ctl = controls; window.__sunDir = sunDir;
 window.__blds = () => blds.map(b => [b.cx, b.cy, b.h]);
 const clock = new THREE.Clock();
 const _v = new THREE.Vector3();
 const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .25, .55, .82); composer.addPass(bloom); composer.addPass(new OutputPass()); window.__bloom = bloom;
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .25, .45, .92); composer.addPass(bloom); composer.addPass(new OutputPass()); window.__bloom = bloom;
 addEventListener("resize", () => composer.setSize(innerWidth, innerHeight));
 setTod("morning", true);
 $("todSeg").querySelectorAll("button").forEach(b => b.onclick = () => { $("todSeg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); setTod(b.dataset.v); });
