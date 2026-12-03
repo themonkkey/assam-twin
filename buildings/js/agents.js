@@ -1,4 +1,4 @@
-// COPY of web/js/agents.js (Assam 3D district model) for the 2.5D window page. Only change: optional scale (window share of the
+// COPY of web/js/agents.js (Assam 3D district model) for the 2.5D window page. Changes: vehicle water logic (WADE, below) and optional scale (window share of the
 // district population) and detail, so a 3 km window gets the district's density instead of the whole district's budget.
 // Traffic and people for the district models, driven by data:
 //   vehicles: district household ownership (Census 2011 HL-12: car, two-wheeler, bicycle) x road class x population along the road
@@ -157,6 +157,12 @@ export function buildAgents({ layers, zAt, pop, nx, ny, res, H, veh, vahan, popT
   // ---- per-frame update: advance all, position only those near the camera target
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Sc = new THREE.Vector3(1, 1, 1), Pv = new THREE.Vector3(), Yax = new THREE.Vector3(0, 1, 0);
   // fitted road (roads.js squeezed it between buildings): width and sideways shift at distance s along it
+  // wading limits (m of water): US NWS "Turn Around Don't Drown": ~15 cm reaches the underside of most cars (stalling, loss of control),
+  // ~30 cm floats many cars, ~60 cm sweeps away SUVs and trucks; two-wheelers drown their exhaust / air intake at ~20 cm; e-rickshaw motors
+  // and batteries sit low (~25 cm); buses and trucks have high intakes. Speed in water: a slow crawl (~5 km/h, ~9 km/h heavy)
+  const WADE = { bike: 0.2, cycle: 0.3, auto: 0.25, car: 0.25, truck: 0.6, bus: 0.6 }, WCAP = { bike: 1.4, cycle: 1.2, auto: 1.4, car: 1.5, truck: 2.5, bus: 2.5 };
+  const xyAt = (o, s) => { s = Math.min(Math.max(s, 0), o.L); const c = o.cum, p = o.p; let lo = 0, hi = c.length - 1; while (lo < hi - 1) { const m = (lo + hi) >> 1; if (c[m] <= s) lo = m; else hi = m; }
+    const t = (s - c[lo]) / ((c[lo + 1] - c[lo]) || 1), k = lo * 2; return [p[k] + (p[k + 2] - p[k]) * t, p[k + 1] + (p[k + 3] - p[k + 1]) * t]; };
   const fitAt = (r, s) => { const F = r.fit; if (!F) return -1; let lo = 0, hi = F.s.length - 1; while (lo < hi - 1) { const m = (lo + hi) >> 1; if (F.s[m] <= s) lo = m; else hi = m; } return lo; };
   function place(a, lane, out, mesh, idx, hideD = Infinity) {
     const o = a.o, p = o.p, cum = o.cum; let s = a.s;
@@ -190,7 +196,16 @@ export function buildAgents({ layers, zAt, pop, nx, ny, res, H, veh, vahan, popT
         for (let n = 0; n < pools[k].length; n++) { const a = pools[k][n];
           // vehicle dynamics: drag of flood water slows it as the water deepens (stall ~35 cm); speed changes at real rates
           // (~1.8 m/s2 pulling away, ~4.5 m/s2 braking) instead of jumping
-          const vt = a.spd * Math.max(0, 1 - (a.wd || 0) / 0.35); if (a.v == null) a.v = vt;
+          // 2.5D window change: water ahead decides. Each kind has a depth it can safely cross (WADE); in shallower water it crawls,
+          // water deeper than that ahead = brake, stop at the edge, wait, turn back; caught in deeper water = stalled where it is
+          const cat = MOD[k].cat, lim = WADE[cat] ?? 0.3; let vt;
+          if (state.wet) { const h = xyAt(a.o, a.s), f = xyAt(a.o, a.s + a.dir * (5 + a.v * a.v / 6)); a.wh = state.wet(h[0], h[1]); a.wa = state.wet(f[0], f[1]); } else a.wh = a.wa = 0;
+          if (a.wh > lim) a.stall = true; else if (a.stall && a.wh < 0.02) a.stall = false;   // engine flooded / floating; dry again: drives on
+          if (a.stall) vt = 0;
+          else if (a.wait > 0) { a.wait -= dt; vt = 0; if (a.wait <= 0) { a.dir = -a.dir; a.v = 0; } }
+          else { vt = a.spd; if (a.wh > 0.02) vt = Math.min(vt, WCAP[cat] ?? 1.5) * Math.max(0.3, 1 - a.wh / lim);
+            if (a.wa > lim) { vt = 0; if ((a.v || 0) < 0.3) a.wait = 2 + Math.random() * 4; } }
+          if (a.v == null) a.v = vt;
           const dv = vt - a.v; a.v += dv > 0 ? Math.min(dv, 1.8 * dt) : Math.max(dv, -4.5 * dt); a.s += a.v * dt * a.dir;
           if (a.s > a.o.L) { a.s = a.o.L; a.dir = -1; } else if (a.s < 0) { a.s = 0; a.dir = 1; }   // U-turn at road ends
           if (n > lim) continue; const ddx = a.o.cx - cx, ddy = a.o.cy - cy; if (ddx * ddx + ddy * ddy > (Rv + a.o.L) ** 2) continue;
@@ -216,7 +231,7 @@ export function buildAgents({ layers, zAt, pop, nx, ny, res, H, veh, vahan, popT
   const counts = Object.fromEntries(CATS.map(c => [c, byCat(c).reduce((a, m) => a + pools[m.id].length, 0)]));
   counts.truck = byCat('truck').reduce((a, m) => a + pools[m.id].length, 0); counts.bus = byCat('bus').reduce((a, m) => a + pools[m.id].length, 0);
   counts.models = Object.fromEntries(kinds.map(k => [k, pools[k].length]));
-  return { group, update, state, counts, nPpl, nVeh, people };
+  return { group, update, state, counts, nPpl, nVeh, people, pools, MOD };
 }
 
 export function wireAgents(box, A, veh, srcNote) {
