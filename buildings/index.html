@@ -172,7 +172,8 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
-import { buildAgents } from "./js/agents.js";
+import { buildAgents, agentMaterial } from "./js/agents.js";
+import { trainTypes, RAKES } from "./js/trains.js";
 
 const qs = new URLSearchParams(location.search);
 // data loader: try <file>.gz (gunzipped in the browser, keeps 66 windows small on github.io), else the plain file
@@ -894,7 +895,7 @@ ${card("assume", "&#8614;", "Water carried 300 m from radar water", "Radar canno
 ${card("assume", "&#8960;", "Storey = 3 m, floor at ground", "No plinth data", "Raised homes get too much water.")}
 ${card("assume", "&#8645;", "Water slider = bathtub", "No flow model", "Raises the level evenly; real water flows and drains.")}
 ${card("assume", "&#9888;", "Road impassable at 30 cm", "US National Weather Service", "30 cm of moving water can carry most cars away.")}
-${card("assume", "&#9998;", "Look", "Display only", "Drawing choices, not data: water colour and wall shading; roofs (small near-rectangular houses up to 7.5 m get a corrugated-tin gable roof with the ridge at the measured height, others a flat concrete roof; roof colours, doors and windows are illustrative); tree shape (tall slender crowns drawn as palms, the rest broadleaf); road markings, tyre ruts, verge and joints, bridge walls 0.9 m; rail at broad gauge; where a road's width (OSM tag, lanes or class default) would run into mapped buildings it is narrowed to the gap between footprints, 0.4 m off each wall, never below 2.2 m (idea from the Assam 3D district model); water tanks and stair cabins on flat concrete roofs; time-of-day light (sun angles approximate for 26&deg;N in June, colours and glow an art choice). Motion is display physics too: the water drifts down the slope of the mapped water surface (direction from our data, speed 0.1-1.2 m/s illustrative) with foam and wakes behind houses and trees; boats, banana rafts, logs and water hyacinth are placed at random on water deeper than 0.6 m and drift with that flow; rain, wind sway, clouds and their shadows, and drone momentum and rotor ripples are illustrations, not measurements. Traffic and people are the Assam 3D district model's agents and vehicle / people models (sim25d/js, copied from it). Their mix and numbers come from data, stored per window: Vahan RTO registrations 2011-2026 (cars, two-wheelers, autos, buses, goods) and Census 2011 HL-12 household ownership (bicycles); busy roads and where people walk follow the MoHFW 2025 population grid (30 m). Window budget = the district model's number x this window's share of district population" + (PPL ? ` (${PPL.pop_window.toLocaleString()} of ${PPL.pop_district.toLocaleString()} people)` : "") + ". ASSUMED (display): only a fraction of people and vehicles are out at once, so these are a sample, not counts; they keep left, vehicles slow as water deepens and stall at 0.35 m and are not drawn past 0.5 m (two-wheeler), 1.2 m (car / auto), 1.9 m (bus / truck); people turn back at 0.1 m and are not drawn past 0.25 m.")}
+${card("assume", "&#9998;", "Look", "Display only", "Drawing choices, not data: water colour and wall shading; roofs (small near-rectangular houses up to 7.5 m get a corrugated-tin gable roof with the ridge at the measured height, others a flat concrete roof; roof colours, doors and windows are illustrative); tree shape (tall slender crowns drawn as palms, the rest broadleaf); road markings, tyre ruts, verge and joints, bridge walls 0.9 m; rail at broad gauge; where a road's width (OSM tag, lanes or class default) would run into mapped buildings it is narrowed to the gap between footprints, 0.4 m off each wall, never below 2.2 m (idea from the Assam 3D district model); water tanks and stair cabins on flat concrete roofs; time-of-day light (sun angles approximate for 26&deg;N in June, colours and glow an art choice). Motion is display physics too: the water drifts down the slope of the mapped water surface (direction from our data, speed 0.1-1.2 m/s illustrative) with foam and wakes behind houses and trees; boats, banana rafts, logs and water hyacinth are placed at random on water deeper than 0.6 m and drift with that flow; rain, wind sway, clouds and their shadows, and drone momentum and rotor ripples are illustrations, not measurements. Traffic and people are the Assam 3D district model's agents and vehicle / people models (sim25d/js, copied from it). Their mix and numbers come from data, stored per window: Vahan RTO registrations 2011-2026 (cars, two-wheelers, autos, buses, goods) and Census 2011 HL-12 household ownership (bicycles); busy roads and where people walk follow the MoHFW 2025 population grid (30 m). Window budget = the district model's number x this window's share of district population" + (PPL ? ` (${PPL.pop_window.toLocaleString()} of ${PPL.pop_district.toLocaleString()} people)` : "") + ". ASSUMED (display): only a fraction of people and vehicles are out at once, so these are a sample, not counts; they keep left, vehicles slow as water deepens and stall at 0.35 m and are not drawn past 0.5 m (two-wheeler), 1.2 m (car / auto), 1.9 m (bus / truck); people turn back at 0.1 m and are not drawn past 0.25 m. Trains run on the OSM railway tracks: Indian Railways designs at published sizes (WDP-4D diesel; LHB coaches 23.5 m in red / grey; ICF coaches 21.3 m in blue; broad gauge 1,676 mm); the timetable is ASSUMED: one express (22 coaches, ~80 km/h, no stop) and one passenger (12 coaches, ~55 km/h, 60 s at the platform), left-hand running, each halts before water deeper than 0.5 m on the track.")}
 </div>
 <p class="foot">Footprints 2023 and image Nov 2022 vs flood Jun 2022: a few buildings may be newer than the flood. &copy; Pahle India Foundation. Raw source list: ${D.sources}</p>`;
   const A = $("about");
@@ -1264,6 +1265,78 @@ window.__ag = () => AGT && { nVeh: AGT.nVeh, nPpl: AGT.nPpl, counts: AGT.counts 
 function stepTraffic(dt) { if (AGT) AGT.update(dt, controls.target.x, SIZE_Y - controls.target.z, camera.position.distanceTo(controls.target), camera); }
 $("tTraffic").onchange = e => { if (AGT) AGT.state.traffic = AGT.state.people = e.target.checked; };
 buildTraffic();
+// ---- trains on the real OSM railway (Indian Railways designs in sim25d/js/trains.js). ASSUMED (display): the timetable. One express
+// (WDP-4D + 22 LHB coaches, ~80 km/h, does not stop) and one passenger (WDP-4D + 12 ICF coaches, ~55 km/h, stops 60 s at the platform)
+// run on the two main tracks in opposite directions, left-hand running as on Indian Railways; each stops before water over the rails.
+const TRN = (() => {
+  const rails = ((C ? C.osm.rail : D.rail) || []).filter(r => r.c === "rail" && r.p.length >= 4); if (!rails.length) return null;
+  // chain OSM ways into continuous tracks: join at shared ends, carry on the straightest way
+  const key = (x, y) => Math.round(x) + "," + Math.round(y), ends = new Map();
+  rails.forEach((r, i) => { for (const e of [0, 1]) { const k = e ? key(r.p[r.p.length - 2], r.p[r.p.length - 1]) : key(r.p[0], r.p[1]); (ends.get(k) || ends.set(k, []).get(k)).push([i, e]); } });
+  const near = (x, y) => { const out = []; for (const [k, v] of ends) { const [a, b] = k.split(",").map(Number); if (Math.abs(a - x) < 3 && Math.abs(b - y) < 3) out.push(...v); } return out; };
+  const walk = (i0, rev0, used) => { let P = rev0 ? [] : [], i = i0, rev = rev0; const pts = [];
+    while (true) { used.add(i); let q = rails[i].p.slice(); if (rev) { const t = []; for (let k = q.length - 2; k >= 0; k -= 2) t.push(q[k], q[k + 1]); q = t; }
+      for (let k = pts.length ? 2 : 0; k < q.length; k++) pts.push(q[k]);
+      const n = pts.length, hx = pts[n - 2] - pts[n - 4], hy = pts[n - 1] - pts[n - 3], hl = Math.hypot(hx, hy) || 1;
+      let best = null, bd = 0.5;
+      for (const [j, e] of near(pts[n - 2], pts[n - 1])) { if (used.has(j)) continue; const r = rails[j].p, m = r.length;
+        const dx = e ? r[m - 4] - r[m - 2] : r[2] - r[0], dy = e ? r[m - 3] - r[m - 1] : r[3] - r[1], d = (dx * hx + dy * hy) / ((Math.hypot(dx, dy) || 1) * hl);
+        if (d > bd) { bd = d; best = [j, e === 1]; } }
+      if (!best) return pts; [i, rev] = best; } };
+  const lenOf = p => { const c = [0]; for (let k = 2; k < p.length; k += 2) c.push(c[c.length - 1] + Math.hypot(p[k] - p[k - 2], p[k + 1] - p[k - 1])); return c; };
+  const cands = [];
+  rails.forEach((_, i) => { for (const rev of [false, true]) { const p = walk(i, rev, new Set()), cum = lenOf(p); cands.push({ p, cum, L: cum[cum.length - 1], ids: null }); } });
+  cands.sort((a, b) => b.L - a.L); const A = cands[0];
+  const dist2 = (x, y, P) => { let m = 1e18; for (let k = 0; k < P.length; k += 2) m = Math.min(m, (P[k] - x) ** 2 + (P[k + 1] - y) ** 2); return m; };
+  // second main track: longest chain that stays apart from the first (> 3 m) along most of its length
+  const B = cands.find(c => { let far = 0, n = 0; for (let k = 0; k < c.p.length; k += 2) { n++; if (dist2(c.p[k], c.p[k + 1], A.p) > 9) far++; } return far / n > 0.6 && c.L > 600; });
+  const T = trainTypes(), mat = agentMaterial({ uNight: U.uNight, uTime: U.uTime }, false), meshes = {}, need = {};
+  const tracks = [A, B].filter(Boolean);
+  // left-hand running: the other track lies to the right of the direction of travel
+  let dirA = 1; if (B) { const m = A.p.length >> 2 << 1, dx = A.p[m + 2] - A.p[m], dy = A.p[m + 3] - A.p[m + 1], j = B.p.length >> 2 << 1;
+    if ((B.p[j] - A.p[m]) * dy + (B.p[j + 1] - A.p[m + 1]) * -dx < 0) dirA = -1; }
+  const plats = ((C ? C.osm.rail : []) || []).filter(r => r.c === "platform");
+  const trains = tracks.map((tr, ti) => { const kind = ti === 0 ? "express" : "passenger", rake = RAKES[kind], cars = []; let off = 0;
+    for (const t of rake) { cars.push({ t, off: off + T[t].L / 2, j: need[t] = (need[t] || 0) }); need[t]++; off += T[t].L + 0.9; }
+    let stop = null;                                                     // platform stop: train centre at the platform centre
+    if (kind === "passenger") for (const pl of plats) { const q = pl.p, cx = (q[0] + q[q.length - 2]) / 2, cy = (q[1] + q[q.length - 1]) / 2;
+      let bu = 0, bd = 1e18; for (let uu = 0; uu < tr.L; uu += 4) { const [x, y] = trackAt(tr, uu), d = (x - cx) ** 2 + (y - cy) ** 2; if (d < bd) { bd = d; bu = uu; } }
+      if (bd < 30 * 30) stop = bu; }
+    return { tr, kind, cars, len: off, dir: ti === 0 ? dirA : -dirA, s: -Math.random() * 600, v: kind === "express" ? 22 : 15, vmax: kind === "express" ? 22 : 15,
+      stopAt: stop, dwell: 0, done: false, wait: 0 }; });
+  for (const t in need) { const m = meshes[t] = new THREE.InstancedMesh(T[t].geo, mat, need[t]); m.frustumCulled = false; m.castShadow = false; m.receiveShadow = true;
+    for (let i = 0; i < need[t]; i++) m.setColorAt(i, new THREE.Color(1, 1, 1)); m.count = need[t]; scene.add(m); }
+  return { trains, meshes, T };
+})();
+const _mT = new THREE.Matrix4(), _qT = new THREE.Quaternion(), _eT = new THREE.Euler(0, 0, 0, "YZX"), _pT = new THREE.Vector3(), _sT = new THREE.Vector3(1, 1, 1), _zT = new THREE.Matrix4().makeScale(0, 0, 0);
+function trackAt(tr, u) { u = Math.min(Math.max(u, 0), tr.L); let lo = 0, hi = tr.cum.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (tr.cum[m] <= u) lo = m; else hi = m; }
+  const t = (u - tr.cum[lo]) / ((tr.cum[hi] - tr.cum[lo]) || 1); return [tr.p[lo * 2] + (tr.p[hi * 2] - tr.p[lo * 2]) * t, tr.p[lo * 2 + 1] + (tr.p[hi * 2 + 1] - tr.p[lo * 2 + 1]) * t]; }
+function stepTrains(dt) {
+  if (!TRN) return; const on = $("tTraffic").checked, V = U.uV.value; for (const m of Object.values(TRN.meshes)) m.visible = on; if (!on) return;
+  const railZ = (x, y) => (sample(ground, x, y) - Z0) * V + 0.62;
+  for (const a of TRN.trains) {
+    const tr = a.tr, u = s => a.dir > 0 ? s : tr.L - s;                 // s = distance the head has run along its direction
+    if (a.wait > 0) { a.wait -= dt; if (a.wait <= 0) { a.s = 0; a.done = false; a.v = a.vmax; } }
+    else {
+      let lim = Infinity;                                                // where the head must stop: platform, or water over the rails ahead
+      if (a.stopAt != null && !a.done) { const sc = (a.dir > 0 ? a.stopAt : tr.L - a.stopAt) + a.len / 2; if (sc > a.s - 1) lim = sc; }
+      for (let d = 5; d < 600; d += 10) { const ss = a.s + d; if (ss > tr.L) break; if (ss < 0) continue; const [x, y] = trackAt(tr, u(ss)); if (depthAt(x, y) > 0.5) { lim = Math.min(lim, ss - 25); break; } }
+      const rem = lim - a.s, vt = rem < Infinity ? Math.min(a.vmax, Math.sqrt(Math.max(0, 2 * 0.6 * rem))) : a.vmax;   // service braking ~0.6 m/s2
+      a.v += Math.max(-0.9 * dt, Math.min(0.35 * dt, vt - a.v));        // pulls away ~0.35 m/s2
+      if (rem < 1.5 && a.v < 0.3) { a.v = 0; if (a.stopAt != null && !a.done && Math.abs(lim - ((a.dir > 0 ? a.stopAt : tr.L - a.stopAt) + a.len / 2)) < 2) { a.dwell += dt; if (a.dwell > 60) { a.done = true; a.dwell = 0; } } }
+      a.s += a.v * dt; if (a.s - a.len > tr.L) a.wait = 40 + Math.random() * 80;   // left the window: next train after a while
+    }
+    for (const c of a.cars) { const m = TRN.meshes[c.t], sc = a.s - c.off, hb = TRN.T[c.t].L * 0.32;
+      if (a.wait > 0 || sc - hb < 0 || sc + hb > tr.L) { m.setMatrixAt(c.j, _zT); continue; }
+      const [x0, y0] = trackAt(tr, u(sc - hb)), [x1, y1] = trackAt(tr, u(sc + hb)), z0 = railZ(x0, y0), z1 = railZ(x1, y1), dx = x1 - x0, dy = y1 - y0, dl = Math.hypot(dx, dy) || 1;
+      _eT.set(0, Math.atan2(dy, dx), Math.atan2(z1 - z0, dl)); _qT.setFromEuler(_eT); _pT.set((x0 + x1) / 2, (z0 + z1) / 2, SIZE_Y - (y0 + y1) / 2);
+      _mT.compose(_pT, _qT, _sT); m.setMatrixAt(c.j, _mT); }
+  }
+  for (const m of Object.values(TRN.meshes)) m.instanceMatrix.needsUpdate = true;
+}
+window.__TRN = () => TRN;
+window.__trn = () => TRN && TRN.trains.map(a => ({ kind: a.kind, L: Math.round(a.tr.L), s: Math.round(a.s), v: +a.v.toFixed(1), dir: a.dir, stopAt: a.stopAt && Math.round(a.stopAt), wait: Math.round(a.wait), dwell: Math.round(a.dwell), head: trackAt(a.tr, a.dir > 0 ? a.s : a.tr.L - a.s).map(Math.round) }));
+
 $("tFloat").onchange = e => { if (floatG) floatG.visible = e.target.checked; };
 // sky clouds: a dome of drifting noise clouds, lit by the sun colour; thicker and greyer in rain
 const cloudDome = new THREE.Mesh(new THREE.SphereGeometry(15000, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.ShaderMaterial({
@@ -1323,7 +1396,7 @@ window.__perf = PERF;
 setTod("morning", true);
 $("todSeg").querySelectorAll("button").forEach(b => b.onclick = () => { $("todSeg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); setTod(b.dataset.v); });
 renderer.setAnimationLoop(() => {
-  const raw = clock.getDelta(), dt = Math.min(raw, .1); stepPerf(raw); U.uTime.value = clock.elapsedTime; drone(dt); controls.update(); stepTod(dt); stepWeather(dt); stepFloat(dt, clock.elapsedTime); stepTraffic(dt);
+  const raw = clock.getDelta(), dt = Math.min(raw, .1); stepPerf(raw); U.uTime.value = clock.elapsedTime; drone(dt); controls.update(); stepTod(dt); stepWeather(dt); stepFloat(dt, clock.elapsedTime); stepTraffic(dt); stepTrains(dt);
   sunSprite.position.copy(camera.position).addScaledVector(sunDir, 9000); droneShake(clock.elapsedTime);
   composer.render();
   const on = $("tLab").checked;                                                // names: hide small ones when the camera is far away
