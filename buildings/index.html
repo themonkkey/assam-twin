@@ -120,6 +120,7 @@
   #tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; display: none; }
   .tog { display: flex; gap: 10px; margin-top: 6px; } .tog label { margin: 0; gap: 4px; align-items: center; color: var(--fg); }
   .lbl { pointer-events: auto; font: 600 11px system-ui; color: #fff; background: rgba(20,24,30,.78); border-radius: 4px; padding: 2px 6px 2px 3px; white-space: nowrap; transform: translateY(-14px); }
+  .vlab.soi { border-color: rgba(255,210,122,.6) !important; }
   .lbl i { font-style: normal; display: inline-block; min-width: 15px; height: 15px; line-height: 15px; text-align: center; border-radius: 3px; margin-right: 4px; color: #fff; font-size: 10px; }
   .lbl.wet { outline: 2px solid #eb5757; } .lbl.small { font-weight: 500; font-size: 10px; opacity: .9; }
   .vlab { font: 700 14px system-ui; color: #fff; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0,0,0,.6); white-space: nowrap; letter-spacing: .02em; text-align: center; pointer-events: none; }
@@ -149,6 +150,7 @@
   <input id="vert" type="range" min="1" max="5" step="0.5" value="2">
   <div class="seg" id="groundSeg"><button data-v="sat" class="on">Ground: satellite</button><button data-v="lc">Land cover</button></div>
   <div class="tog"><label><input type="checkbox" id="tTrees" checked> Trees</label><label><input type="checkbox" id="tLab" checked> Names</label><label><input type="checkbox" id="tVil" checked> Village lines</label></div>
+  <div class="seg" id="vilSeg" style="display:none"><button data-v="census" class="on">Villages: Census 2011</button><button data-v="soi">Survey of India</button></div>
   <button id="aboutBtn">&#9432; How this map is made: what is measured, modelled, assumed</button>
   <div class="stats" id="stats"></div>
   <div id="omkar"></div>
@@ -170,6 +172,8 @@ const IDX = (await (await fetch("data/index.json")).json()).windows;
 const FILE = IDX.some(w => w.file === qs.get("d")) ? qs.get("d") : IDX[0].file;
 const D = await (await fetch(`data/${FILE}.json`)).json();
 const OM = await fetch(`data/${FILE}_omkar.json`).then(r => r.ok ? r.json() : null).catch(() => null);  // src/sim25d_omkar.py
+const SOI = await fetch(`data/${FILE}_soi.json`).then(r => r.ok ? r.json() : null).catch(() => null);  // src/sim25d_soi.py (internal layer)
+let VSET = "census";
 const BS = await fetch(`data/${FILE}_bsrc.json`).then(r => r.ok ? r.json() : null).catch(() => null);  // src/sim25d_bldsrc.py
 const IL = await fetch(`data/${FILE}_ildas.json`).then(r => r.ok ? r.json() : null).catch(() => null);  // src/sim25d_ildas.py
 const C = await fetch(`data/${FILE}_ctx.json`).then(r => r.ok ? r.json() : null).catch(() => null);   // src/sim25d_context.py
@@ -401,16 +405,20 @@ function buildLabels() {
     el.className = "lbl" + (MINOR.has(p.c) ? " small" : ""); el.innerHTML = `<i style="background:${cc}">${ic}</i>${p.n || nm}`;
     el.title = `${nm} (OpenStreetMap)`; add(el, p.x, p.y, 6, MINOR.has(p.c) ? 900 : 4000, p);
   }
-  for (const v of C.villages || []) {
-    const el = document.createElement("div"), town = /\((MB|CT)\)/.test(v.n || "");
-    el.className = "vlab" + (/\(MB\)/.test(v.n || "") ? " town" : "");
-    el.innerHTML = `${(v.n || "").replace(/\s*\((MB|CT)\)/, "")}<small>${/\(MB\)/.test(v.n) ? "Municipal board" : /\(CT\)/.test(v.n) ? "Census town" : "Village"}${v.hh ? " · " + v.hh.toLocaleString("en-IN") + " households" : ""}${v.share < .95 ? " · part" : ""}</small>`;
+  const soiOn = VSET === "soi" && SOI;
+  for (const v of (soiOn ? SOI.villages : C.villages) || []) {
+    const el = document.createElement("div"), urban = soiOn ? /urban/i.test(v.kind || "") || /\bCT\b/.test(v.n || "") : /\(MB\)/.test(v.n || "");
+    el.className = "vlab" + (urban ? " town" : "") + (soiOn ? " soi" : "");
+    el.innerHTML = soiOn
+      ? `${(v.n || "").replace(/\s*CT$/, "")}<small>${urban ? "Town" : "Village"}${v.gp ? " · GP " + v.gp : ""}${v.hh ? " · " + v.hh.toLocaleString("en-IN") + " households (2011)" : ""}${v.share < .95 ? " · part" : ""}</small>`
+      : `${(v.n || "").replace(/\s*\((MB|CT)\)/, "")}<small>${/\(MB\)/.test(v.n) ? "Municipal board" : /\(CT\)/.test(v.n) ? "Census town" : "Village"}${v.hh ? " · " + v.hh.toLocaleString("en-IN") + " households" : ""}${v.share < .95 ? " · part" : ""}</small>`;
+    el.title = soiOn ? `Survey of India village boundary · code ${v.code}${v.census_name ? "" : " · not in our Census 2011 layer here"}` : "Census 2011 village (SHRUG polygons)";
     add(el, v.x, v.y, 40, 9000, null);
     for (const ring of v.rings) {                                              // outline draped on the ground, densified every 15 m
       const pts = [];
       for (let i = 0; i < ring.length - 2; i += 2) { const x0 = ring[i], y0 = ring[i + 1], x1 = ring[i + 2], y1 = ring[i + 3], k = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 15));
         for (let j = 0; j < k; j++) { const x = x0 + (x1 - x0) * j / k, y = y0 + (y1 - y0) * j / k; pts.push(new THREE.Vector3(x, zAt(x, y) + 1.2, SIZE_Y - y)); } }
-      vilG.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .55 })));
+      vilG.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: soiOn ? 0xffd27a : 0xffffff, transparent: true, opacity: soiOn ? .8 : .55 })));
     }
   }
   for (const r of C.osm.roads) if (r.n && r.p.length >= 8 && !labels.some(l => l.road === r.n)) {   // one label per named road, at its middle vertex
@@ -543,6 +551,8 @@ if (!lcTex) $("groundSeg").style.display = "none";
 $("tTrees").onchange = e => { if (treeG) treeG.visible = e.target.checked; };
 $("tLab").onchange = () => {};                                                  // read every frame in the render loop
 $("tVil").onchange = e => { if (vilG) vilG.visible = e.target.checked; };
+if (SOI) { const vs = $("vilSeg"); vs.style.display = "";
+  vs.querySelectorAll("button").forEach(b => b.onclick = () => { VSET = b.dataset.v; vs.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); $("tVil").checked = true; buildLabels(); }); }
 
 // ---- UI text
 $("title").innerHTML = `${D.name}, ${D.date}<span class="tag">MODEL</span>`;
@@ -604,7 +614,7 @@ ${card("model", "&#9650;", "Water above roof height", "Depth &ge; building heigh
 ${card("data", "&#9645;", "Building outlines", "Google Open Buildings v3 + OpenStreetMap (+ Microsoft where it adds)", "Footprints traced from satellite images (Google: AI, 2023, confidence &ge; 0.75) and by volunteers (OSM). How many and from where: see <b>How the buildings are counted</b> above.")}
 ${card("data", "&#10086;", "Trees", "Meta/WRI Global Canopy Height, 1 m", "One crown per local height peak. Height and width are data; the rounded shape is drawing only.")}
 ${card("data", "&#9881;", "Roads, rail, hospitals, station, substation", "OpenStreetMap", `Mapped by volunteers. Width from the OSM tag where present, else a class default (${roadStat.default} of ${roadStat.n} roads here). No bus stand, schools or power lines mapped here, so none are drawn.`)}
-${card("data", "&#9873;", "Village names and lines", "Census 2011 (SHRUG polygons)", "Households from Jal Jeevan Mission counts or Census 2011 &times; growth.")}
+${card("data", "&#9873;", "Village names and lines", SOI ? "Census 2011 (SHRUG) or Survey of India (switch)" : "Census 2011 (SHRUG polygons)", "Census 2011: SHRUG village polygons; households from Jal Jeevan Mission counts or Census 2011 &times; growth." + (SOI ? ` Survey of India: the official village boundary layer (gold lines), with gram panchayat and the Census 2011 village code and households. Here ${SOI.villages.length} SOI villages vs ${SOI.n_census} Census; ${SOI.n_same_code} share a code. Internal research layer.` : ""))}
 ${card("data", "&#9728;", "Ground image", D.texture_source || "Sentinel-2", "Dry season after the flood; the water is drawn separately.")}
 ${OM ? card("model", "&#8776;", "GloFAS river cells, district score S1", "Omkar's method: GloFAS v4 + Gumbel 1995-2023", "River flow against its 2, 5 and 10-year level. " + OM.check) : ""}
 ${IL ? card("model", "&#9638;", "ILDAS 10 km cell", "ILDAS / WCAI v1.0 (Noah-MP + HyMAP)", "Flooded share of a ~10 km cell. The window is only part of it, so it need not match the radar.") : ""}
