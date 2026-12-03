@@ -41,8 +41,8 @@
   #about h2 { font: 700 24px/1.15 system-ui; letter-spacing: -.01em; margin: 0 0 6px; color: var(--ink); }
   #about h3 { font-size: 11px; font-weight: 700; margin: 26px 0 10px 4px; text-transform: uppercase; letter-spacing: .1em; color: var(--soft); }
   #about h3 small { text-transform: none; letter-spacing: 0; font-weight: 400; margin-left: 6px; }
-  #about .x { position: absolute; top: 18px; right: 18px; width: 34px; height: 34px; border: 0; border-radius: 50%; color: var(--soft); font-size: 20px; line-height: 1; cursor: pointer; transition: transform .25s var(--spring), color .2s; }
-  #about .x:hover { color: var(--ink); transform: rotate(90deg); } #about .x:active { box-shadow: inset 2px 3px 6px rgba(0,0,0,.5); }
+  #about .x { position: sticky; top: 0; float: right; margin: -8px -10px 0 8px; z-index: 6; width: 34px; height: 34px; border: 0; border-radius: 50%; color: var(--soft); font-size: 20px; line-height: 1; cursor: pointer; transition: transform .25s var(--spring), color .2s; }
+  #about .x:hover { color: var(--ink); transform: rotate(90deg) !important; } #about .x:active { box-shadow: inset 2px 3px 6px rgba(0,0,0,.5); }
   #about .pill { display: inline-block; font-size: 9.5px; font-weight: 700; border-radius: 999px; padding: 2px 8px; letter-spacing: .06em; white-space: nowrap; vertical-align: 1px;
     box-shadow: inset 1px 1px 1px rgba(255,255,255,.12), inset -1px -2px 3px rgba(0,0,0,.25); }
   .p-data { background: #2c3a2b; color: var(--sage, #a3c99f); } .p-model { background: #3f3524; color: var(--sand, #e8c27c); } .p-assume { background: #43292a; color: var(--rose, #e9a093); }
@@ -70,6 +70,21 @@
     box-shadow: 3px 4px 10px rgba(0,0,0,.4), inset 2px 2px 2px rgba(255,255,255,.45), inset -2px -3px 5px rgba(120,80,20,.35); transition: transform .3s var(--spring); }
   .nextstep span { display: inline-block; animation: slide 1.2s ease-in-out infinite; } @keyframes slide { 50% { transform: translateX(4px); } }
   .nextstep:hover { transform: translateY(-2px); } .nextstep:active { transform: scale(.95); }
+  .bc { padding: 16px 18px; } .bc-lead { margin: 0 0 12px; line-height: 1.55; color: #d6d0c6; }
+  .fn { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(0,1fr) 96px; gap: 14px; align-items: center; padding: 8px 0; }
+  .fn-l b { display: block; font-weight: 600; } .fn-l small { display: block; color: var(--soft); font-size: 11.5px; line-height: 1.4; }
+  .fn-bar { height: 16px; border-radius: 999px; background: #171b20; box-shadow: inset 2px 2px 5px rgba(0,0,0,.55); overflow: hidden; }
+  .fn-bar span { display: block; height: 100%; width: var(--w); border-radius: 999px; box-shadow: inset 1px 1px 1px rgba(255,255,255,.35), inset -2px -3px 4px rgba(0,0,0,.25);
+    animation: grow 1.1s var(--spring) both; animation-delay: calc(var(--i) * 260ms + 500ms); transform-origin: left; }
+  @keyframes grow { from { width: 0; } to { width: var(--w); } }
+  .fn-n { text-align: right; font-variant-numeric: tabular-nums; } .fn-n b { display: block; font-size: 15px; } .fn-n small { color: var(--rose); font-size: 10.5px; }
+  .bc-eq { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 4px; font-size: 12px; }
+  .bc-eq span { padding: 5px 11px; border-radius: 999px; background: #1a1e23; box-shadow: inset 2px 2px 5px rgba(0,0,0,.5); } .bc-eq i { font-style: normal; color: var(--soft); }
+  .bc-eq .tot { background: var(--sage); color: #18220f; font-weight: 700; box-shadow: 3px 4px 9px rgba(0,0,0,.35), inset 1px 1px 1px rgba(255,255,255,.4); animation: squish .6s var(--spring) 1.5s both; }
+  .bc-rules { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; } .bc-rules div { padding: 10px 12px; border-radius: 14px; background: #1a1e23; box-shadow: inset 2px 3px 7px rgba(0,0,0,.45); line-height: 1.5; color: #d6d0c6; }
+  .bc-rules b:first-child { display: block; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--sand); margin-bottom: 3px; }
+  .bc-warn { margin: 12px 2px 0; color: var(--soft); font-size: 12px; line-height: 1.55; } .bc-warn b:first-child { color: var(--rose); }
+  @media (max-width: 640px) { .fn { grid-template-columns: 1fr 70px; } .fn-bar { grid-column: 1 / -1; grid-row: 2; } .bc-rules { grid-template-columns: 1fr; } }
   .lab { padding: 16px; } .steps { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
   #about svg { width: 100%; height: auto; border-radius: 14px; margin-top: 2px; display: block; }
   .lab-ctl { display: flex; align-items: center; gap: 16px; margin-top: 12px; flex-wrap: wrap; } .lab-ctl label { display: flex; gap: 10px; align-items: center; margin: 0; color: var(--ink); }
@@ -155,6 +170,7 @@ const IDX = (await (await fetch("data/index.json")).json()).windows;
 const FILE = IDX.some(w => w.file === qs.get("d")) ? qs.get("d") : IDX[0].file;
 const D = await (await fetch(`data/${FILE}.json`)).json();
 const OM = await fetch(`data/${FILE}_omkar.json`).then(r => r.ok ? r.json() : null).catch(() => null);  // src/sim25d_omkar.py
+const BS = await fetch(`data/${FILE}_bsrc.json`).then(r => r.ok ? r.json() : null).catch(() => null);  // src/sim25d_bldsrc.py
 const IL = await fetch(`data/${FILE}_ildas.json`).then(r => r.ok ? r.json() : null).catch(() => null);  // src/sim25d_ildas.py
 const C = await fetch(`data/${FILE}_ctx.json`).then(r => r.ok ? r.json() : null).catch(() => null);   // src/sim25d_context.py
 const $ = id => document.getElementById(id);
@@ -552,6 +568,25 @@ const setSrc = () => {
 
 <div class="hov puff" id="hovCard"><b>Last point you hovered</b><span id="hovBody">Hover the map, then open this panel: the numbers you saw are explained here with their source.</span></div>
 
+${BS ? (() => { const f = n => n.toLocaleString("en-IN"), R = BS.raw, F = BS.final, Db = BS.district, mx = Math.max(R.google_all, 1);
+  const bar = (i, lab, sub, n, col, minus = "") => `<div class="fn" style="--i:${i}"><div class="fn-l"><b>${lab}</b><small>${sub}</small></div>
+    <div class="fn-bar"><span style="--w:${(100 * n / mx).toFixed(1)}%;background:${col}"></span></div><div class="fn-n"><b>${f(n)}</b>${minus ? `<small>${minus}</small>` : ""}</div></div>`;
+  return `<h3>How the buildings are counted</h3>
+<div class="bc puff">
+  <p class="bc-lead">Nobody counted these houses on the ground. Every building is a <b>footprint traced from satellite images</b> by three open maps, merged into one layer. In this ${(SIZE_X / 1000).toFixed(1)} &times; ${(SIZE_Y / 1000).toFixed(1)} km window:</p>
+  ${bar(0, "Google Open Buildings v3", "AI-traced from satellite images (2023), every shape it found", R.google_all, "#7d8ea3")}
+  ${bar(1, "Confidence &ge; " + R.google_conf_min, "Google's own score that the shape is really a building", R.google_conf, "var(--sand)", "&minus;" + f(R.google_all - R.google_conf) + " weak shapes")}
+  ${bar(2, "After the merge", `+ ${f(F.osm)} OpenStreetMap (volunteers) &middot; + ${f(F.microsoft)} Microsoft &middot; overlaps and shapes on open water removed`, F.total, "var(--sage)", F.google < R.google_conf ? "&minus;" + f(R.google_conf - F.google) + " overlap / on water" : "")}
+  <div class="bc-eq"><span>${f(F.google)} Google</span><i>+</i><span>${f(F.osm)} OSM</span><i>+</i><span>${f(F.microsoft)} Microsoft</span><i>=</i><span class="tot">${f(F.total)} buildings in view</span></div>
+  <div class="bc-rules">
+    <div><b>In view</b> a building counts when its footprint <b>centre</b> lies inside the window square.</div>
+    <div><b>With water</b> the water level at that centre is more than 5 cm above the ground (FABDEM). Depth bands use the same number.</div>
+    <div><b>Merge rule</b> OpenStreetMap is kept as traced. Microsoft is dropped where it sits inside an OSM building. Google is added only where it touches no OSM or Microsoft shape, and only in 500 m cells where those two hold less than 35% of Google's count.</div>
+    <div><b>Whole district</b> ${D.name}: ${f(Db.total)} buildings = ${f(Db.gob_gap_fill_added)} Google + ${f(Db.osm)} OSM + ${f(Db.ml_added)} Microsoft (${f(Db.ml_raw)} Microsoft shapes downloaded, none added after the merge); ${f(Db.on_open_water_dropped)} centres on open water dropped.</div>
+  </div>
+  <p class="bc-warn"><b>Read with care</b> &middot; houses under thick homestead trees are often missed, so the true count is likely <b>higher</b> &middot; one shape can be two joined houses, or a cowshed &middot; shapes are from 2023 images, the flood is June 2022.</p>
+</div>`; })() : ""}
+
 <h3>What the hover numbers mean <small>(click a row for how)</small></h3>
 <div class="grid well"><div class="th"><span>Kind</span><span>What</span><span>Source</span><span></span></div>
 ${card("model", "&#8776;", "Flood depth (open ground)", "Sentinel-1 radar water + FABDEM ground", "The FwDET method in the lab above, on a 30 m grid. <b>Depths under 0.5 m are within the ground-model error</b>; 1-2 m and more are meaningful.")}
@@ -566,7 +601,7 @@ ${card("model", "&#9650;", "Water above roof height", "Depth &ge; building heigh
 
 <h3>Everything else on the map</h3>
 <div class="grid well"><div class="th"><span>Kind</span><span>What</span><span>Source</span><span></span></div>
-${card("data", "&#9645;", "Building outlines", "OSM + Microsoft + Google Open Buildings", "Footprints traced from satellite images (2023) and by volunteers.")}
+${card("data", "&#9645;", "Building outlines", "Google Open Buildings v3 + OpenStreetMap (+ Microsoft where it adds)", "Footprints traced from satellite images (Google: AI, 2023, confidence &ge; 0.75) and by volunteers (OSM). How many and from where: see <b>How the buildings are counted</b> above.")}
 ${card("data", "&#10086;", "Trees", "Meta/WRI Global Canopy Height, 1 m", "One crown per local height peak. Height and width are data; the rounded shape is drawing only.")}
 ${card("data", "&#9881;", "Roads, rail, hospitals, station, substation", "OpenStreetMap", `Mapped by volunteers. Width from the OSM tag where present, else a class default (${roadStat.default} of ${roadStat.n} roads here). No bus stand, schools or power lines mapped here, so none are drawn.`)}
 ${card("data", "&#9873;", "Village names and lines", "Census 2011 (SHRUG polygons)", "Households from Jal Jeevan Mission counts or Census 2011 &times; growth.")}
