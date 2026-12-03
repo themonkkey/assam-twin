@@ -10,7 +10,7 @@
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 13px/1.45 system-ui, sans-serif; overflow: hidden; }
   canvas { display: block; }
   .panel { position: absolute; z-index: 3; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
-  #info { top: 12px; left: 12px; width: 300px; max-height: calc(100vh - 40px); overflow: auto; }
+  #info { top: 12px; left: 12px; width: 300px; max-height: calc(100vh - 80px); overflow: auto; scrollbar-width: thin; }
   #info h1 { font-size: 15px; margin: 0 0 2px; } #info .sub { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
   .tag { display: inline-block; font-size: 10px; letter-spacing: .05em; background: #6b4a00; color: #ffd27a; border-radius: 3px; padding: 1px 5px; margin-left: 6px; vertical-align: 2px; }
   label { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: 6px; }
@@ -20,7 +20,16 @@
   .seg button.on { background: #e8eaed; color: #111; }
   .stats { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin-top: 8px; font-variant-numeric: tabular-nums; }
   .stats b { text-align: right; } .stats .h { grid-column: 1 / -1; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin-top: 6px; }
-  #legend { top: 12px; right: 12px; font-size: 12px; max-width: 260px; }
+  #legend { font-size: 12px; }
+  /* layout: controls on the left, legend + numbers stacked on the right; every panel collapses (state kept per viewer) */
+  #side { position: absolute; z-index: 3; top: 12px; right: 12px; width: 290px; max-height: calc(100vh - 80px); display: flex; flex-direction: column; gap: 8px; overflow: auto; scrollbar-width: thin; }
+  #side .panel { position: static; }
+  .ph { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; cursor: pointer; user-select: none; }
+  .pt { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+  .cb { background: none; border: 0; color: var(--muted); font-size: 14px; line-height: 1; cursor: pointer; padding: 2px 4px; border-radius: 4px; transition: transform .2s; }
+  .cb:hover { color: var(--fg); background: #1c2128; }
+  .pb { margin-top: 6px; } .cp.collapsed .pb { display: none; } .cp.collapsed .cb { transform: rotate(-90deg); }
+  #numP .stats { margin-top: 0; } #numP .stats .h:first-child { margin-top: 0; }
   .sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -2px; }
   #src { bottom: 12px; right: 12px; max-width: 420px; max-height: 50vh; overflow: auto; font-size: 11px; color: var(--muted); }
   #src summary { cursor: pointer; color: var(--fg); font-weight: 600; }
@@ -117,7 +126,12 @@
   @media (prefers-reduced-motion: reduce) { #about, #about *, #about.on > * { animation: none !important; transition: none !important; } }
   #about table { width: 100%; border-collapse: collapse; } #about td, #about th { text-align: left; vertical-align: top; padding: 6px 8px; border-top: 1px solid var(--line); }
   #about th { color: var(--muted); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
-  #tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; display: none; }
+  #viewBar { position: absolute; z-index: 5; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
+#viewBar button { white-space: nowrap; background: var(--panel); color: inherit; border: 1px solid rgba(255,255,255,.14); border-radius: 8px; padding: 6px 11px; font: 600 12px system-ui, sans-serif; cursor: pointer; backdrop-filter: blur(8px); opacity: .85; }
+#viewBar button:hover { opacity: 1; }
+body.hideui .panel, body.hideui #tip { display: none !important; }
+body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; }
+#tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; display: none; }
   .tog { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; } .tog label { margin: 0; gap: 4px; align-items: center; color: var(--fg); }
   .lbl { pointer-events: auto; font: 600 11px system-ui; color: #fff; background: rgba(20,24,30,.78); border-radius: 4px; padding: 2px 6px 2px 3px; white-space: nowrap; transform: translateY(-14px); }
   .vlab.soi { border-color: rgba(255,210,122,.6) !important; }
@@ -126,12 +140,16 @@
   .lbl.wet { outline: 2px solid #eb5757; } .lbl.small { font-weight: 500; font-size: 10px; opacity: .9; }
   .vlab { font: 700 14px system-ui; color: #fff; text-shadow: 0 1px 3px #000, 0 0 8px rgba(0,0,0,.6); white-space: nowrap; letter-spacing: .02em; text-align: center; pointer-events: none; }
   .vlab small { display: block; font: 500 10px system-ui; opacity: .85; } .vlab.town { font-size: 18px; text-transform: uppercase; letter-spacing: .12em; }
-  #drone { bottom: 12px; left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--muted); text-align: center; padding: 6px 10px; }
+  #drone { bottom: 12px; left: 50%; transform: translateX(-50%); font-size: 11px; color: var(--muted); text-align: center; padding: 6px 10px; transition: opacity .8s; }
+  #drone.idle { opacity: .35; } #drone:hover { opacity: 1; }
   #drone b { color: var(--fg); } #omkar canvas, #ildas canvas { width: 100%; height: 90px; display: block; margin-top: 4px; }
   #omkar .h, #ildas .h { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin-top: 8px; display: block; }
   #omkar .note, #ildas .note { color: var(--muted); font-size: 11px; margin-top: 3px; }
   a { color: #8ab4f8; text-decoration: none; font-size: 12px; }
-  @media (max-width: 640px) { #info { width: calc(100% - 50px); max-height: 46vh; } #src, #legend { display: none; } }
+  @media (max-width: 720px) {   /* phone: controls become a bottom sheet, legend / numbers a small column under the view buttons */
+    #info { top: auto; bottom: 8px; left: 8px; right: 8px; width: auto; max-height: 52vh; }
+    #side { top: 50px; right: 8px; width: min(250px, 66vw); max-height: 38vh; }
+    #drone { display: none; } #viewBar { top: 8px; } #viewBar button { padding: 5px 8px; font-size: 11px; } }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -139,9 +157,9 @@
 </script>
 </head>
 <body>
-<div id="info" class="panel">
-  <h1 id="title">Building flood</h1>
-  <div class="sub" id="sub"></div>
+<div id="info" class="panel cp" data-k="ctl">
+  <div class="ph"><div><h1 id="title">Building flood</h1><div class="sub" id="sub"></div></div><button class="cb" title="Collapse / expand">&#9662;</button></div>
+  <div class="pb">
   <select id="win"></select>
   <a id="back" href="#">&larr; Back to the district model</a>
   <div class="seg" id="lookSeg"><button data-v="real" class="on">Water view</button><button data-v="impact">Flood impact</button><button data-v="depth">Depth map</button></div>
@@ -154,13 +172,15 @@
   <div class="tog"><label><input type="checkbox" id="tTrees" checked> Trees</label><label><input type="checkbox" id="tLab" checked> Names</label><label><input type="checkbox" id="tVil" checked> Villages</label><label title="Rain that day from ILDAS"><input type="checkbox" id="tRain"> Rain <span id="rainInfo" style="opacity:.7"></span></label><label><input type="checkbox" id="tSnd" checked> Sound</label><label><input type="checkbox" id="tFloat" checked> Boats</label><label><input type="checkbox" id="tTraffic" checked> Traffic</label></div>
   <div class="seg" id="vilSeg" style="display:none"><button data-v="census" class="on">Villages: Census 2011</button><button data-v="soi">Survey of India</button></div>
   <button id="aboutBtn">&#9432; How this map is made: what is measured, modelled, assumed</button>
-  <div class="stats" id="stats"></div>
-  <div id="omkar"></div>
-  <div id="ildas"></div>
+  </div>
+</div>
+<div id="side">
+  <div id="legendP" class="panel cp" data-k="leg"><div class="ph"><span class="pt">Legend</span><button class="cb" title="Collapse / expand">&#9662;</button></div><div class="pb"><div id="legend"></div></div></div>
+  <div id="numP" class="panel cp" data-k="num"><div class="ph"><span class="pt">Numbers</span><button class="cb" title="Collapse / expand">&#9662;</button></div>
+    <div class="pb"><div class="stats" id="stats"></div><div id="omkar"></div><div id="ildas"></div></div></div>
 </div>
 <div id="drone" class="panel"><b>Drone</b> <span id="alt"></span><br>W A S D move · Q / E down / up · arrows turn / tilt · Shift fast · click map first</div>
-<div id="legend" class="panel"></div>
-<div id="src" class="panel"><button id="srcBtn">How this map is made</button></div>
+<div id="viewBar"><button id="hideBtn" title="Hide all panels (H)">&#9711; Hide panels</button><button id="fsBtn" title="Full screen (F)">&#10530; Full screen</button></div>
 <div id="about" class="panel"></div>
 <div id="tip"></div>
 <script type="module">
@@ -1023,7 +1043,21 @@ const openAbout = () => {
     card.classList.remove("squish"); void card.offsetWidth; setTimeout(() => card.classList.add("squish"), was ? 0 : 950);
   }
 };
-$("srcBtn").onclick = openAbout; $("aboutBtn").onclick = openAbout;
+$("aboutBtn").onclick = openAbout;
+// panels: click a header to collapse / expand; remembered per viewer (phone: legend + numbers start collapsed)
+document.querySelectorAll(".cp").forEach(p => { const k = "s25col_" + p.dataset.k; let v = null; try { v = localStorage.getItem(k); } catch (e) {}
+  p.classList.toggle("collapsed", v ? v === "1" : (matchMedia("(max-width: 720px)").matches && p.dataset.k !== "ctl"));
+  p.querySelector(".ph").addEventListener("click", e => { if (e.target.closest("select, a, input")) return; const c = p.classList.toggle("collapsed"); try { localStorage.setItem(k, c ? "1" : "0"); } catch (e) {} }); });
+// drone help fades when not in use, comes back on hover or when flying
+let droneT = setTimeout(() => $("drone").classList.add("idle"), 7000);
+addEventListener("keydown", e => { if (!"wasdqe".includes(e.key.toLowerCase()) && !e.key.startsWith("Arrow")) return; $("drone").classList.remove("idle"); clearTimeout(droneT); droneT = setTimeout(() => $("drone").classList.add("idle"), 5000); });
+// view: hide all panels (H) and full screen (F); the two buttons stay so the view can be restored
+const setHide = on => { document.body.classList.toggle("hideui", on); $("hideBtn").innerHTML = on ? "&#9673; Show panels" : "&#9711; Hide panels"; };
+const toggleFS = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+$("hideBtn").onclick = () => setHide(!document.body.classList.contains("hideui")); $("fsBtn").onclick = toggleFS;
+document.addEventListener("fullscreenchange", () => { $("fsBtn").innerHTML = document.fullscreenElement ? "&#10529; Exit full screen" : "&#10530; Full screen"; });
+addEventListener("keydown", e => { if (e.target.closest && e.target.closest("input, select, textarea")) return; if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "h" || e.key === "H") setHide(!document.body.classList.contains("hideui")); else if (e.key === "f" || e.key === "F") toggleFS(); });
 addEventListener("keydown", e => { if (e.key === "Escape") $("about").classList.remove("on"); });
 $("delta").oninput = e => { delta = +e.target.value; $("dv").textContent = (delta >= 0 ? "+" : "") + delta.toFixed(1) + " m"; update(); };
 $("vert").oninput = e => { U.uV.value = +e.target.value; $("vv").textContent = U.uV.value + "x"; buildAll(); };
