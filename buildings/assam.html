@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assam Building Flood Map</title>
+<style>
+  :root { --bg: #0f1216; --panel: rgba(15,18,22,.9); --fg: #e8eaed; --muted: #9aa0a6; --line: #2c323a; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 13px/1.45 system-ui, sans-serif; overflow: hidden; }
+  canvas { display: block; }
+  .panel { position: absolute; z-index: 3; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  #info { top: 12px; left: 12px; width: 300px; max-height: calc(100vh - 40px); overflow: auto; scrollbar-width: thin; }
+  h1 { font-size: 15px; margin: 0 0 2px; } .sub { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
+  .tag { display: inline-block; font-size: 10px; letter-spacing: .05em; background: #6b4a00; color: #ffd27a; border-radius: 3px; padding: 1px 5px; margin-left: 4px; vertical-align: 1px; }
+  .pt { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; margin: 10px 0 4px; }
+  label { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: 6px; }
+  input[type=range] { width: 100%; }
+  #prog { height: 6px; background: #1c2128; border-radius: 3px; overflow: hidden; margin: 4px 0 2px; } #prog i { display: block; height: 100%; background: #56ccf2; }
+  #list { font-size: 12px; } #list .d { display: flex; justify-content: space-between; gap: 6px; padding: 2px 4px; border-radius: 4px; }
+  #list .d.done { cursor: pointer; } #list .d.done:hover { background: #1c2128; } #list .d.todo { color: #5f666e; }
+  #list .w { display: flex; gap: 4px; } #list .w span { font-size: 11px; padding: 0 5px; border-radius: 3px; background: #1c2128; cursor: pointer; }
+  #list .w span:hover { background: #e8eaed; color: #111; }
+  .leg { display: grid; grid-template-columns: 14px 1fr; gap: 3px 6px; font-size: 12px; align-items: center; } .leg i { width: 12px; height: 12px; border-radius: 2px; }
+  #tip { position: absolute; z-index: 4; pointer-events: none; display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; max-width: 260px; }
+  #look { font-size: 11.5px; color: var(--muted); } #look li { margin: 2px 0; }
+  a { color: #56ccf2; }
+  button.sm { background: #1c2128; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font: 600 12px system-ui; cursor: pointer; }
+  #hideBtn { position: absolute; z-index: 5; right: 12px; top: 12px; }
+  body.hideui .panel { display: none; }
+  @media (max-width: 720px) { #info { top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 42vh; border-radius: 12px 12px 0 0; } }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="info" class="panel">
+  <h1>Assam building flood <span class="tag">MODEL</span></h1>
+  <div class="sub">Every finished 2.5D window patched onto the state map at its real place. June 2022 flood peak per district (Sentinel-1). Zoom in to see buildings; click a patch to open it in 2.5D.</div>
+  <div id="pt" class="sub"></div><div id="prog"><i></i></div>
+  <div class="pt">Building colour (depth at building)</div>
+  <div class="leg" id="leg"></div>
+  <label>Height stretch <span id="exV">3x</span></label><input id="ex" type="range" min="1" max="8" step="1" value="3">
+  <div class="pt">Districts</div>
+  <div id="list"></div>
+  <div class="pt">Look</div>
+  <ul id="look" style="padding-left:16px;margin:0">
+    <li>Terrain: FABDEM v1.2, 1 km mean of the Assam 3D overview grid. Image: Sentinel-2 mosaic (overview), highlights toned down; its no-data tiles filled by blurring neighbours <b>display choice</b>. District lines: overview boundaries.</li>
+    <li>Patch: each window's own 30 m FABDEM ground, Sentinel-2 image, Sentinel-1 water and buildings, exactly as in the 2.5D page. <b>MODEL</b>.</li>
+    <li>Patches are lifted a few metres so the coarse 1 km terrain does not cover them. <b>display choice</b></li>
+    <li>Height stretch multiplies ground height only. Building heights and water depth stay true metres. <b>display choice</b></li>
+    <li>Beams mark windows from far away; beam colour = share of buildings in water, height fixed. <b>display choice</b></li>
+    <li>Detail loads for the 6 windows nearest the camera (within 40 km) and drops when you fly away. <b>display choice</b></li>
+    <li>List refreshes every minute while districts are still being built.</li>
+  </ul>
+  <div style="margin-top:8px"><a href="index.html">Open the 2.5D page</a></div>
+</div>
+<button id="hideBtn" class="sm" title="Hide panels (H)">Hide</button>
+<div id="tip"></div>
+<script type="module">
+import * as THREE from "three";
+import { MapControls } from "three/addons/controls/MapControls.js";
+const $ = id => document.getElementById(id);
+async function getJ(u) {
+  try { const r = await fetch(u + ".gz"); if (r.ok) { const b = new Uint8Array(await r.arrayBuffer());
+      if (b[0] === 0x1f && b[1] === 0x8b) return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
+      return JSON.parse(new TextDecoder().decode(b)); } } catch (e) {}
+  const r = await fetch(u, { cache: "no-cache" }); return r.ok ? r.json() : null; }
+
+const CLASSES = [["Dry", 0xd8d2c6, d => d <= 0.05], ["Water < 0.5 m", 0xf2c94c, d => d < 0.5], ["0.5 - 1 m", 0xf2994a, d => d < 1],
+  ["1 - 2 m", 0xeb5757, d => d < 2], ["> 2 m", 0x9b1c1c, (d, h) => d < h], ["Water above roof", 0x6c3fb5, () => true]];
+$("leg").innerHTML = CLASSES.map(c => `<i style="background:#${c[1].toString(16).padStart(6, "0")}"></i><span>${c[0]}</span>`).join("")
+  + `<i style="background:#2d7fb8"></i><span>Flood water (Sentinel-1 + depth model)</span>`;
+
+const S = await getJ("data/assam_state.json");
+const dem = new Int16Array(await (await fetch("data/assam_dem.i16")).arrayBuffer());
+const { nx, ny, res, W, H } = S;
+let EX = 3;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight); document.body.appendChild(renderer.domElement);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0f1216); scene.fog = new THREE.Fog(0x0f1216, 600000, 1400000);
+const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 5, 3e6);
+camera.position.set(W * 0.5, W * 0.62, H * 0.35);
+const controls = new MapControls(camera, renderer.domElement);
+controls.target.set(W * 0.5, 0, -H * 0.5); controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 150; controls.maxDistance = 1.6e6;
+controls.enableDamping = true; controls.update();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334433, 1.5));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-0.6, 1, 0.3); scene.add(sun);
+
+// ---- state terrain
+const demAt = (x, y) => {   // state metres (y north) -> ground m, bilinear on the 1 km grid
+  const fx = Math.min(Math.max(x / res - .5, 0), nx - 1.001), fy = Math.min(Math.max((H - y) / res - .5, 0), ny - 1.001);
+  const c = Math.floor(fx), r = Math.floor(fy), tx = fx - c, ty = fy - r, i = r * nx + c;
+  return (dem[i] * (1 - tx) + dem[i + 1] * tx) * (1 - ty) + (dem[i + nx] * (1 - tx) + dem[i + nx + 1] * tx) * ty; };
+const tg = new THREE.BufferGeometry();
+{
+  const p = new Float32Array(nx * ny * 3), uv = new Float32Array(nx * ny * 2);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; p.set([(i + .5) * res, dem[k], -(H - (j + .5) * res)], k * 3); uv.set([(i + .5) / nx, 1 - (j + .5) / ny], k * 2); }
+  const idx = new Uint32Array((nx - 1) * (ny - 1) * 6); let q = 0;
+  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; idx.set([a, a + nx, a + 1, a + 1, a + nx, a + nx + 1], q); q += 6; }
+  tg.setAttribute("position", new THREE.BufferAttribute(p, 3)); tg.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); tg.setIndex(new THREE.BufferAttribute(idx, 1)); tg.computeVertexNormals();
+}
+const tex = new THREE.TextureLoader().load("data/assam_tex.jpg", t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; });
+const terrain = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
+const world = new THREE.Group(); world.scale.y = EX; world.add(terrain); scene.add(world);
+
+// ---- district lines + labels
+const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .55 });
+const lines = new THREE.Group(); world.add(lines);
+for (const d of S.districts) for (const r of d.rings) {
+  const v = []; for (let k = 0; k < r.length; k += 2) v.push(r[k], demAt(r[k], r[k + 1]) + 40, -r[k + 1]);
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); lines.add(new THREE.Line(g, lineMat)); }
+function textSprite(txt, px = 26, col = "#fff") {
+  const cv = document.createElement("canvas"), cx = cv.getContext("2d"); cx.font = `600 ${px}px system-ui`;
+  cv.width = Math.ceil(cx.measureText(txt).width) + 16; cv.height = px + 14; cx.font = `600 ${px}px system-ui`;
+  cx.fillStyle = "rgba(0,0,0,.55)"; cx.beginPath(); cx.roundRect(0, 0, cv.width, cv.height, 8); cx.fill(); cx.fillStyle = col; cx.textBaseline = "middle"; cx.fillText(txt, 8, cv.height / 2 + 1);
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, sizeAttenuation: false, transparent: true }));
+  s.scale.set(cv.width / innerHeight * .42, cv.height / innerHeight * .42, 1); s.renderOrder = 10; return s; }
+const labels = new THREE.Group(); scene.add(labels);
+for (const d of S.districts) { const s = textSprite(d.name, 22, "#e8eaed"); s.userData = { x: d.cx, y: d.cy }; labels.add(s); }
+
+// ---- windows: beams (far) + patches (near)
+const toWorld = (w, lx, ly) => [w.x0 + lx * (w.x1 - w.x0) / w.EX, w.y0 + ly * (w.y1 - w.y0) / w.EY];
+const ramp = f => new THREE.Color().setHSL(.53 - .53 * Math.min(1, f * 2.5), .85, .55);
+const beams = new THREE.Group(); scene.add(beams);
+const patches = new THREE.Group(); scene.add(patches);
+let WIN = [], BY = new Map();
+const beamGeo = new THREE.CylinderGeometry(350, 350, 1, 12, 1, true).translate(0, .5, 0);
+async function refresh() {
+  const J = await getJ("data/assam_windows.json"); if (!J) return;
+  for (const w of J.windows) {
+    if (BY.has(w.file)) continue;
+    w.cx = (w.x0 + w.x1) / 2; w.cy = (w.y0 + w.y1) / 2; w.state = "far";
+    const m = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: ramp(w.wet / Math.max(1, w.n)), transparent: true, opacity: .8, depthWrite: false }));
+    m.userData.w = w; w.beam = m; beams.add(m); BY.set(w.file, w); WIN.push(w);
+  }
+  placeBeams(); drawList();
+}
+function placeBeams() { for (const w of WIN) { w.beam.position.set(w.cx, demAt(w.cx, w.cy) * EX, -w.cy); w.beam.scale.y = 9000; } }
+
+const dists = S.districts.map(d => d.slug), NAME = Object.fromEntries(S.districts.map(d => [d.slug, d.name]));
+function drawList() {
+  const done = new Set(WIN.map(w => w.slug)), n = dists.length;
+  $("pt").textContent = `${done.size} of ${n} districts built · ${WIN.length} windows · ${WIN.reduce((a, w) => a + w.n, 0).toLocaleString()} buildings`;
+  $("prog").firstChild.style.width = (100 * done.size / n) + "%";
+  $("list").innerHTML = dists.slice().sort((a, b) => (done.has(b) - done.has(a)) || NAME[a].localeCompare(NAME[b])).map(s => {
+    if (!done.has(s)) return `<div class="d todo"><span>${NAME[s]}</span><span>building</span></div>`;
+    const ws = WIN.filter(w => w.slug === s);
+    return `<div class="d done" data-s="${s}"><span>${NAME[s]}</span><span class="w">${ws.map(w => `<span data-f="${w.file}" title="${w.label}">${w.kind} ${Math.round(100 * w.wet / Math.max(1, w.n))}%</span>`).join("")}</span></div>`;
+  }).join("");
+}
+$("list").onclick = e => { const f = e.target.dataset.f || WIN.find(w => w.slug === e.target.closest(".d")?.dataset.s)?.file; if (f) fly(BY.get(f)); };
+let flyT = null;
+function fly(w) { const z = demAt(w.cx, w.cy) * EX; flyT = { t: 0, p0: camera.position.clone(), c0: controls.target.clone(),
+  c1: new THREE.Vector3(w.cx, z, -w.cy), p1: new THREE.Vector3(w.cx - 1400, z + 2600, -w.cy + 3400) }; }
+
+// patch build: window ground mesh (own 30 m FABDEM + its Sentinel-2 image), water, buildings (true heights)
+const roofMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 });
+const waterMat = new THREE.MeshStandardMaterial({ color: 0x2d7fb8, transparent: true, opacity: .78, roughness: .2, metalness: .1, depthWrite: false });
+async function buildPatch(w) {
+  w.state = "loading";
+  const D = await getJ(`data/${w.file}.json`); if (!D || w.state !== "loading") { w.state = "far"; return; }
+  const [GR, GC] = D.grid_shape, R = D.res; w.EX = GC * R; w.EY = GR * R;
+  const g0 = D.ground, wl = D.water_level, perm = D.perm_water;
+  // lift: highest point of coarse terrain above the patch ground, plus 2 m
+  let lift = 0; for (let r = 0; r < GR; r += 4) for (let c = 0; c < GC; c += 4) { const [X, Y] = toWorld(w, (c + .5) * R, (r + .5) * R); lift = Math.max(lift, (demAt(X, Y) - g0[r * GC + c]) * EX); }
+  lift += 2; w.lift = lift;
+  const G = new THREE.Group(); G.userData.w = w;
+  const gy = (r, c) => g0[r * GC + c] * EX + lift;
+  { // ground
+    const p = new Float32Array(GR * GC * 3), uv = new Float32Array(GR * GC * 2);
+    for (let r = 0; r < GR; r++) for (let c = 0; c < GC; c++) { const k = r * GC + c, [X, Y] = toWorld(w, (c + .5) * R, (r + .5) * R); p.set([X, gy(r, c), -Y], k * 3); uv.set([(c + .5) / GC, (r + .5) / GR], k * 2); }
+    const idx = []; for (let r = 0; r < GR - 1; r++) for (let c = 0; c < GC - 1; c++) { const a = r * GC + c; idx.push(a, a + 1, a + GC, a + 1, a + GC + 1, a + GC); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.MeshStandardMaterial({ roughness: 1, color: 0x999999 });
+    new THREE.TextureLoader().load(`data/${D.texture}`, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; m.map = t; m.color.set(0xffffff); m.needsUpdate = true; });
+    G.add(new THREE.Mesh(g, m));
+  }
+  { // water: cells with modelled depth > 5 cm or permanent water
+    const dep = (r, c) => { const k = r * GC + c; return perm[k] ? Math.max(.3, wl[k] - g0[k]) : wl[k] - g0[k]; };
+    const p = [], idx = []; const vid = new Map();
+    const v = (r, c) => { const k = r * GC + c; if (vid.has(k)) return vid.get(k); const [X, Y] = toWorld(w, (c + .5) * R, (r + .5) * R);
+      p.push(X, gy(r, c) + Math.max(.15, dep(r, c)), -Y); vid.set(k, p.length / 3 - 1); return p.length / 3 - 1; };
+    for (let r = 0; r < GR - 1; r++) for (let c = 0; c < GC - 1; c++) {
+      if (Math.max(dep(r, c), dep(r, c + 1), dep(r + 1, c), dep(r + 1, c + 1)) <= .05) continue;
+      const a = v(r, c), b = v(r, c + 1), d = v(r + 1, c), e = v(r + 1, c + 1); idx.push(a, b, d, b, e, d); }
+    if (idx.length) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, waterMat); m.renderOrder = 2; G.add(m); }
+  }
+  { // buildings: walls + flat roof, base on the patch ground, true height
+    const P = [], C = [], col = new THREE.Color(), sample = (x, y) => { const fx = Math.min(Math.max(x / R - .5, 0), GC - 1.001), fy = Math.min(Math.max(y / R - .5, 0), GR - 1.001);
+      const c = Math.floor(fx), r = Math.floor(fy), tx = fx - c, ty = fy - r, i = r * GC + c; return (g0[i] * (1 - tx) + g0[i + 1] * tx) * (1 - ty) + (g0[i + GC] * (1 - tx) + g0[i + GC + 1] * tx) * ty; };
+    for (const b of D.buildings) {
+      const xy = b.xy, n = xy.length / 2; if (n < 3) continue;
+      let sx = 0, sy = 0; for (let i = 0; i < n; i++) { sx += xy[2 * i]; sy += xy[2 * i + 1]; }
+      const base = sample(sx / n, sy / n) * EX + lift, top = base + b.h, d = b.d || 0;
+      col.set(CLASSES.find(k => k[2](d, b.h))[1]);
+      const pts = []; for (let i = 0; i < n; i++) { const [X, Y] = toWorld(w, xy[2 * i], xy[2 * i + 1]); pts.push(new THREE.Vector2(X, Y)); }
+      const tri = THREE.ShapeUtils.triangulateShape(pts, []);
+      for (const [a, b2, c] of tri) for (const i of [a, c, b2]) { P.push(pts[i].x, top, -pts[i].y); C.push(col.r, col.g, col.b); }
+      const cw = col.clone().multiplyScalar(.72);
+      for (let i = 0; i < n; i++) { const A = pts[i], B = pts[(i + 1) % n];
+        P.push(A.x, base, -A.y, B.x, base, -B.y, B.x, top, -B.y, A.x, base, -A.y, B.x, top, -B.y, A.x, top, -A.y);
+        for (let q = 0; q < 6; q++) C.push(cw.r, cw.g, cw.b); }
+    }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
+    roofMat.side = THREE.DoubleSide; G.add(new THREE.Mesh(g, roofMat));
+  }
+  { const s = textSprite(`${w.district} · ${w.kind} · ${w.date}`, 20, "#ffd27a"); s.position.set(w.cx, demAt(w.cx, w.cy) * EX + lift + 260, -w.cy); G.add(s); }
+  w.patch = G; w.state = "near"; patches.add(G);
+}
+function dropPatch(w) { if (w.patch) { w.patch.traverse(o => { o.geometry?.dispose(); if (o.material && o.material !== roofMat && o.material !== waterMat) { o.material.map?.dispose(); o.material.dispose(); } }); patches.remove(w.patch); w.patch = null; } w.state = "far"; }
+let lodT = 0;
+function lod() {
+  const t = controls.target, far = camera.position.distanceTo(t) > 70000, near = far ? [] : WIN.map(w => [Math.hypot(w.cx - t.x, -w.cy - t.z), w]).filter(a => a[0] < 40000).sort((a, b) => a[0] - b[0]).slice(0, 6).map(a => a[1]);
+  for (const w of WIN) { const want = near.includes(w); if (want && w.state === "far") buildPatch(w); else if (!want && (w.state === "near" || w.state === "loading")) dropPatch(w); }
+}
+
+// ---- interaction
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null;
+function pick(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1); ray.setFromCamera(ndc, camera);
+  const h = ray.intersectObjects([...beams.children, ...patches.children], true)[0]; if (!h) return null;
+  let o = h.object; while (o && !o.userData.w) o = o.parent; return o?.userData.w; }
+renderer.domElement.addEventListener("pointerdown", e => down = [e.clientX, e.clientY]);
+renderer.domElement.addEventListener("pointerup", e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; const w = pick(e); if (!w) return;
+  if (w.state === "near" && camera.position.distanceTo(controls.target) < 15000) location.href = `index.html?d=${w.file}`; else fly(w); });
+renderer.domElement.addEventListener("pointermove", e => { const w = pick(e), tip = $("tip");
+  if (!w) { tip.style.display = "none"; renderer.domElement.style.cursor = ""; return; } renderer.domElement.style.cursor = "pointer";
+  tip.style.display = "block"; tip.style.left = e.clientX + 14 + "px"; tip.style.top = e.clientY + 10 + "px";
+  tip.innerHTML = `<b>${w.label}</b><br>${w.date} · ${w.n.toLocaleString()} buildings<br>${w.wet.toLocaleString()} in water (${Math.round(100 * w.wet / Math.max(1, w.n))}%), ${w.deep.toLocaleString()} over 0.5 m<br><span style="color:#9aa0a6">${w.state === "near" ? "click: open in 2.5D" : "click: fly here"}</span>`; });
+$("ex").oninput = e => { EX = +e.target.value; $("exV").textContent = EX + "x"; world.scale.y = EX; placeBeams(); for (const w of WIN) if (w.state !== "far") dropPatch(w); lod(); };
+const hide = () => document.body.classList.toggle("hideui"); $("hideBtn").onclick = hide;
+addEventListener("keydown", e => { if (e.target.tagName === "INPUT" || e.metaKey || e.ctrlKey) return; if (e.key === "h" || e.key === "H") hide(); });
+addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+await refresh(); setInterval(refresh, 60000);
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta();
+  if (flyT) { flyT.t = Math.min(1, flyT.t + dt / 2.2); const s = flyT.t * flyT.t * (3 - 2 * flyT.t);
+    camera.position.lerpVectors(flyT.p0, flyT.p1, s); controls.target.lerpVectors(flyT.c0, flyT.c1, s); if (flyT.t >= 1) flyT = null; }
+  controls.update();
+  const dist = camera.position.distanceTo(controls.target);
+  for (const s of labels.children) { s.position.set(s.userData.x, demAt(s.userData.x, s.userData.y) * EX + 600, -s.userData.y); s.visible = dist > 25000; }
+  for (const w of WIN) { w.beam.visible = !(w.state === "near" && dist < 20000); w.beam.material.opacity = dist < 60000 ? .35 : .85; const k = Math.max(1, dist / 40000); w.beam.scale.x = w.beam.scale.z = k; w.beam.scale.y = 9000 * Math.min(4, Math.max(1, k / 2)); }
+  if ((lodT += dt) > .5) { lodT = 0; lod(); }
+  renderer.render(scene, camera);
+});
+window.__S = { WIN, camera, controls, fly };
+</script>
+</body>
+</html>

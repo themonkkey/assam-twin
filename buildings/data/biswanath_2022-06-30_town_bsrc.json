@@ -1,0 +1,25 @@
+{
+ "tag": "biswanath_2022-06-30_town",
+ "final": {
+  "total": 8378,
+  "osm": 12,
+  "microsoft": 0,
+  "google": 8366
+ },
+ "raw": {
+  "google_all": 13453,
+  "google_conf": 8398,
+  "google_conf_min": 0.75,
+  "microsoft": 0
+ },
+ "district": {
+  "osm": 9446,
+  "ml_raw": 0,
+  "ml_added": 0,
+  "gob_raw": 232140,
+  "gob_gap_fill_added": 143086,
+  "on_open_water_dropped": 56,
+  "total": 152532
+ },
+ "rule": "OSM kept as is; Microsoft dropped when its centre is inside an OSM building; Google (confidence >= 0.75, > 6 m2) kept only where it touches no OSM/Microsoft footprint and, in its 500 m cell, OSM + Microsoft hold < 35% of Google's count; then centres on open water dropped."
+}

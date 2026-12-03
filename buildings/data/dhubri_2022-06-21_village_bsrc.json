@@ -1,0 +1,25 @@
+{
+ "tag": "dhubri_2022-06-21_village",
+ "final": {
+  "total": 3415,
+  "osm": 0,
+  "microsoft": 0,
+  "google": 3415
+ },
+ "raw": {
+  "google_all": 6037,
+  "google_conf": 3419,
+  "google_conf_min": 0.75,
+  "microsoft": 0
+ },
+ "district": {
+  "osm": 32532,
+  "ml_raw": 298052,
+  "ml_added": 196592,
+  "gob_raw": 638625,
+  "gob_gap_fill_added": 163231,
+  "on_open_water_dropped": 1517,
+  "total": 392355
+ },
+ "rule": "OSM kept as is; Microsoft dropped when its centre is inside an OSM building; Google (confidence >= 0.75, > 6 m2) kept only where it touches no OSM/Microsoft footprint and, in its 500 m cell, OSM + Microsoft hold < 35% of Google's count; then centres on open water dropped."
+}

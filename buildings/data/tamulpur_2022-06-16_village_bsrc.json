@@ -1,0 +1,25 @@
+{
+ "tag": "tamulpur_2022-06-16_village",
+ "final": {
+  "total": 1698,
+  "osm": 0,
+  "microsoft": 0,
+  "google": 1698
+ },
+ "raw": {
+  "google_all": 2962,
+  "google_conf": 1721,
+  "google_conf_min": 0.75,
+  "microsoft": 0
+ },
+ "district": {
+  "osm": 139,
+  "ml_raw": 1042,
+  "ml_added": 400,
+  "gob_raw": 308150,
+  "gob_gap_fill_added": 138101,
+  "on_open_water_dropped": 19,
+  "total": 138640
+ },
+ "rule": "OSM kept as is; Microsoft dropped when its centre is inside an OSM building; Google (confidence >= 0.75, > 6 m2) kept only where it touches no OSM/Microsoft footprint and, in its 500 m cell, OSM + Microsoft hold < 35% of Google's count; then centres on open water dropped."
+}

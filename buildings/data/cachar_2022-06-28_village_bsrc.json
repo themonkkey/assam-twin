@@ -1,0 +1,25 @@
+{
+ "tag": "cachar_2022-06-28_village",
+ "final": {
+  "total": 5199,
+  "osm": 17,
+  "microsoft": 5182,
+  "google": 0
+ },
+ "raw": {
+  "google_all": 8070,
+  "google_conf": 4667,
+  "google_conf_min": 0.75,
+  "microsoft": 5216
+ },
+ "district": {
+  "osm": 3970,
+  "ml_raw": 578571,
+  "ml_added": 331588,
+  "gob_raw": 474768,
+  "gob_gap_fill_added": 6292,
+  "on_open_water_dropped": 450,
+  "total": 341850
+ },
+ "rule": "OSM kept as is; Microsoft dropped when its centre is inside an OSM building; Google (confidence >= 0.75, > 6 m2) kept only where it touches no OSM/Microsoft footprint and, in its 500 m cell, OSM + Microsoft hold < 35% of Google's count; then centres on open water dropped."
+}

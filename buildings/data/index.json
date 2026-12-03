@@ -1,4 +1,300 @@
-{"windows": [
- {"file": "nalbari_2022-06-18_village", "slug": "nalbari", "label": "Nalbari: char village, south (3 km)"},
- {"file": "nalbari_2022-06-18_town", "slug": "nalbari", "label": "Nalbari town (4 km)"}
-]}
+{
+ "windows": [
+  {
+   "file": "baksa_2022-06-16_village",
+   "slug": "baksa",
+   "district": "Baksa",
+   "date": "2022-06-16",
+   "kind": "village",
+   "label": "Baksa: flooded village block (3 km)"
+  },
+  {
+   "file": "baksa_2022-06-16_town",
+   "slug": "baksa",
+   "district": "Baksa",
+   "date": "2022-06-16",
+   "kind": "town",
+   "label": "Baksa: busiest town block (3 km)"
+  },
+  {
+   "file": "barpeta_2022-06-21_village",
+   "slug": "barpeta",
+   "district": "Barpeta",
+   "date": "2022-06-21",
+   "kind": "village",
+   "label": "Barpeta: flooded village block (3 km)"
+  },
+  {
+   "file": "barpeta_2022-06-21_town",
+   "slug": "barpeta",
+   "district": "Barpeta",
+   "date": "2022-06-21",
+   "kind": "town",
+   "label": "Barpeta: busiest town block (3 km)"
+  },
+  {
+   "file": "biswanath_2022-06-30_village",
+   "slug": "biswanath",
+   "district": "Biswanath",
+   "date": "2022-06-30",
+   "kind": "village",
+   "label": "Biswanath: flooded village block (3 km)"
+  },
+  {
+   "file": "biswanath_2022-06-30_town",
+   "slug": "biswanath",
+   "district": "Biswanath",
+   "date": "2022-06-30",
+   "kind": "town",
+   "label": "Biswanath: busiest town block (3 km)"
+  },
+  {
+   "file": "bongaigaon_2022-06-21_village",
+   "slug": "bongaigaon",
+   "district": "Bongaigaon",
+   "date": "2022-06-21",
+   "kind": "village",
+   "label": "Bongaigaon: flooded village block (3 km)"
+  },
+  {
+   "file": "bongaigaon_2022-06-21_town",
+   "slug": "bongaigaon",
+   "district": "Bongaigaon",
+   "date": "2022-06-21",
+   "kind": "town",
+   "label": "Bongaigaon: busiest town block (3 km)"
+  },
+  {
+   "file": "cachar_2022-06-28_village",
+   "slug": "cachar",
+   "district": "Cachar",
+   "date": "2022-06-28",
+   "kind": "village",
+   "label": "Cachar: flooded village block (3 km)"
+  },
+  {
+   "file": "cachar_2022-06-28_town",
+   "slug": "cachar",
+   "district": "Cachar",
+   "date": "2022-06-28",
+   "kind": "town",
+   "label": "Cachar: busiest town block (3 km)"
+  },
+  {
+   "file": "charaideo_2022-06-30_village",
+   "slug": "charaideo",
+   "district": "Charaideo",
+   "date": "2022-06-30",
+   "kind": "village",
+   "label": "Charaideo: flooded village block (3 km)"
+  },
+  {
+   "file": "charaideo_2022-06-30_town",
+   "slug": "charaideo",
+   "district": "Charaideo",
+   "date": "2022-06-30",
+   "kind": "town",
+   "label": "Charaideo: busiest town block (3 km)"
+  },
+  {
+   "file": "chirang_2022-06-28_village",
+   "slug": "chirang",
+   "district": "Chirang",
+   "date": "2022-06-28",
+   "kind": "village",
+   "label": "Chirang: flooded village block (3 km)"
+  },
+  {
+   "file": "chirang_2022-06-28_town",
+   "slug": "chirang",
+   "district": "Chirang",
+   "date": "2022-06-28",
+   "kind": "town",
+   "label": "Chirang: busiest town block (3 km)"
+  },
+  {
+   "file": "darrang_2022-06-16_village",
+   "slug": "darrang",
+   "district": "Darrang",
+   "date": "2022-06-16",
+   "kind": "village",
+   "label": "Darrang: flooded village block (3 km)"
+  },
+  {
+   "file": "darrang_2022-06-16_town",
+   "slug": "darrang",
+   "district": "Darrang",
+   "date": "2022-06-16",
+   "kind": "town",
+   "label": "Darrang: busiest town block (3 km)"
+  },
+  {
+   "file": "dhemaji_2022-06-18_village",
+   "slug": "dhemaji",
+   "district": "Dhemaji",
+   "date": "2022-06-18",
+   "kind": "village",
+   "label": "Dhemaji: flooded village block (3 km)"
+  },
+  {
+   "file": "dhemaji_2022-06-18_town",
+   "slug": "dhemaji",
+   "district": "Dhemaji",
+   "date": "2022-06-18",
+   "kind": "town",
+   "label": "Dhemaji: busiest town block (3 km)"
+  },
+  {
+   "file": "dhubri_2022-06-21_village",
+   "slug": "dhubri",
+   "district": "Dhubri",
+   "date": "2022-06-21",
+   "kind": "village",
+   "label": "Dhubri: flooded village block (3 km)"
+  },
+  {
+   "file": "dhubri_2022-06-21_town",
+   "slug": "dhubri",
+   "district": "Dhubri",
+   "date": "2022-06-21",
+   "kind": "town",
+   "label": "Dhubri: busiest town block (3 km)"
+  },
+  {
+   "file": "hailakandi_2022-06-28_village",
+   "slug": "hailakandi",
+   "district": "Hailakandi",
+   "date": "2022-06-28",
+   "kind": "village",
+   "label": "Hailakandi: flooded village block (3 km)"
+  },
+  {
+   "file": "hailakandi_2022-06-28_town",
+   "slug": "hailakandi",
+   "district": "Hailakandi",
+   "date": "2022-06-28",
+   "kind": "town",
+   "label": "Hailakandi: busiest town block (3 km)"
+  },
+  {
+   "file": "karimganj_2022-06-28_village",
+   "slug": "karimganj",
+   "district": "Karimganj",
+   "date": "2022-06-28",
+   "kind": "village",
+   "label": "Karimganj: flooded village block (3 km)"
+  },
+  {
+   "file": "majuli_2022-06-13_village",
+   "slug": "majuli",
+   "district": "Majuli",
+   "date": "2022-06-13",
+   "kind": "village",
+   "label": "Majuli: flooded village block (3 km)"
+  },
+  {
+   "file": "majuli_2022-06-13_town",
+   "slug": "majuli",
+   "district": "Majuli",
+   "date": "2022-06-13",
+   "kind": "town",
+   "label": "Majuli: busiest town block (3 km)"
+  },
+  {
+   "file": "morigaon_2022-06-30_village",
+   "slug": "morigaon",
+   "district": "Morigaon",
+   "date": "2022-06-30",
+   "kind": "village",
+   "label": "Morigaon: flooded village block (3 km)"
+  },
+  {
+   "file": "morigaon_2022-06-30_town",
+   "slug": "morigaon",
+   "district": "Morigaon",
+   "date": "2022-06-30",
+   "kind": "town",
+   "label": "Morigaon: busiest town block (3 km)"
+  },
+  {
+   "file": "nalbari_2022-06-18_village",
+   "slug": "nalbari",
+   "district": "Nalbari",
+   "date": "2022-06-18",
+   "kind": "village",
+   "label": "Nalbari: char village, south (3 km)"
+  },
+  {
+   "file": "nalbari_2022-06-18_town",
+   "slug": "nalbari",
+   "district": "Nalbari",
+   "date": "2022-06-18",
+   "kind": "town",
+   "label": "Nalbari town (4 km)"
+  },
+  {
+   "file": "sivasagar_2022-06-23_village",
+   "slug": "sivasagar",
+   "district": "Sivasagar",
+   "date": "2022-06-23",
+   "kind": "village",
+   "label": "Sivasagar: flooded village block (3 km)"
+  },
+  {
+   "file": "sivasagar_2022-06-23_town",
+   "slug": "sivasagar",
+   "district": "Sivasagar",
+   "date": "2022-06-23",
+   "kind": "town",
+   "label": "Sivasagar: busiest town block (3 km)"
+  },
+  {
+   "file": "south-salmara-mankachar_2022-06-21_village",
+   "slug": "south-salmara-mankachar",
+   "district": "South Salmara-Mankachar",
+   "date": "2022-06-21",
+   "kind": "village",
+   "label": "South Salmara-Mankachar: flooded village block (3 km)"
+  },
+  {
+   "file": "south-salmara-mankachar_2022-06-21_town",
+   "slug": "south-salmara-mankachar",
+   "district": "South Salmara-Mankachar",
+   "date": "2022-06-21",
+   "kind": "town",
+   "label": "South Salmara-Mankachar: busiest town block (3 km)"
+  },
+  {
+   "file": "tamulpur_2022-06-16_village",
+   "slug": "tamulpur",
+   "district": "Tamulpur",
+   "date": "2022-06-16",
+   "kind": "village",
+   "label": "Tamulpur: flooded village block (3 km)"
+  },
+  {
+   "file": "tamulpur_2022-06-16_town",
+   "slug": "tamulpur",
+   "district": "Tamulpur",
+   "date": "2022-06-16",
+   "kind": "town",
+   "label": "Tamulpur: busiest town block (3 km)"
+  },
+  {
+   "file": "udalguri_2022-06-16_village",
+   "slug": "udalguri",
+   "district": "Udalguri",
+   "date": "2022-06-16",
+   "kind": "village",
+   "label": "Udalguri: flooded village block (3 km)"
+  },
+  {
+   "file": "udalguri_2022-06-16_town",
+   "slug": "udalguri",
+   "district": "Udalguri",
+   "date": "2022-06-16",
+   "kind": "town",
+   "label": "Udalguri: busiest town block (3 km)"
+  }
+ ]
+}
