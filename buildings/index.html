@@ -586,29 +586,84 @@ ${card("assume", "&#9998;", "Look", "Display only", "Water colour, wall shading,
     2: "At the edge of the outline the water meets the ground, so the <b>ground height there (FABDEM) = the water level</b>. <span class='pill p-model'>MODEL</span>",
     3: "Inside the outline, <b>depth = water level &minus; ground</b> at each 30 m pixel. At a house: depth at its centre, then &divide; 3 m for the storey share. <span class='pill p-model'>MODEL</span> <span class='pill p-assume'>ASSUMED</span> 3 m storey",
     4: "Among houses, walls bounce the radar back bright, so water <b>between houses is missed</b>. We carry the nearest seen water level up to <b>300 m</b> where the ground is lower. <span class='pill p-assume'>ASSUMED</span>" };
+  // ---- illustrated scene helpers (drawing only; the numbers come from wl, G and the house)
+  const house = (x, base, H, w, roof = "#c4553b", tag = "") => {
+    const L = x - w / 2, R = x + w / 2, top = base - H, ov = w * .2, rh = H * .42;
+    let s = `<g ${tag}><rect x="${L - 3}" y="${base - 3}" width="${w + 6}" height="7" rx="2" fill="#7a5b3e"/>`;
+    s += `<rect x="${L}" y="${top}" width="${w}" height="${H}" fill="url(#wall)"/>`;
+    for (let i = L + 5; i < R; i += 5) s += `<line x1="${i}" y1="${top + 2}" x2="${i}" y2="${base - 2}" stroke="#cdb48a" stroke-width=".8" opacity=".55"/>`;
+    s += `<rect x="${L}" y="${top}" width="${w * .18}" height="${H}" fill="#000" opacity=".12"/>`;
+    s += `<rect x="${L + w * .14}" y="${base - H * .62}" width="${w * .24}" height="${H * .62}" rx="2" fill="#6b3f22"/><circle cx="${L + w * .33}" cy="${base - H * .3}" r="1.4" fill="#e8c27c"/>`;
+    s += `<rect x="${R - w * .34}" y="${top + H * .2}" width="${w * .24}" height="${H * .3}" rx="1.5" fill="#9fd4e8" stroke="#6b3f22" stroke-width="1.8"/><path d="M${R - w * .22} ${top + H * .2} v${H * .3} M${R - w * .34} ${top + H * .35} h${w * .24}" stroke="#6b3f22" stroke-width="1.1"/><rect x="${R - w * .37}" y="${top + H * .5}" width="${w * .3}" height="2.2" fill="#8a5a33"/>`;
+    s += `<polygon points="${L - ov},${top + 2} ${x},${top - rh} ${R + ov},${top + 2}" fill="${roof}"/>`;
+    for (let i = 1; i < 8; i++) { const t = i / 8, xa = L - ov + (x - L + ov) * t, ya = top + 2 - (rh + 2) * t, xb = R + ov - (R + ov - x) * t; s += `<line x1="${xa}" y1="${ya}" x2="${xb}" y2="${ya}" stroke="#000" stroke-opacity=".13" stroke-width="1"/>`; }
+    s += `<polygon points="${x},${top - rh} ${R + ov},${top + 2} ${R + ov - 4},${top + 5} ${x},${top - rh + 4}" fill="#000" opacity=".18"/>`;
+    return s + `<line x1="${L - ov - 1}" y1="${top + 3}" x2="${R + ov + 1}" y2="${top + 3}" stroke="#7d2f1f" stroke-width="2.2" stroke-linecap="round"/></g>`;
+  };
+  const tree = (x, sc = 1, c1 = "#4f8a3c", c2 = "#7bb455") => { const g = gy(x); return `<g><rect x="${x - 2 * sc}" y="${g - 22 * sc}" width="${4 * sc}" height="${24 * sc}" fill="#5b3b25"/>
+    <circle cx="${x}" cy="${g - 30 * sc}" r="${14 * sc}" fill="${c1}"/><circle cx="${x - 9 * sc}" cy="${g - 22 * sc}" r="${10 * sc}" fill="${c1}"/><circle cx="${x + 9 * sc}" cy="${g - 23 * sc}" r="${10 * sc}" fill="${c1}"/>
+    <circle cx="${x - 4 * sc}" cy="${g - 35 * sc}" r="${7 * sc}" fill="${c2}" opacity=".8"/></g>`; };
+  const bamboo = x => { const g = gy(x); let s = ""; for (let i = -2; i <= 2; i++) s += `<path d="M${x + i * 3} ${g} Q${x + i * 9} ${g - 30} ${x + i * 16} ${g - 46}" stroke="#86b04f" stroke-width="2" fill="none"/>`; return `<g opacity=".95">${s}</g>`; };
+  const pill = (x, y, t, bg, fg = "#14181c") => `<g><rect x="${x - 4}" y="${y - 13}" width="${t.length * 6.6 + 12}" height="19" rx="9.5" fill="${bg}"/><text x="${x + 2}" y="${y + 1}" fill="${fg}" font-weight="700" font-size="11">${t}</text></g>`;
   function drawLab() {
     const lev = +$("dlev").value, wl = 200 - lev * 0.95;           // water surface y
     let edges = [], prev = gy(0) > wl;
     for (let x = 1; x <= 760; x++) { const w = gy(x) > wl; if (w !== prev) edges.push(x); prev = w; }
-    let water = ""; for (let x = 0; x <= 760; x += 4) { const g = gy(x); if (g > wl) water += `M${x} ${wl} L${x} ${g} L${x + 4} ${gy(x + 4)} L${x + 4} ${wl} Z `; }
-    const hg = gy(HX), d = Math.max(0, (hg - wl) / PXM), radarGap = step === 4 ? `<rect x="250" y="${wl - 4}" width="110" height="${Math.max(0, hg - wl) + 8}" fill="url(#hatch)" stroke="#ffb4ab" stroke-dasharray="4 3"/><text x="244" y="${wl - 10}" fill="#ffb4ab">radar blind among houses: level carried in (&le; 300 m)</text>` : "";
-    $("dsvg").innerHTML = `<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#ffb4ab" stroke-width="2"/></pattern>
-      <marker id="ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#fff"/></marker></defs>
-      <rect width="760" height="250" fill="#171c21"/>
-      ${step === 1 ? `<g opacity=".9"><text x="20" y="28" fill="#9be59f">&#128752; Sentinel-1 radar pulse</text>${edges.length >= 2 ? `<line x1="${(edges[0] + edges.at(-1)) / 2}" y1="36" x2="${(edges[0] + edges.at(-1)) / 2}" y2="${wl}" stroke="#9be59f" stroke-dasharray="5 4"/>` : ""}</g>` : ""}
-      <path d="${water}" fill="${step === 1 ? "#0b1a26" : "#2f6f8f"}" opacity=".9"/>
-      ${step >= 2 ? `<line x1="${edges[0] ?? 0}" y1="${wl}" x2="${edges.at(-1) ?? 0}" y2="${wl}" stroke="#8ab4f8" stroke-width="2"/>` : ""}
-      ${edges.map(x => `<circle cx="${x}" cy="${wl}" r="6" fill="#ffd27a"/>`).join("")}
-      ${step === 2 && edges.length ? `<text x="${Math.min(edges.at(-1) + 8, 640)}" y="${wl - 10}" fill="#ffd27a">edge: ground = water level</text>` : ""}
-      <path d="M${G.map(p => p.join(" ")).join(" L")}" fill="none" stroke="#a08a6a" stroke-width="3"/>
-      <path d="M${G.map(p => p.join(" ")).join(" L")} L760 250 L0 250 Z" fill="#3a3226" opacity=".55"/>
-      <rect x="${HX - 18}" y="${hg - HH}" width="36" height="${HH}" fill="#d8d2c6"/><path d="M${HX - 22} ${hg - HH} L${HX} ${hg - HH - 14} L${HX + 22} ${hg - HH} Z" fill="#b9b4ab"/>
-      ${d > 0 ? `<rect x="${HX - 18}" y="${Math.max(wl, hg - HH)}" width="36" height="${hg - Math.max(wl, hg - HH)}" fill="#6e6a5f" opacity=".75"/>` : ""}
-      ${step >= 3 && d > 0 ? `<line x1="${HX + 32}" y1="${wl + 2}" x2="${HX + 32}" y2="${hg - 2}" stroke="#fff" stroke-width="1.6" marker-start="url(#ah)" marker-end="url(#ah)"/><text x="${HX + 40}" y="${(wl + hg) / 2 + 4}" fill="#fff">${d.toFixed(1)} m</text>` : ""}
-      <line x1="${HX - 26}" y1="${hg - 3 * PXM}" x2="${HX - 20}" y2="${hg - 3 * PXM}" stroke="#ffb4ab"/><text x="${HX - 92}" y="${hg - 3 * PXM + 4}" fill="#ffb4ab" font-size="10">3 m storey</text>
-      ${radarGap}
-      <text x="20" y="244" fill="#9aa0a6" font-size="11">Not to scale &middot; ground model error about &plusmn;1-2 m</text>`;
-    $("dread").innerHTML = d > 0 ? `House: water <b>${d.toFixed(1)} m</b> &middot; ${Math.round(d / 3 * 100)}% of a 3 m storey${d >= 4 ? " &middot; <b style='color:#ffb4ab'>above roof (4 m house)</b>" : ""}` : "House: dry at this level";
+    let water = `M0 ${Math.max(wl, 0)}`; for (let x = 0; x <= 760; x += 4) water += ` L${x} ${Math.max(wl, gy(x))}`; water += ` L760 ${wl} Z`;
+    const hg = gy(HX), d = Math.max(0, (hg - wl) / PXM), dark = step === 1;
+    const gp = `M${G.map(p => p.join(" ")).join(" L")}`, mid = edges.length >= 2 ? (edges[0] + edges.at(-1)) / 2 : 520;
+    let tufts = ""; for (let x = 8; x < 760; x += 13) { const g = gy(x); if (Math.abs(x - HX) < 34) continue; tufts += `M${x} ${g} l-3 -7 M${x} ${g} l0 -9 M${x} ${g} l3 -7 `; }
+    let rain = ""; for (let i = 0; i < 46; i++) { const x = (i * 97) % 760, y = (i * 53) % 120; rain += `M${x} ${y} l-4 12 `; }
+    const boatX = 520, boatOn = gy(boatX) > wl + 6;
+    const sat = `<g transform="translate(118 30)"><animateTransform attributeName="transform" type="translate" values="118 30;126 27;118 30" dur="6s" repeatCount="indefinite"/>
+      <rect x="-30" y="-6" width="22" height="12" fill="#2d5fa8" stroke="#9cc3ff" stroke-width=".8"/><line x1="-23" y1="-6" x2="-23" y2="6" stroke="#9cc3ff" stroke-width=".6"/><line x1="-16" y1="-6" x2="-16" y2="6" stroke="#9cc3ff" stroke-width=".6"/>
+      <rect x="8" y="-6" width="22" height="12" fill="#2d5fa8" stroke="#9cc3ff" stroke-width=".8"/><line x1="15" y1="-6" x2="15" y2="6" stroke="#9cc3ff" stroke-width=".6"/><line x1="22" y1="-6" x2="22" y2="6" stroke="#9cc3ff" stroke-width=".6"/>
+      <line x1="-8" y1="0" x2="8" y2="0" stroke="#c9d2dc" stroke-width="2"/><rect x="-7" y="-8" width="14" height="16" rx="2" fill="#e6e2d8"/><rect x="-7" y="-8" width="14" height="5" rx="1" fill="#e8c27c"/>
+      <rect x="-9" y="9" width="18" height="3" rx="1.5" fill="#8f9aa6"/></g>`;
+    const pulses = [0, 1, 2].map(i => `<circle cx="118" cy="44" r="10" fill="none" stroke="#b9f0a8" stroke-width="2"><animate attributeName="r" values="10;230" dur="2.4s" begin="${i * .8}s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0" dur="2.4s" begin="${i * .8}s" repeatCount="indefinite"/></circle>`).join("");
+    const blind = step === 4 ? `<g>${house(252, gy(252), 30, 26, "#3f7a6b")}${house(352, gy(352), 34, 28, "#b8873b")}
+      <rect x="226" y="${Math.min(wl, hg - 70) - 6}" width="152" height="${hg - Math.min(wl, hg - 70) + 12}" rx="10" fill="url(#hatch)" stroke="#ff9e8a" stroke-width="1.5" stroke-dasharray="6 4"><animate attributeName="stroke-dashoffset" values="0;20" dur="1s" repeatCount="indefinite"/></rect>
+      <path d="M118 44 L262 ${gy(252) - 26} L170 6" stroke="#ff9e8a" stroke-width="1.6" fill="none" stroke-dasharray="4 4"/>
+      ${pill(390, Math.min(wl, hg - 70) - 8, "radar blind: level carried in (≤ 300 m)", "#ff9e8a")}</g>` : "";
+    $("dsvg").innerHTML = `<defs>
+      <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dark ? "#0d1430" : "#24345f"}"/><stop offset=".55" stop-color="${dark ? "#1d2c55" : "#5a78a8"}"/><stop offset="1" stop-color="${dark ? "#36446e" : "#f0b98a"}"/></linearGradient>
+      <radialGradient id="sun"><stop offset="0" stop-color="#fff4c9"/><stop offset=".35" stop-color="#ffd27a"/><stop offset="1" stop-color="#ffb35c" stop-opacity="0"/></radialGradient>
+      <linearGradient id="wat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dark ? "#0a1620" : "#5fd0ef"}"/><stop offset="1" stop-color="${dark ? "#03080d" : "#13507e"}"/></linearGradient>
+      <linearGradient id="soil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b5e3c"/><stop offset=".5" stop-color="#6a4129"/><stop offset="1" stop-color="#3e2618"/></linearGradient>
+      <linearGradient id="wall" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f6ead0"/><stop offset="1" stop-color="#e2cfa8"/></linearGradient>
+      <pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="#ff9e8a" opacity=".08"/><line x1="0" y1="0" x2="0" y2="9" stroke="#ff9e8a" stroke-width="2" opacity=".55"/></pattern>
+      <marker id="ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#fff"/></marker>
+      <filter id="glow"><feGaussianBlur stdDeviation="3"/></filter></defs>
+      <rect width="760" height="250" fill="url(#sky)"/>
+      ${dark ? [...Array(28)].map((_, i) => `<circle cx="${(i * 131) % 760}" cy="${(i * 37) % 90 + 6}" r="${i % 3 ? .8 : 1.3}" fill="#fff" opacity=".7"><animate attributeName="opacity" values=".2;.9;.2" dur="${2 + i % 4}s" repeatCount="indefinite"/></circle>`).join("") : `<circle cx="660" cy="52" r="46" fill="url(#sun)"/><circle cx="660" cy="52" r="15" fill="#fff1c2"/>`}
+      <g opacity="${dark ? .25 : .9}"><g><animateTransform attributeName="transform" type="translate" values="0 0;40 0;0 0" dur="22s" repeatCount="indefinite"/>
+        <ellipse cx="250" cy="38" rx="44" ry="13" fill="#eef1f6"/><ellipse cx="282" cy="30" rx="28" ry="14" fill="#f7f9fc"/><ellipse cx="226" cy="32" rx="22" ry="10" fill="#e3e8f0"/></g>
+        <g><animateTransform attributeName="transform" type="translate" values="0 0;-30 0;0 0" dur="28s" repeatCount="indefinite"/>
+        <ellipse cx="480" cy="26" rx="52" ry="12" fill="#e3e8f0"/><ellipse cx="510" cy="18" rx="30" ry="12" fill="#f7f9fc"/></g></g>
+      ${!dark ? `<path d="${rain}" stroke="#cfe6ff" stroke-width="1" opacity=".22"><animateTransform attributeName="transform" type="translate" values="0 -20;-8 40" dur=".9s" repeatCount="indefinite"/></path>` : ""}
+      <path d="M0 132 Q90 96 170 122 T360 112 T560 120 T760 104 L760 250 L0 250 Z" fill="${dark ? "#1b2540" : "#4c6b86"}" opacity=".55"/>
+      ${tree(40, 1.05)}${tree(92, .8, "#3f7432", "#6aa04a")}${bamboo(150)}${tree(700, 1.1)}${tree(742, .75, "#3f7432", "#6aa04a")}${bamboo(640)}
+      <path d="${gp} L760 250 L0 250 Z" fill="url(#soil)"/>
+      <path d="${gp}" transform="translate(0 22)" fill="none" stroke="#2c1a10" stroke-opacity=".35" stroke-width="2" stroke-dasharray="2 6"/>
+      <path d="${gp}" transform="translate(0 44)" fill="none" stroke="#2c1a10" stroke-opacity=".3" stroke-width="3" stroke-dasharray="10 8"/>
+      <path d="${gp}" fill="none" stroke="#6fa043" stroke-width="6" stroke-linejoin="round"/><path d="${gp}" fill="none" stroke="#a6d06a" stroke-width="1.6" transform="translate(0 -2)"/>
+      <path d="${tufts}" stroke="#9fd062" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+      ${house(HX, hg, HH, 54)}
+      ${blind}
+      <path d="${water}" fill="url(#wat)" opacity="${dark ? .95 : .78}"/>
+      ${edges.length ? `<line x1="${edges[0]}" y1="${wl}" x2="${edges.at(-1)}" y2="${wl}" stroke="${dark ? "#2b4256" : "#d9f6ff"}" stroke-width="2" stroke-dasharray="16 10" opacity=".9"><animate attributeName="stroke-dashoffset" values="0;-52" dur="2.2s" repeatCount="indefinite"/></line>` : ""}
+      ${boatOn && step !== 4 ? `<g transform="translate(${boatX} ${wl})"><animateTransform attributeName="transform" type="translate" values="${boatX} ${wl};${boatX + 6} ${wl - 2};${boatX} ${wl}" dur="3.2s" repeatCount="indefinite"/>
+        <path d="M-20 -4 Q0 6 20 -4 L16 2 Q0 9 -16 2 Z" fill="#7a4a2a"/><path d="M-12 -4 Q0 -14 12 -4 Z" fill="#c99a52"/><line x1="0" y1="-4" x2="0" y2="-22" stroke="#4a2c18" stroke-width="1.4"/><line x1="-14" y1="2" x2="-24" y2="-14" stroke="#4a2c18" stroke-width="1.2"/></g>` : ""}
+      ${sat}
+      ${dark ? `${pulses}<line x1="118" y1="52" x2="${mid}" y2="${wl - 4}" stroke="#b9f0a8" stroke-width="1.5" stroke-dasharray="5 5"><animate attributeName="stroke-dashoffset" values="20;0" dur=".8s" repeatCount="indefinite"/></line>
+        ${pill(150, 30, "Sentinel-1 radar", "#b9f0a8")}${edges.length >= 2 ? pill(mid - 70, wl + 26, "smooth water = dark", "#9fd4e8") : ""}` : ""}
+      ${edges.map(x => `<circle cx="${x}" cy="${wl}" r="9" fill="#ffd27a" opacity=".35" filter="url(#glow)"><animate attributeName="r" values="6;12;6" dur="1.6s" repeatCount="indefinite"/></circle><circle cx="${x}" cy="${wl}" r="5" fill="#ffd27a" stroke="#fff6dc" stroke-width="1.5"/>`).join("")}
+      ${step === 2 && edges.length ? pill(Math.min(edges.at(-1) + 12, 610), wl - 14, "edge: ground = water level", "#ffd27a") : ""}
+      ${step >= 2 && step !== 4 ? `<text x="${(edges[0] ?? 8) + 6}" y="${wl - 6}" fill="#e7f8ff" font-size="11" font-weight="600" opacity=".9">water level</text>` : ""}
+      ${step === 4 ? "" : `<g><line x1="${HX - 30}" y1="${hg - 3 * PXM}" x2="${HX - 22}" y2="${hg - 3 * PXM}" stroke="#ff9e8a" stroke-width="2"/>${pill(HX - 118, hg - 3 * PXM + 4, "3 m storey", "#ff9e8a")}</g>`}
+      ${step >= 3 && d > 0 ? `<line x1="${HX + 36}" y1="${wl + 2}" x2="${HX + 36}" y2="${hg - 2}" stroke="#fff" stroke-width="2" marker-start="url(#ah)" marker-end="url(#ah)"/>${pill(HX + 46, (wl + hg) / 2 + 4, d.toFixed(1) + " m deep", "#ffffff")}` : ""}
+      <rect x="10" y="230" width="282" height="16" rx="8" fill="#000" opacity=".35"/><text x="18" y="242" fill="#e6e2d8" font-size="10.5">Not to scale &middot; ground model error about &plusmn;1-2 m</text>`;
+    $("dread").innerHTML = d > 0 ? `House: water <b>${d.toFixed(1)} m</b> &middot; ${Math.round(d / 3 * 100)}% of a 3 m storey${d >= 4 ? " &middot; <b style='color:#ff9e8a'>above roof (4 m house)</b>" : ""}` : "House: dry at this level";
     $("dtext").innerHTML = TXT[step];
   }
   A.querySelectorAll(".steps button").forEach(b => b.onclick = () => { step = +b.dataset.s; A.querySelectorAll(".steps button").forEach(x => x.classList.toggle("on", x === b)); drawLab(); const t = $("dtext"); t.classList.remove("swap"); void t.offsetWidth; t.classList.add("swap"); });
