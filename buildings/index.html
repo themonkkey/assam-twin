@@ -1288,7 +1288,7 @@ const RAIN = (() => { const N = 14000, sd = new Float32Array(N * 6), en = new Fl
   const m = new THREE.LineSegments(g, new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uRain: U.uRain, uWindV: U.uWindV, uCam: { value: new THREE.Vector3() } },
     vertexShader: `attribute vec3 aSeed; attribute float aEnd; uniform float uTime; uniform vec2 uWindV; uniform vec3 uCam; varying float vA;
       void main(){ vec3 box = vec3(160.0, 110.0, 160.0), vel = vec3(uWindV.x * .7, -10.5, uWindV.y * .7);
-        vec3 p = (fract(aSeed - vel * uTime / box) - .5) * box + uCam; p -= vel * .09 * aEnd; vA = 1.0 - aEnd * .8;
+        vec3 p = mod(aSeed * box + vel * uTime - uCam + box * .5, box) - box * .5 + uCam;   // falls (vel.y < 0), wraps in a box anchored to the world around the camera p -= vel * .09 * aEnd; vA = 1.0 - aEnd * .8;
         gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
     fragmentShader: "uniform float uRain; varying float vA; void main(){ gl_FragColor = vec4(.8, .84, .9, .45 * uRain * vA); }",
     transparent: true, depthWrite: false }));
