@@ -161,6 +161,22 @@
    "label": "Dhubri: busiest town block (3 km)"
   },
   {
+   "file": "dibrugarh_2022-06-30_village",
+   "slug": "dibrugarh",
+   "district": "Dibrugarh",
+   "date": "2022-06-30",
+   "kind": "village",
+   "label": "Dibrugarh: flooded village block (3 km)"
+  },
+  {
+   "file": "dibrugarh_2022-06-30_town",
+   "slug": "dibrugarh",
+   "district": "Dibrugarh",
+   "date": "2022-06-30",
+   "kind": "town",
+   "label": "Dibrugarh: busiest town block (3 km)"
+  },
+  {
    "file": "hailakandi_2022-06-28_village",
    "slug": "hailakandi",
    "district": "Hailakandi",
@@ -175,6 +191,30 @@
    "date": "2022-06-28",
    "kind": "town",
    "label": "Hailakandi: busiest town block (3 km)"
+  },
+  {
+   "file": "hojai_2022-06-18_village",
+   "slug": "hojai",
+   "district": "Hojai",
+   "date": "2022-06-18",
+   "kind": "village",
+   "label": "Hojai: flooded village block (3 km)"
+  },
+  {
+   "file": "hojai_2022-06-18_town",
+   "slug": "hojai",
+   "district": "Hojai",
+   "date": "2022-06-18",
+   "kind": "town",
+   "label": "Hojai: busiest town block (3 km)"
+  },
+  {
+   "file": "jorhat_2022-06-13_village",
+   "slug": "jorhat",
+   "district": "Jorhat",
+   "date": "2022-06-13",
+   "kind": "village",
+   "label": "Jorhat: flooded village block (3 km)"
   },
   {
    "file": "kamrup-metropolitan_2022-06-30_village",

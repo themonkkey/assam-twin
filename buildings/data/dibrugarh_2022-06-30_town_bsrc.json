@@ -1,0 +1,25 @@
+{
+ "tag": "dibrugarh_2022-06-30_town",
+ "final": {
+  "total": 40219,
+  "osm": 1867,
+  "microsoft": 0,
+  "google": 38352
+ },
+ "raw": {
+  "google_all": 69380,
+  "google_conf": 44626,
+  "google_conf_min": 0.75,
+  "microsoft": 0
+ },
+ "district": {
+  "osm": 19743,
+  "ml_raw": 0,
+  "ml_added": 0,
+  "gob_raw": 1349232,
+  "gob_gap_fill_added": 680257,
+  "on_open_water_dropped": 254,
+  "total": 700000
+ },
+ "rule": "OSM kept as is; Microsoft dropped when its centre is inside an OSM building; Google (confidence >= 0.75, > 6 m2) kept only where it touches no OSM/Microsoft footprint and, in its 500 m cell, OSM + Microsoft hold < 35% of Google's count; then centres on open water dropped."
+}
