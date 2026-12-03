@@ -151,7 +151,7 @@
   <input id="vert" type="range" min="1" max="5" step="0.5" value="2">
   <div class="seg tod" id="todSeg"><button data-v="dawn">Dawn</button><button data-v="morning" class="on">Morning</button><button data-v="noon">Noon</button><button data-v="afternoon">Afternoon</button><button data-v="golden">Golden</button></div>
   <div class="seg" id="groundSeg"><button data-v="sat" class="on">Ground: satellite</button><button data-v="lc">Land cover</button></div>
-  <div class="tog"><label><input type="checkbox" id="tTrees" checked> Trees</label><label><input type="checkbox" id="tLab" checked> Names</label><label><input type="checkbox" id="tVil" checked> Villages</label><label><input type="checkbox" id="tRain"> Rain</label><label><input type="checkbox" id="tFloat" checked> Boats</label><label><input type="checkbox" id="tTraffic" checked> Traffic</label></div>
+  <div class="tog"><label><input type="checkbox" id="tTrees" checked> Trees</label><label><input type="checkbox" id="tLab" checked> Names</label><label><input type="checkbox" id="tVil" checked> Villages</label><label title="Rain that day from ILDAS"><input type="checkbox" id="tRain"> Rain <span id="rainInfo" style="opacity:.7"></span></label><label><input type="checkbox" id="tSnd" checked> Sound</label><label><input type="checkbox" id="tFloat" checked> Boats</label><label><input type="checkbox" id="tTraffic" checked> Traffic</label></div>
   <div class="seg" id="vilSeg" style="display:none"><button data-v="census" class="on">Villages: Census 2011</button><button data-v="soi">Survey of India</button></div>
   <button id="aboutBtn">&#9432; How this map is made: what is measured, modelled, assumed</button>
   <div class="stats" id="stats"></div>
@@ -260,12 +260,12 @@ function applyTod(o) {
 function setTod(k, instant) { const tgt = TOD[k]; if (!L.cur || instant) { applyTod(tgt); L.t = 1; return; } L.from = { ...L.cur }; L.to = tgt; L.t = 0; L.t0 = performance.now(); }
 function stepTod(dt) { if (L.t >= 1 || !L.to) return; L.t = Math.min(1, (performance.now() - L.t0) / 1600); const e = L.t * L.t * (3 - 2 * L.t); applyTod(lerpTod(L.from, L.to, e)); }
 const U = { uV: { value: 2 }, uZ0: { value: Z0 }, uImpact: { value: 0 }, uDepthMap: { value: 0 }, uNight: { value: 0 }, uTime: { value: 0 }, uSky: { value: new THREE.Color(0.62, 0.70, 0.78) },
-  uObs: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uDrone: { value: new THREE.Vector4(0, 0, 0, 0) }, uRain: { value: 0 }, uCloud: { value: .3 }, uCT: { value: 0 },
+  uObs: { value: null }, uSize: { value: new THREE.Vector2(1, 1) }, uDrone: { value: new THREE.Vector4(0, 0, 0, 0) }, uRain: { value: 0 }, uWet: { value: 0 }, uCloud: { value: .3 }, uCT: { value: 0 },
   uWindV: { value: new THREE.Vector2(5, 2) }, uWind: { value: .35 } };
 // display physics (not data): cloud shadows drift with the wind; stronger cloud + rain when "Monsoon rain" is on
-const CLOUD = `uniform float uCloud, uRain, uCT; uniform vec2 uWindV;
+const CLOUD = `uniform float uCloud, uRain, uCT, uWet; uniform vec2 uWindV;
 float cloudShade(vec2 p){ vec2 q = (p + uWindV * uCT * 4.0) * .0011; float n = vnoise(q) * .55 + vnoise(q * 2.3 + 4.1) * .3 + vnoise(q * 5.1) * .15;
-  return 1.0 - .34 * smoothstep(.5, .72, n) * smoothstep(.1, .35, uCloud) * (1.0 - .85 * uRain); }`;
+  return 1.0 - .34 * smoothstep(.5, .72, n) * smoothstep(.1, .35, uCloud) * (1.0 - .85 * uRain) * (1.0 - .2 * uWet); }`;   // wet surfaces read darker
 const NOISE = `float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }\nfloat vnoise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }`;
 
 // ---- terrain (Sentinel-2 image draped)
@@ -895,7 +895,7 @@ ${card("assume", "&#8614;", "Water carried 300 m from radar water", "Radar canno
 ${card("assume", "&#8960;", "Storey = 3 m, floor at ground", "No plinth data", "Raised homes get too much water.")}
 ${card("assume", "&#8645;", "Water slider = bathtub", "No flow model", "Raises the level evenly; real water flows and drains.")}
 ${card("assume", "&#9888;", "Road impassable at 30 cm", "US National Weather Service", "30 cm of moving water can carry most cars away.")}
-${card("assume", "&#9998;", "Look", "Display only", "Drawing choices, not data: water colour and wall shading; roofs (small near-rectangular houses up to 7.5 m get a corrugated-tin gable roof with the ridge at the measured height, others a flat concrete roof; roof colours, doors and windows are illustrative); tree shape (tall slender crowns drawn as palms, the rest broadleaf); road markings, tyre ruts, verge and joints, bridge walls 0.9 m; rail at broad gauge; where a road's width (OSM tag, lanes or class default) would run into mapped buildings it is narrowed to the gap between footprints, 0.4 m off each wall, never below 2.2 m (idea from the Assam 3D district model); water tanks and stair cabins on flat concrete roofs; time-of-day light (sun angles approximate for 26&deg;N in June, colours and glow an art choice). Motion is display physics too: the water drifts down the slope of the mapped water surface (direction from our data, speed 0.1-1.2 m/s illustrative) with foam and wakes behind houses and trees; boats, banana rafts, logs and water hyacinth are placed at random on water deeper than 0.6 m and drift with that flow; rain, wind sway, clouds and their shadows, and drone momentum and rotor ripples are illustrations, not measurements. Traffic and people are the Assam 3D district model's agents and vehicle / people models (sim25d/js, copied from it). Their mix and numbers come from data, stored per window: Vahan RTO registrations 2011-2026 (cars, two-wheelers, autos, buses, goods) and Census 2011 HL-12 household ownership (bicycles); busy roads and where people walk follow the MoHFW 2025 population grid (30 m). Window budget = the district model's number x this window's share of district population" + (PPL ? ` (${PPL.pop_window.toLocaleString()} of ${PPL.pop_district.toLocaleString()} people)` : "") + ". ASSUMED (display): only a fraction of people and vehicles are out at once, so these are a sample, not counts; they keep left, vehicles slow as water deepens and stall at 0.35 m and are not drawn past 0.5 m (two-wheeler), 1.2 m (car / auto), 1.9 m (bus / truck); people turn back at 0.1 m and are not drawn past 0.25 m. Trains run on the OSM railway tracks: Indian Railways designs at published sizes (WDP-4D diesel; LHB coaches 23.5 m in red / grey; ICF coaches 21.3 m in blue; broad gauge 1,676 mm); the timetable is ASSUMED: one express (22 coaches, ~80 km/h, no stop) and one passenger (12 coaches, ~55 km/h, 60 s at the platform), left-hand running, each halts before water deeper than 0.5 m on the track.")}
+${card("assume", "&#9998;", "Look", "Display only", "Drawing choices, not data: water colour and wall shading; roofs (small near-rectangular houses up to 7.5 m get a corrugated-tin gable roof with the ridge at the measured height, others a flat concrete roof; roof colours, doors and windows are illustrative); tree shape (tall slender crowns drawn as palms, the rest broadleaf); road markings, tyre ruts, verge and joints, bridge walls 0.9 m; rail at broad gauge; where a road's width (OSM tag, lanes or class default) would run into mapped buildings it is narrowed to the gap between footprints, 0.4 m off each wall, never below 2.2 m (idea from the Assam 3D district model); water tanks and stair cabins on flat concrete roofs; time-of-day light (sun angles approximate for 26&deg;N in June, colours and glow an art choice). Motion is display physics too: the water drifts down the slope of the mapped water surface (direction from our data, speed 0.1-1.2 m/s illustrative) with foam and wakes behind houses and trees; boats, banana rafts, logs and water hyacinth are placed at random on water deeper than 0.6 m and drift with that flow; rain, wind sway, clouds and their shadows, and drone momentum and rotor ripples are illustrations, not measurements. Traffic and people are the Assam 3D district model's agents and vehicle / people models (sim25d/js, copied from it). Their mix and numbers come from data, stored per window: Vahan RTO registrations 2011-2026 (cars, two-wheelers, autos, buses, goods) and Census 2011 HL-12 household ownership (bicycles); busy roads and where people walk follow the MoHFW 2025 population grid (30 m). Window budget = the district model's number x this window's share of district population" + (PPL ? ` (${PPL.pop_window.toLocaleString()} of ${PPL.pop_district.toLocaleString()} people)` : "") + ". ASSUMED (display): only a fraction of people and vehicles are out at once, so these are a sample, not counts; they keep left, vehicles slow as water deepens and stall at 0.35 m and are not drawn past 0.5 m (two-wheeler), 1.2 m (car / auto), 1.9 m (bus / truck); people turn back at 0.1 m and are not drawn past 0.25 m. Trains run on the OSM railway tracks: Indian Railways designs at published sizes (WDP-4D diesel; LHB coaches 23.5 m in red / grey; ICF coaches 21.3 m in blue; broad gauge 1,676 mm); the timetable is ASSUMED: one express (22 coaches, ~80 km/h, no stop) and one passenger (12 coaches, ~55 km/h, 60 s at the platform), left-hand running, each halts before water deeper than 0.5 m on the track. Rain follows the ILDAS rainfall for this day" + (RAINMM != null ? ` (${RAINMM.toFixed(1)} mm, IMD class: ${RCLS[1]})` : "") + ": the IMD class sets how hard it rains, and it starts by itself on days with 15.6 mm or more. ASSUMED (display): it is drawn at the class's typical strength all the time (the daily total says how much fell, not when); streaks, splashes, wet darkening, generated rain sound, and lightning with thunder on heavy days are illustrations.")}
 </div>
 <p class="foot">Footprints 2023 and image Nov 2022 vs flood Jun 2022: a few buildings may be newer than the flood. &copy; Pahle India Foundation. Raw source list: ${D.sources}</p>`;
   const A = $("about");
@@ -1354,28 +1354,90 @@ void main(){ vec3 d = normalize(vD); if (d.y < .005) discard;
   gl_FragColor = vec4(c, cov * smoothstep(.005, .16, d.y) * .96); }`,
   transparent: true, depthWrite: false, side: THREE.BackSide, fog: false }));
 cloudDome.renderOrder = -1; scene.add(cloudDome);
-// rain: streaks in a box that travels with the camera, slanted by the wind
-const RAIN = (() => { const N = 14000, sd = new Float32Array(N * 6), en = new Float32Array(N * 2);
-  for (let i = 0; i < N; i++) { const a = Math.random(), b = Math.random(), c = Math.random(); sd.set([a, b, c, a, b, c], i * 6); en[i * 2 + 1] = 1; }
-  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(N * 6), 3)); g.setAttribute("aSeed", new THREE.BufferAttribute(sd, 3)); g.setAttribute("aEnd", new THREE.BufferAttribute(en, 1));
-  const m = new THREE.LineSegments(g, new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uRain: U.uRain, uWindV: U.uWindV, uCam: { value: new THREE.Vector3() } },
-    vertexShader: `attribute vec3 aSeed; attribute float aEnd; uniform float uTime; uniform vec2 uWindV; uniform vec3 uCam; varying float vA;
-      void main(){ vec3 box = vec3(160.0, 110.0, 160.0), vel = vec3(uWindV.x * .7, -10.5, uWindV.y * .7);
-        vec3 p = mod(aSeed * box + vel * uTime - uCam + box * .5, box) - box * .5 + uCam;   // falls (vel.y < 0), wraps in a box anchored to the world around the camera p -= vel * .09 * aEnd; vA = 1.0 - aEnd * .8;
-        gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
-    fragmentShader: "uniform float uRain; varying float vA; void main(){ gl_FragColor = vec4(.8, .84, .9, .45 * uRain * vA); }",
+// rain, driven by the ILDAS rainfall of the window's day (TotalPrecip, mm/day, cells weighted by their share of the window) in IMD classes:
+// how hard it rains, drop size / speed and splashes follow the class. ASSUMED (display): rain is drawn at the class's typical intensity all
+// the time (the daily total says how much fell, not when); streaks, splashes, wet darkening, sound and thunder are illustrations.
+const RAINMM = (() => { if (!IL) return null; const k = IL.days.indexOf(IL.date); if (k < 0) return null; let w = 0, t = 0;
+  for (const c of IL.cells) { const v = c.series.rain && c.series.rain[k]; if (v == null) continue; const s_ = c.window_share_of_cell || 1; w += s_; t += v * s_; } return w ? t / w : null; })();
+const IMD = [[0.1, "no rain", 0], [2.5, "very light", .2], [15.6, "light", .35], [64.5, "moderate", .6], [115.6, "heavy", .85], [204.5, "very heavy", .95], [1e9, "extremely heavy", 1]];
+const RCLS = RAINMM == null ? null : IMD.find(c => RAINMM < c[0]);
+const RMAX = RCLS && RCLS[2] > 0 ? RCLS[2] : .35;                                       // dry day / no data: light rain if switched on
+$("rainInfo").textContent = RAINMM == null ? "" : `· ${RAINMM.toFixed(RAINMM < 10 ? 1 : 0)} mm ${RCLS[1]}`;
+const RAIN = (() => { const N = 48000, seed = new Float32Array(N * 4 * 3), corner = new Float32Array(N * 4 * 2), idx = [];
+  for (let i = 0; i < N; i++) { const a = Math.random(), b = Math.random(), c = Math.random();
+    for (let v = 0; v < 4; v++) { seed.set([a, b, c], (i * 4 + v) * 3); corner.set([v & 1 ? 1 : -1, v >> 1], (i * 4 + v) * 2); }
+    idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4 + 1, i * 4 + 3, i * 4 + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(N * 4 * 3), 3));
+  g.setAttribute("aSeed", new THREE.BufferAttribute(seed, 3)); g.setAttribute("aCorner", new THREE.BufferAttribute(corner, 2)); g.setIndex(idx);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { uTime: U.uTime, uRain: U.uRain, uWindV: U.uWindV, uCam: { value: new THREE.Vector3() },
+      uFall: { value: 9 }, uLen: { value: .09 }, uCol: { value: new THREE.Color() }, uPx: { value: 1.5 }, uRes: { value: new THREE.Vector2(1, 1) } },
+    vertexShader: `attribute vec3 aSeed; attribute vec2 aCorner; uniform float uTime, uRain, uFall, uLen, uPx; uniform vec2 uWindV, uRes; uniform vec3 uCam; varying float vA; varying float vX;
+      void main(){ vec3 box = vec3(110.0, 70.0, 110.0), vel = vec3(uWindV.x * .8, -uFall * (.85 + .3 * aSeed.y), uWindV.y * .8);
+        vec3 h = mod(aSeed * box + vel * uTime - uCam + box * .5, box) - box * .5 + uCam;   // head of the streak; wraps in a world-anchored box
+        vec3 t = h - vel * uLen;                                                           // tail: where it was a moment ago (motion blur)
+        vec4 ch = projectionMatrix * viewMatrix * vec4(h, 1.0), ct = projectionMatrix * viewMatrix * vec4(t, 1.0);
+        float on = step(fract(aSeed.x * 91.7 + aSeed.z * 13.1), uRain);                    // fewer drops in lighter rain
+        vec4 c = aCorner.y > .5 ? ct : ch; vec2 d = normalize((ch.xy / ch.w - ct.xy / ct.w) * uRes + 1e-5), n = vec2(-d.y, d.x);
+        float dist = length(h - uCam); c.xy += n * aCorner.x * uPx / uRes * c.w * 2.0;
+        vA = on * smoothstep(2.5, 7.0, dist) * (1.0 - smoothstep(30.0, 55.0, dist)) * (aCorner.y > .5 ? .15 : 1.0); vX = aCorner.x;
+        gl_Position = c; }`,
+    fragmentShader: "uniform float uRain; uniform vec3 uCol; varying float vA; varying float vX; void main(){ float a = vA * (1.0 - vX * vX) * .5 * (.5 + .5 * uRain); if (a < .004) discard; gl_FragColor = vec4(uCol, a); }",
     transparent: true, depthWrite: false }));
-  m.frustumCulled = false; m.visible = false; scene.add(m); return m; })();
-const WX = { rain: 0, tgt: 0 };
-$("tRain").onchange = e => { WX.tgt = e.target.checked ? 1 : 0; };
+  m.frustumCulled = false; m.visible = false; m.renderOrder = 8; scene.add(m); return m; })();
+// splashes: small crowns where drops land (roofs, water, ground) around the camera's view point
+const SPL = (() => { const N = 1400, pos = new Float32Array(N * 3), age = new Float32Array(N).fill(9);
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setAttribute("aAge", new THREE.BufferAttribute(age, 1));
+  const m = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: { uCol: RAIN.material.uniforms.uCol, uScale: { value: 400 } },
+    vertexShader: "attribute float aAge; varying float vT; uniform float uScale; void main(){ vT = aAge / .22; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = vT < 1.0 ? uScale * (.08 + .3 * vT) / -mv.z : 0.0; }",
+    fragmentShader: "uniform vec3 uCol; varying float vT; void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float r = length(q); float ring = smoothstep(.25, 0.0, abs(r - .2 - .6 * vT)) * step(q.y, .25); float a = ring * (1.0 - vT) * .7; if (a < .01) discard; gl_FragColor = vec4(uCol * 1.15, a); }",
+    transparent: true, depthWrite: false }));
+  m.frustumCulled = false; m.visible = false; m.renderOrder = 8; scene.add(m); return { m, pos, age, N, k: 0, acc: 0 }; })();
+function surfZ(x, y) { const V = U.uV.value, b = roofAt(x, y); if (b) return (b.base - Z0 + b.h) * V + .05;
+  const l = sample(level, x, y), gz = sample(ground, x, y); return ((l > -900 && l + delta > gz ? l + delta : gz) - Z0) * V + .05; }
+function stepSplash(dt, r) {
+  SPL.m.visible = r > .02; if (!SPL.m.visible) return; const a = SPL.age; for (let i = 0; i < SPL.N; i++) a[i] += dt;
+  SPL.acc += dt * 5000 * r * r; const cx = controls.target.x, cy = SIZE_Y - controls.target.z, R = Math.min(70, 25 + camera.position.distanceTo(controls.target) * .4);
+  while (SPL.acc >= 1) { SPL.acc--; const i = SPL.k = (SPL.k + 1) % SPL.N, x = cx + (Math.random() * 2 - 1) * R, y = cy + (Math.random() * 2 - 1) * R;
+    a[i] = 0; SPL.pos[i * 3] = x; SPL.pos[i * 3 + 1] = surfZ(x, y); SPL.pos[i * 3 + 2] = SIZE_Y - y; }
+  SPL.m.geometry.attributes.position.needsUpdate = true; SPL.m.geometry.attributes.aAge.needsUpdate = true;
+}
+// sound (Web Audio, generated noise: no recordings): hiss of drops + low roar, louder near the ground; thunder only on heavy days
+const SND = { ctx: null, g: null, roar: null, on: () => $("tSnd").checked };
+function startSound() { if (SND.ctx) { SND.ctx.resume(); return; } try {
+  const ctx = new AudioContext(), n = ctx.sampleRate * 2, buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0); let b = 0;
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  const bb = ctx.createBuffer(1, n, ctx.sampleRate), e = bb.getChannelData(0); for (let i = 0; i < n; i++) { b = (b + .02 * (Math.random() * 2 - 1)) / 1.02; e[i] = b * 3.5; }
+  const src = ctx.createBufferSource(); src.buffer = buf; src.loop = true; const hp = ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 500;
+  const lp = ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 6500; const g = ctx.createGain(); g.gain.value = 0;
+  src.connect(hp).connect(lp).connect(g).connect(ctx.destination); src.start();
+  const s2 = ctx.createBufferSource(); s2.buffer = bb; s2.loop = true; const lp2 = ctx.createBiquadFilter(); lp2.type = "lowpass"; lp2.frequency.value = 700; const g2 = ctx.createGain(); g2.gain.value = 0;
+  s2.connect(lp2).connect(g2).connect(ctx.destination); s2.start(); Object.assign(SND, { ctx, g, roar: g2, brown: bb }); } catch (e) {} }
+function thunder(delay, loud) { if (!SND.ctx || !SND.on()) return; const c = SND.ctx, s_ = c.createBufferSource(); s_.buffer = SND.brown; const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 160;
+  const g = c.createGain(), t0 = c.currentTime + delay; g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(.9 * loud, t0 + .15); g.gain.exponentialRampToValueAtTime(.001, t0 + 4.5);
+  s_.connect(lp).connect(g).connect(c.destination); s_.start(t0); s_.stop(t0 + 4.6); }
+addEventListener("pointerdown", () => { if (WX.tgt > 0 && SND.on()) startSound(); });
+$("tSnd").onchange = e => { if (e.target.checked && WX.tgt > 0) startSound(); };
+const FL = { t: 8 + Math.random() * 10, f: 0 };
+const WX = { rain: 0, tgt: 0, wet: 0 };
+
+$("tRain").onchange = e => { WX.tgt = e.target.checked ? RMAX : 0; if (e.target.checked && SND.on()) startSound(); };
+if (RAINMM != null && RAINMM >= 15.6) { $("tRain").checked = true; WX.tgt = RMAX; }   // moderate or heavier that day: start raining
 const _fog = new THREE.Color(), _wet = new THREE.Color(0x8b939a);
 function stepWeather(dt) {
   WX.rain += (WX.tgt - WX.rain) * Math.min(1, dt * .7); const r = WX.rain, o = L.cur; if (!o) return;
+  WX.wet = Math.max(0, Math.min(1, (WX.wet || 0) + (r > .05 ? dt / 12 * (.4 + r) : -dt / 90))); U.uWet.value = WX.wet;   // surfaces wet in ~10 s, dry in ~1.5 min
+  const ru = RAIN.material.uniforms; ru.uFall.value = 6 + 4 * r; ru.uLen.value = .05 + .06 * r; ru.uPx.value = (.45 + .45 * r) * renderer.getPixelRatio();
+  renderer.getDrawingBufferSize(ru.uRes.value); ru.uCol.value.set(o.fog).lerp(_wet, .3).multiplyScalar(1.15 * (1 - .55 * U.uNight.value)); stepSplash(dt, r);
+  for (const mt of [terrMat, bMat, roadMesh && roadMesh.material]) if (mt) { mt.userData.r0 ??= mt.roughness; mt.roughness = mt.userData.r0 * (1 - .45 * WX.wet); }
+  if (SND.g) { const nearG = 1 - Math.min(1, Math.max(0, (camera.position.y - 20) / 400)), on = SND.on() ? 1 : 0, t = SND.ctx.currentTime;
+    SND.g.gain.setTargetAtTime(on * r * (.08 + .22 * nearG), t, .3); SND.roar.gain.setTargetAtTime(on * r * r * (.15 + .25 * nearG), t, .3); }
+  if (r > .8) { FL.t -= dt; if (FL.t < 0) { FL.t = 12 + Math.random() * 28; FL.f = 1; thunder(1 + Math.random() * 5, .5 + Math.random() * .5); } }   // heavy days: lightning + thunder
+  FL.f = Math.max(0, FL.f - dt * 5); const fl = FL.f > 0 ? FL.f * (Math.sin(FL.f * 40) > -.3 ? 1 : .2) : 0;
   U.uRain.value = r; U.uCloud.value = .3 + .62 * r; U.uWind.value = .35 + .75 * r; U.uCT.value += dt; RAIN.visible = r > .02;
-  sun.intensity = o.si * (1 - .72 * r); hemi.intensity = o.hi * (1 - .2 * r);
+  sun.intensity = o.si * (1 - .72 * r); hemi.intensity = o.hi * (1 - .2 * r) + fl * 3.5;
   scene.fog.near = o.fn * (1 - .6 * r); scene.fog.far = o.ff * (1 - .55 * r); scene.fog.color.copy(_fog.set(o.fog).lerp(_wet, .7 * r));
   sunSprite.material.opacity = Math.min(1, .35 + 1.6 * Math.max(0, 1 - o.el / 60)) * .7 * (1 - r); if (window.__bloom) window.__bloom.strength = o.bloom * (1 - .6 * r);
-  cloudDome.material.uniforms.uSunCol.value.set(o.sun); cloudDome.position.copy(camera.position); RAIN.material.uniforms.uCam.value.copy(camera.position);
+  cloudDome.material.uniforms.uSunCol.value.set(o.sun); cloudDome.position.copy(camera.position); RAIN.material.uniforms.uCam.value.copy(camera.position); RAIN.visible = r > .02;
 }
 const clock = new THREE.Clock();
 const _v = new THREE.Vector3(), DC = { f: 0, dirty: true };
