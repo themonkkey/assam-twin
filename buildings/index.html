@@ -35,6 +35,25 @@
   .p-data { background: #1e4620; color: #9be59f; } .p-model { background: #6b4a00; color: #ffd27a; } .p-assume { background: #5c1f1f; color: #ffb4ab; }
   #about .lead { color: var(--muted); margin: 0 0 6px; } #about svg { width: 100%; height: auto; background: #1c2128; border-radius: 8px; margin-top: 6px; }
   #about small { color: var(--muted); }
+  #about .hero { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-right: 28px; }
+  #about h2 { font-size: 22px; background: linear-gradient(90deg, #8ab4f8, #9be59f); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #about .dl { flex: none; background: #f9ab00; color: #111; font-weight: 700; padding: 8px 12px; border-radius: 8px; font-size: 12px; }
+  #about .dl:hover { background: #ffc94d; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; } .chips button, .steps button { background: #1c2128; color: var(--fg); border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font: 12px system-ui; cursor: pointer; }
+  .chips button.on, .steps button.on { border-color: #8ab4f8; background: #1d2a3a; }
+  .lab { background: #121a22; border: 1px solid #22303e; border-radius: 10px; padding: 10px; } .steps { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .lab-ctl { display: flex; align-items: center; gap: 14px; margin-top: 6px; } .lab-ctl label { display: flex; gap: 8px; align-items: center; margin: 0; color: var(--fg); } .lab-ctl input { width: 220px; }
+  .steptext { margin: 8px 2px 0; min-height: 36px; }
+  .hov { margin-top: 12px; background: linear-gradient(90deg, rgba(138,180,248,.12), rgba(138,180,248,0)); border-left: 3px solid #8ab4f8; border-radius: 6px; padding: 8px 10px; }
+  .hov b:first-child { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: #8ab4f8; margin-bottom: 3px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+  .card { background: #161b22; border: 1px solid var(--line); border-left: 4px solid; border-radius: 8px; padding: 8px 10px; cursor: pointer; transition: transform .15s, background .15s; }
+  .card:hover { transform: translateY(-2px); background: #1b222b; } .c-data { border-left-color: #4caf50; } .c-model { border-left-color: #f9ab00; } .c-assume { border-left-color: #e57373; }
+  .card .ch { display: flex; gap: 8px; align-items: flex-start; } .card .ic { font-size: 18px; width: 22px; text-align: center; opacity: .85; }
+  .card .ch div { flex: 1; } .card .ch b { display: block; margin-top: 3px; } .card .ch small { display: block; color: var(--muted); }
+  .card .chev { color: var(--muted); transition: transform .2s; } .card.open .chev { transform: rotate(180deg); }
+  .card .cb { max-height: 0; overflow: hidden; transition: max-height .25s; color: #cfd3d8; font-size: 12px; } .card.open .cb { max-height: 200px; margin-top: 6px; }
+  #about .foot { color: var(--muted); font-size: 11px; margin-top: 14px; }
   #tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; display: none; }
   .tog { display: flex; gap: 10px; margin-top: 6px; } .tog label { margin: 0; gap: 4px; align-items: center; color: var(--fg); }
   .lbl { pointer-events: auto; font: 600 11px system-ui; color: #fff; background: rgba(20,24,30,.78); border-radius: 4px; padding: 2px 6px 2px 3px; white-space: nowrap; transform: translateY(-14px); }
@@ -466,69 +485,106 @@ $("title").innerHTML = `${D.name}, ${D.date}<span class="tag">MODEL</span>`;
 $("sub").textContent = `${(SIZE_X / 1000).toFixed(1)} x ${(SIZE_Y / 1000).toFixed(1)} km around ${D.lonlat_sw[1].toFixed(3)}N ${D.lonlat_sw[0].toFixed(3)}E (SW corner)`;
 const nG = blds.filter(b => b.src === 1).length;
 const setSrc = () => {
-  const nE = blds.length - nG, pill = k => `<span class="pill p-${k}">${{ data: "MEASURED", model: "MODEL", assume: "ASSUMED" }[k]}</span>`;
-  const row = (k, what, src, how) => `<tr><td>${pill(k)}</td><td><b>${what}</b></td><td>${src}</td><td>${how}</td></tr>`;
-  const kk = IL ? IL.days.indexOf(IL.date) : -1;
+  const nE = blds.length - nG, K = { data: "MEASURED", model: "MODEL", assume: "ASSUMED" };
+  const card = (k, ic, what, src, how, tag = "") => `<div class="card c-${k}" data-k="${k}" ${tag}><div class="ch"><span class="ic">${ic}</span><div><span class="pill p-${k}">${K[k]}</span><b>${what}</b><small>${src}</small></div><span class="chev">&#9662;</span></div><div class="cb">${how}</div></div>`;
   $("about").innerHTML = `<button class="x" aria-label="Close">&times;</button>
-<h2>How this map is made</h2>
-<p class="lead">${D.name}, ${D.date}. Three kinds of numbers sit on this page. <span class="pill p-data">MEASURED</span> comes straight from a satellite or a public map.
-<span class="pill p-model">MODEL</span> is calculated from measured inputs. <span class="pill p-assume">ASSUMED</span> fills a gap where no data exists; change these and the numbers change.</p>
+<div class="hero"><div><h2>How this map is made</h2><p class="lead">${D.name} &middot; ${D.date} &middot; ${blds.length.toLocaleString("en-IN")} buildings. Every number here is one of three kinds:</p></div>
+<a class="dl" href="data/how_this_map_is_made.pdf" download>&#8681; Download notes (PDF)</a></div>
+<div class="chips"><button data-f="all" class="on">All</button><button data-f="data"><span class="pill p-data">MEASURED</span> from satellite / public map</button>
+<button data-f="model"><span class="pill p-model">MODEL</span> calculated from measured</button><button data-f="assume"><span class="pill p-assume">ASSUMED</span> fills a gap, no data</button></div>
 
-<h3>How flood depth is worked out</h3>
-<svg viewBox="0 0 760 232" xmlns="http://www.w3.org/2000/svg" font-family="system-ui" font-size="12">
-  <path d="M20 150 L150 150 L230 175 L330 185 L430 178 L520 160 L600 140 L740 120" fill="none" stroke="#a08a6a" stroke-width="3"/>
-  <path d="M150 150 L230 175 L330 185 L430 178 L520 160 L560 150 Z" fill="#2f6f8f" opacity=".75"/>
-  <line x1="150" y1="150" x2="560" y2="150" stroke="#8ab4f8" stroke-width="2"/>
-  <circle cx="150" cy="150" r="5" fill="#ffd27a"/><circle cx="560" cy="150" r="5" fill="#ffd27a"/>
-  <text x="120" y="135" fill="#ffd27a">flood edge</text><text x="540" y="135" fill="#ffd27a">flood edge</text>
-  <text x="320" y="116" fill="#8ab4f8">water level = ground height at the flood edge</text>
-  <line x1="470" y1="152" x2="470" y2="170" stroke="#fff" stroke-width="1.5" marker-end="url(#a)" marker-start="url(#a)"/>
-  <text x="478" y="166" fill="#fff">depth = water level &minus; ground</text>
-  <rect x="250" y="128" width="40" height="52" fill="#d8d2c6"/><rect x="250" y="150" width="40" height="30" fill="#6e6a5f" opacity=".7"/>
-  <text x="200" y="204" fill="#d8d2c6">house: water at its centre compared with its height</text>
-  <text x="20" y="30" fill="#9be59f">1. Sentinel-1 radar (18 Jun 2022) shows WHERE water is: flood outline, 10 m.</text>
-  <text x="20" y="50" fill="#ffd27a">2. FwDET takes the ground height (FABDEM 30 m) along that outline as the water surface</text>
-  <text x="20" y="68" fill="#ffd27a">    and subtracts the ground everywhere inside it: that is the depth.</text>
-  <text x="20" y="88" fill="#ffb4ab">3. Radar misses water between houses, so the level is carried up to 300 m into villages where ground is lower.</text>
-  <text x="20" y="226" fill="#9aa0a6">Not to scale. Ground model error is about &plusmn;1-2 m, so depths under 0.5 m are uncertain; 1-2 m and more are meaningful.</text>
-  <defs><marker id="a" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#fff"/></marker></defs>
-</svg>
+<h3>Try it: how flood depth is worked out</h3>
+<div class="lab">
+  <div class="steps"><button data-s="1" class="on">1 &middot; Radar sees water</button><button data-s="2">2 &middot; Water level from the edge</button><button data-s="3">3 &middot; Depth = level &minus; ground</button><button data-s="4">4 &middot; Water between houses</button></div>
+  <svg id="dsvg" viewBox="0 0 760 250" xmlns="http://www.w3.org/2000/svg" font-family="system-ui" font-size="12"></svg>
+  <div class="lab-ctl"><label>Water level <input id="dlev" type="range" min="0" max="100" value="35"></label><span id="dread"></span></div>
+  <p class="steptext" id="dtext"></p>
+</div>
 
-<h3>What the hover numbers mean</h3>
-<table><tr><th></th><th>You see</th><th>Source</th><th>How</th></tr>
-${row("model", "Flood depth (open ground)", "Sentinel-1 radar water + FABDEM ground", "FwDET method above, on a 30 m grid. Shallow depths are within the ground-model error.")}
-${row("data", "Ground height", "FABDEM v1.2, Univ. of Bristol", "Copernicus 30 m elevation with trees and buildings removed; metres above sea level, &plusmn;1-2 m.")}
-${row("model", "Land cover", "Our Sentinel-2 model, kharif 2022", "Each 30 m pixel's greenness through the season; paddy = flooded at transplanting, then green, then harvested. Not field-checked yet.")}
-${row("data", "Building height: measured", "Google Open Buildings 2.5D Temporal, 2022", `Height read from satellite at 4 m; we take the high end (90th percentile) of the footprint's pixels. Here: ${nG} of ${blds.length} buildings.`)}
-${row("assume", "Building height: estimated", "Median of measured buildings", `Where Google has no height (mostly small huts): the median measured height of the district's buildings of the same type and size. Here: ${nE} of ${blds.length}. Shown in a darker shade.`)}
-${row("model", "Water at the building", "Depth grid at the footprint centre", "Water level minus the ground at the building's centre.")}
-${row("assume", "% of a 3 m storey", "Depth &divide; 3 m", "Not a count of real floors. Floor assumed at ground level: raised homes (chang ghar, plinths) have no data, so this is overstated for them.")}
-${row("model", "Water above roof height", "Depth &ge; building height", "Only as good as the height; reliable for measured heights.")}
-</table>
+<div class="hov" id="hovCard"><b>Last point you hovered</b><span id="hovBody">Hover the map, then open this panel: the numbers you saw are explained here with their source.</span></div>
+
+<h3>What the hover numbers mean <small>(click a card)</small></h3>
+<div class="grid">
+${card("model", "&#8776;", "Flood depth (open ground)", "Sentinel-1 radar water + FABDEM ground", "The FwDET method in the lab above, on a 30 m grid. <b>Depths under 0.5 m are within the ground-model error</b>; 1-2 m and more are meaningful.")}
+${card("data", "&#9650;", "Ground height", "FABDEM v1.2, University of Bristol", "Copernicus 30 m elevation with trees and buildings removed. Metres above sea level, error about &plusmn;1-2 m.")}
+${card("model", "&#10047;", "Land cover", "Our Sentinel-2 model, kharif 2022", "Each 30 m pixel's greenness through the season. Paddy = flooded at transplanting, then green, then harvested. Not field-checked yet.")}
+${card("data", "&#9638;", "Building height: measured", "Google Open Buildings 2.5D Temporal, 2022", `Height read from satellite at 4 m; we take the high end (90th percentile) of the footprint's pixels. <b>${nG} of ${blds.length}</b> buildings here (light grey).`)}
+${card("assume", "&#9639;", "Building height: estimated", "Median of measured similar buildings", `Google has no height for these (mostly small huts). We use the median measured height of Nalbari buildings of the same type and size. <b>${nE} of ${blds.length}</b> here (darker grey).`)}
+${card("model", "&#8597;", "Water at the building", "Depth grid at the footprint centre", "Water level minus the ground at the building's centre.")}
+${card("assume", "&#8960;", "% of a 3 m storey", "Depth &divide; 3 m", "Not a count of real floors. Floor assumed at ground level: raised homes (chang ghar, plinths) have no data, so they get too much water.")}
+${card("model", "&#9650;", "Water above roof height", "Depth &ge; building height", "Only as good as the height: trust it where the height is measured.")}
+</div>
 
 <h3>Everything else on the map</h3>
-<table><tr><th></th><th>Layer</th><th>Source</th><th>Note</th></tr>
-${row("data", "Building outlines", "OSM + Microsoft + Google Open Buildings", "Footprints from satellite images (2023) and volunteers.")}
-${row("data", "Trees", "Meta/WRI Global Canopy Height, 1 m", "One crown per local height peak; height and width are data, the rounded shape is drawing only.")}
-${row("data", "Roads, rail, hospitals, station, substation", "OpenStreetMap", `Mapped by volunteers. Width from the OSM tag where present, else a class default (${roadStat.default} of ${roadStat.n} roads here). No bus stand, schools or power lines mapped here, so none drawn.`)}
-${row("data", "Village names and lines", "Census 2011 (SHRUG polygons)", "Households from Jal Jeevan Mission counts or Census 2011 &times; growth.")}
-${row("data", "Ground image", D.texture_source || "Sentinel-2", "Dry season after the flood (water drawn separately).")}
-${OM ? row("model", "GloFAS river cells, district score S1", "Omkar's method: GloFAS v4 + Gumbel 1995-2023", "River flow vs its 2/5/10-year level. " + OM.check) : ""}
-${IL ? row("model", "ILDAS 10 km cell", "ILDAS / WCAI v1.0 (Noah-MP + HyMAP)", `Flooded share of a ~10 km cell; the window is only part of it, so it need not match the radar.`) : ""}
-</table>
+<div class="grid">
+${card("data", "&#9645;", "Building outlines", "OSM + Microsoft + Google Open Buildings", "Footprints traced from satellite images (2023) and by volunteers.")}
+${card("data", "&#10086;", "Trees", "Meta/WRI Global Canopy Height, 1 m", "One crown per local height peak. Height and width are data; the rounded shape is drawing only.")}
+${card("data", "&#9881;", "Roads, rail, hospitals, station, substation", "OpenStreetMap", `Mapped by volunteers. Width from the OSM tag where present, else a class default (${roadStat.default} of ${roadStat.n} roads here). No bus stand, schools or power lines mapped here, so none are drawn.`)}
+${card("data", "&#9873;", "Village names and lines", "Census 2011 (SHRUG polygons)", "Households from Jal Jeevan Mission counts or Census 2011 &times; growth.")}
+${card("data", "&#9728;", "Ground image", D.texture_source || "Sentinel-2", "Dry season after the flood; the water is drawn separately.")}
+${OM ? card("model", "&#8776;", "GloFAS river cells, district score S1", "Omkar's method: GloFAS v4 + Gumbel 1995-2023", "River flow against its 2, 5 and 10-year level. " + OM.check) : ""}
+${IL ? card("model", "&#9638;", "ILDAS 10 km cell", "ILDAS / WCAI v1.0 (Noah-MP + HyMAP)", "Flooded share of a ~10 km cell. The window is only part of it, so it need not match the radar.") : ""}
+</div>
 
 <h3>Assumptions you can change</h3>
-<table><tr><th></th><th>Assumption</th><th colspan="2">Why / effect</th></tr>
-${row("assume", "Water carried 300 m from radar water", "Radar cannot see water between houses", "Biggest effect: most wet buildings in the district come from this step.")}
-${row("assume", "Storey = 3 m, floor at ground", "No plinth data", "Raised homes get too much water.")}
-${row("assume", "Water slider = bathtub", "No flow model", "Raises the level evenly; real water flows and drains.")}
-${row("assume", "Road impassable at 30 cm", "US NWS: 30 cm of moving water can carry most cars", "")}
-${row("assume", "Look", "Display only", "Water colour, wall shading, road verge and joints, bridge walls 0.9 m, tree shape, rail drawn at broad gauge.")}
-</table>
-<p class="lead" style="margin-top:12px"><small>Footprints 2023 and image Nov 2022 vs flood Jun 2022: a few buildings may be newer than the flood. Raw source list: ${D.sources}</small></p>`;
-  $("about").querySelector(".x").onclick = () => $("about").classList.remove("on");
+<div class="grid">
+${card("assume", "&#8614;", "Water carried 300 m from radar water", "Radar cannot see water between houses", "<b>Biggest effect</b>: most wet buildings in the district come from this step (see step 4 in the lab).")}
+${card("assume", "&#8960;", "Storey = 3 m, floor at ground", "No plinth data", "Raised homes get too much water.")}
+${card("assume", "&#8645;", "Water slider = bathtub", "No flow model", "Raises the level evenly; real water flows and drains.")}
+${card("assume", "&#9888;", "Road impassable at 30 cm", "US National Weather Service", "30 cm of moving water can carry most cars away.")}
+${card("assume", "&#9998;", "Look", "Display only", "Water colour, wall shading, road verge and joints, bridge walls 0.9 m, tree shape, rail at broad gauge.")}
+</div>
+<p class="foot">Footprints 2023 and image Nov 2022 vs flood Jun 2022: a few buildings may be newer than the flood. &copy; Pahle India Foundation. Raw source list: ${D.sources}</p>`;
+  const A = $("about");
+  A.querySelector(".x").onclick = () => A.classList.remove("on");
+  A.querySelectorAll(".card").forEach(c => c.onclick = () => c.classList.toggle("open"));
+  A.querySelectorAll(".chips button").forEach(b => b.onclick = () => { A.querySelectorAll(".chips button").forEach(x => x.classList.toggle("on", x === b));
+    A.querySelectorAll(".card").forEach(c => c.style.display = b.dataset.f === "all" || c.dataset.k === b.dataset.f ? "" : "none"); });
+  // ---- depth lab: drag the water level; flood edges, depth at the house, storey share and the radar blind spot follow
+  const G = [[0, 108], [80, 126], [150, 160], [220, 182], [300, 196], [380, 188], [440, 176], [520, 186], [600, 170], [660, 140], [760, 118]];
+  const gy = x => { for (let i = 0; i < G.length - 1; i++) if (x <= G[i + 1][0]) { const [x0, y0] = G[i], [x1, y1] = G[i + 1]; return y0 + (y1 - y0) * (x - x0) / (x1 - x0); } return G.at(-1)[1]; };
+  const PXM = 12, HX = 300, HH = 4 * PXM;   // 12 px = 1 m (not to scale with distance); house 4 m tall
+  let step = 1;
+  const TXT = {
+    1: "<b>Radar (Sentinel-1, 18 Jun 2022)</b> bounces off smooth water and returns almost nothing, so water shows dark. That gives the flood <b>outline</b> only, no depth. <span class='pill p-data'>MEASURED</span>",
+    2: "At the edge of the outline the water meets the ground, so the <b>ground height there (FABDEM) = the water level</b>. <span class='pill p-model'>MODEL</span>",
+    3: "Inside the outline, <b>depth = water level &minus; ground</b> at each 30 m pixel. At a house: depth at its centre, then &divide; 3 m for the storey share. <span class='pill p-model'>MODEL</span> <span class='pill p-assume'>ASSUMED</span> 3 m storey",
+    4: "Among houses, walls bounce the radar back bright, so water <b>between houses is missed</b>. We carry the nearest seen water level up to <b>300 m</b> where the ground is lower. <span class='pill p-assume'>ASSUMED</span>" };
+  function drawLab() {
+    const lev = +$("dlev").value, wl = 200 - lev * 0.95;           // water surface y
+    let edges = [], prev = gy(0) > wl;
+    for (let x = 1; x <= 760; x++) { const w = gy(x) > wl; if (w !== prev) edges.push(x); prev = w; }
+    let water = ""; for (let x = 0; x <= 760; x += 4) { const g = gy(x); if (g > wl) water += `M${x} ${wl} L${x} ${g} L${x + 4} ${gy(x + 4)} L${x + 4} ${wl} Z `; }
+    const hg = gy(HX), d = Math.max(0, (hg - wl) / PXM), radarGap = step === 4 ? `<rect x="250" y="${wl - 4}" width="110" height="${Math.max(0, hg - wl) + 8}" fill="url(#hatch)" stroke="#ffb4ab" stroke-dasharray="4 3"/><text x="244" y="${wl - 10}" fill="#ffb4ab">radar blind among houses: level carried in (&le; 300 m)</text>` : "";
+    $("dsvg").innerHTML = `<defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#ffb4ab" stroke-width="2"/></pattern>
+      <marker id="ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#fff"/></marker></defs>
+      <rect width="760" height="250" fill="#162029"/>
+      ${step === 1 ? `<g opacity=".9"><text x="20" y="28" fill="#9be59f">&#128752; Sentinel-1 radar pulse</text>${edges.length >= 2 ? `<line x1="${(edges[0] + edges.at(-1)) / 2}" y1="36" x2="${(edges[0] + edges.at(-1)) / 2}" y2="${wl}" stroke="#9be59f" stroke-dasharray="5 4"/>` : ""}</g>` : ""}
+      <path d="${water}" fill="${step === 1 ? "#0b1a26" : "#2f6f8f"}" opacity=".9"/>
+      ${step >= 2 ? `<line x1="${edges[0] ?? 0}" y1="${wl}" x2="${edges.at(-1) ?? 0}" y2="${wl}" stroke="#8ab4f8" stroke-width="2"/>` : ""}
+      ${edges.map(x => `<circle cx="${x}" cy="${wl}" r="6" fill="#ffd27a"/>`).join("")}
+      ${step === 2 && edges.length ? `<text x="${Math.min(edges.at(-1) + 8, 640)}" y="${wl - 10}" fill="#ffd27a">edge: ground = water level</text>` : ""}
+      <path d="M${G.map(p => p.join(" ")).join(" L")}" fill="none" stroke="#a08a6a" stroke-width="3"/>
+      <path d="M${G.map(p => p.join(" ")).join(" L")} L760 250 L0 250 Z" fill="#3a3226" opacity=".55"/>
+      <rect x="${HX - 18}" y="${hg - HH}" width="36" height="${HH}" fill="#d8d2c6"/><path d="M${HX - 22} ${hg - HH} L${HX} ${hg - HH - 14} L${HX + 22} ${hg - HH} Z" fill="#b9b4ab"/>
+      ${d > 0 ? `<rect x="${HX - 18}" y="${Math.max(wl, hg - HH)}" width="36" height="${hg - Math.max(wl, hg - HH)}" fill="#6e6a5f" opacity=".75"/>` : ""}
+      ${step >= 3 && d > 0 ? `<line x1="${HX + 32}" y1="${wl + 2}" x2="${HX + 32}" y2="${hg - 2}" stroke="#fff" stroke-width="1.6" marker-start="url(#ah)" marker-end="url(#ah)"/><text x="${HX + 40}" y="${(wl + hg) / 2 + 4}" fill="#fff">${d.toFixed(1)} m</text>` : ""}
+      <line x1="${HX - 26}" y1="${hg - 3 * PXM}" x2="${HX - 20}" y2="${hg - 3 * PXM}" stroke="#ffb4ab"/><text x="${HX - 92}" y="${hg - 3 * PXM + 4}" fill="#ffb4ab" font-size="10">3 m storey</text>
+      ${radarGap}
+      <text x="20" y="244" fill="#9aa0a6" font-size="11">Not to scale &middot; ground model error about &plusmn;1-2 m</text>`;
+    $("dread").innerHTML = d > 0 ? `House: water <b>${d.toFixed(1)} m</b> &middot; ${Math.round(d / 3 * 100)}% of a 3 m storey${d >= 4 ? " &middot; <b style='color:#ffb4ab'>above roof (4 m house)</b>" : ""}` : "House: dry at this level";
+    $("dtext").innerHTML = TXT[step];
+  }
+  A.querySelectorAll(".steps button").forEach(b => b.onclick = () => { step = +b.dataset.s; A.querySelectorAll(".steps button").forEach(x => x.classList.toggle("on", x === b)); drawLab(); });
+  $("dlev").oninput = drawLab; drawLab();
 };
-const openAbout = () => $("about").classList.add("on");
+let lastHover = null;
+const openAbout = () => {
+  const h = lastHover, el = $("hovBody");
+  if (h && el) el.innerHTML = (h.perm ? `River / permanent water <span class="pill p-data">MEASURED</span>` : h.d > 0.05 ? `Flood depth <b>${h.d.toFixed(2)} m</b> <span class="pill p-model">MODEL</span> radar outline + ground model${h.d < 0.5 ? " &middot; shallow, within the &plusmn;1-2 m ground error" : ""}` : "Dry at that level") +
+    `<br>Ground <b>${h.gz.toFixed(1)} m</b> <span class="pill p-data">MEASURED</span> FABDEM` + (h.lcName ? `<br>Land cover <b>${h.lcName}</b> <span class="pill p-model">MODEL</span> our Sentinel-2 map` : "");
+  $("about").classList.add("on");
+};
 $("srcBtn").onclick = openAbout; $("aboutBtn").onclick = openAbout;
 addEventListener("keydown", e => { if (e.key === "Escape") $("about").classList.remove("on"); });
 $("delta").oninput = e => { delta = +e.target.value; $("dv").textContent = (delta >= 0 ? "+" : "") + delta.toFixed(1) + " m"; update(); };
@@ -545,6 +601,7 @@ renderer.domElement.addEventListener("pointermove", e => {
     const pi = Math.min(GR - 1, Math.max(0, Math.floor(y / RES))) * GC + Math.min(GC - 1, Math.max(0, Math.floor(x / RES)));
     const lcName = C?.lc ? C.lc.classes[C.lc.grid[Math.min(C.lc.shape[0] - 1, Math.floor(y / 30)) * C.lc.shape[1] + Math.min(C.lc.shape[1] - 1, Math.floor(x / 30))]] : null;
     $("tip").style.display = "block"; $("tip").style.left = e.clientX + 12 + "px"; $("tip").style.top = e.clientY + 12 + "px";
+    lastHover = { d, gz, lcName, perm: perm[pi] };
     $("tip").innerHTML = (perm[pi] ? "River / permanent water" : d > 0.05 ? `Flood depth <b>${d.toFixed(2)} m</b> (MODEL)${d < 0.5 ? " &middot; shallow: within ground-model error" : ""}` : "Dry at this level") +
       `<br>Ground ${gz.toFixed(1)} m above sea (FABDEM, &plusmn;1-2 m)` + (lcName ? `<br>Land cover: ${lcName}` : "");
     return;
