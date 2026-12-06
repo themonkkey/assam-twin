@@ -137,13 +137,13 @@ function lifeMat(U, piv = [0, 1.37, -0.2]) {
   return m;
 }
 const RING_V = 'attribute float aA; varying float vA; varying vec2 vQ; void main(){ vA = aA; vQ = uv * 2.0 - 1.0; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }';
-const RING_F = 'uniform vec3 uCol; varying float vA; varying vec2 vQ; void main(){ float r = length(vQ), rr = .15 + .8 * vA; float a = smoothstep(.09, .0, abs(r - rr)) * (1.0 - vA) * .6 + smoothstep(.05, .0, abs(r - rr * .6)) * (1.0 - vA) * .25; if (a < .01) discard; gl_FragColor = vec4(uCol, a); }';
+const RING_F = 'uniform vec3 uCol; varying float vA; varying vec2 vQ; void main(){ float r = length(vQ), rr = .15 + .8 * vA; float a = (smoothstep(.16, .0, abs(r - rr)) * .6 + smoothstep(.1, .0, abs(r - rr * .6)) * .2) * (1.0 - vA) * .38; if (a < .01) discard; gl_FragColor = vec4(uCol, a); }';   // faint, soft: water, not a UI marker
 const WAKE_V = 'attribute float aA; uniform float uTime; varying float vA; varying vec2 vQ; void main(){ vA = aA; vQ = vec2(1.0 - uv.x, uv.y * 2.0 - 1.0); gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }';
 const WAKE_F = `uniform vec3 uCol; uniform float uTime; varying float vA; varying vec2 vQ;
-void main(){ float x = vQ.x, y = vQ.y, arm = abs(abs(y) - (.08 + x * .85)), w = .05 + x * .1;
-  float v = smoothstep(w, 0.0, arm) * pow(1.0 - x, 1.3), foam = smoothstep(.12 + x * .25, 0.0, abs(y)) * pow(1.0 - x, 2.5) * 1.2;
-  float stripes = .65 + .35 * sin(x * 60.0 - uTime * 9.0 + abs(y) * 14.0);
-  float a = clamp((v + foam) * stripes * vA, 0.0, 1.0) * .55; if (a < .01) discard; gl_FragColor = vec4(uCol, a); }`;
+void main(){ float x = vQ.x, y = vQ.y, arm = abs(abs(y) - x * .78), w = .06 + x * .2;   // Kelvin V (plane is L x .9L, y in -1..1): arms open at ~19.5 deg, widen + fade behind the boat
+  float v = smoothstep(w, 0.0, arm) * pow(1.0 - x, 1.4) * step(abs(y), x * .78 + w), foam = smoothstep(.1 + x * .2, 0.0, abs(y)) * pow(1.0 - x, 2.2);
+  float br = .9 + .1 * sin(x * 30.0 - uTime * 6.0 + abs(y) * 10.0);
+  float a = clamp((v * .8 + foam) * br * vA * (1.0 - x), 0.0, 1.0) * .5; if (a < .01) discard; gl_FragColor = vec4(uCol, a); }`;
 
 // ---------------------------------------------------------------- the layer
 export async function init(api) {
@@ -191,7 +191,7 @@ export async function init(api) {
     wB: pool(person({ pose: 'bundle', fem: true, h: 1.56, sk: 1 }), mat, 150, 'wader bundle'),
     wK: pool(person({ pose: 'carry', h: 1.66, sk: 0, gamcha: true }), mat, 150, 'wader child on shoulders'),
     wW: pool(person({ pose: 'down', h: 1.64, sk: 2, dhoti: true }), mat, 150, 'wader'),
-    cow: pool(cow(false), mat, 40, 'cow'), goat: pool(cow(true), mat, 40, 'goat'),
+    cow: pool(cow(false), mat, 80, 'cow'), goat: pool(cow(true), mat, 40, 'goat'),
     trac: pool(tractor(), mat, 40, 'tractor'),
   };
   const VEH = ['alto', 'wagonr', 'swift', 'bolero', 'auto', 'toto', 'ace', 'pickup'].map(id => MODELS.find(m => m.id === id)).filter(Boolean);
@@ -203,19 +203,19 @@ export async function init(api) {
     g.addColorStop(0, 'rgba(255,190,90,1)'); g.addColorStop(.25, 'rgba(255,140,30,.55)'); g.addColorStop(1, 'rgba(255,120,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
     const t = new THREE.CanvasTexture(cv); const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, color: new THREE.Color(1.6, 1.3, 1.1) }), 200);
     m.frustumCulled = false; m.count = 0; m.renderOrder = 9; root.add(m); return m; })();
-  const ringCol = { value: new THREE.Color(.9, .84, .72) }, rg = new THREE.PlaneGeometry(1, 1); rg.rotateX(-Math.PI / 2);
+  const ringCol = { value: new THREE.Color(.55, .48, .38) }, foamCol = { value: new THREE.Color(.62, .55, .45) }, rg = new THREE.PlaneGeometry(1, 1); rg.rotateX(-Math.PI / 2);
   const ringA = new THREE.InstancedBufferAttribute(new Float32Array(500), 1); rg.setAttribute('aA', ringA);
   const ring = new THREE.InstancedMesh(rg, new THREE.ShaderMaterial({ uniforms: { uCol: ringCol }, vertexShader: RING_V, fragmentShader: RING_F, transparent: true, depthWrite: false }), 500);
   ring.frustumCulled = false; ring.count = 0; ring.renderOrder = 3; root.add(ring);
   const wg = new THREE.PlaneGeometry(1, 1); wg.rotateX(-Math.PI / 2); wg.translate(-0.5, 0, 0);
   const wakeA = new THREE.InstancedBufferAttribute(new Float32Array(40), 1); wg.setAttribute('aA', wakeA);
-  const wake = new THREE.InstancedMesh(wg, new THREE.ShaderMaterial({ uniforms: { uCol: ringCol, uTime: U.uTime }, vertexShader: WAKE_V, fragmentShader: WAKE_F, transparent: true, depthWrite: false }), 40);
+  const wake = new THREE.InstancedMesh(wg, new THREE.ShaderMaterial({ uniforms: { uCol: foamCol, uTime: U.uTime }, vertexShader: WAKE_V, fragmentShader: WAKE_F, transparent: true, depthWrite: false }), 40);
   wake.frustumCulled = false; wake.count = 0; wake.renderOrder = 3; root.add(wake);
   let nRing = 0, nWake = 0, nLamp = 0;
-  const addRing = (x, y, z, R, a) => { if (nRing >= 500) return; m4.compose(pp.set(x, y, z), qq.identity(), ss.set(R * 2, 1, R * 2)); ring.setMatrixAt(nRing, m4); ringA.array[nRing++] = a; };
+  const addRing = (x, y, z, R, a, j = 0) => { if (nRing >= 500) return; R *= .8 + .4 * hash(j * 3.3 + 1); m4.compose(pp.set(x, y, z), qq.identity(), ss.set(R * 2, 1, R * 2)); ring.setMatrixAt(nRing, m4); ringA.array[nRing++] = a; };
   const addWake = (x, y, z, yaw, L, a) => { if (nWake >= 40 || a < .03) return; qq.setFromAxisAngle(_up, yaw); m4.compose(pp.set(x, y, z), qq, ss.set(L, 1, L * 0.9)); wake.setMatrixAt(nWake, m4); wakeA.array[nWake++] = a; };
   const addLamp = (x, y, z, on) => { if (nLamp >= 200) return; m4.compose(pp.set(x, y, z), qq.identity(), ss.set(1, 1, 1)); lamp.setMatrixAt(nLamp, m4);
-    lamp.setColorAt(nLamp, on ? col.setRGB(6, 2.2, 0.25) : col.setRGB(0.25, 0.08, 0.01)); qq.copy(camera.quaternion); m4.compose(pp, qq, ss.setScalar(on ? .95 : 0.001)); halo.setMatrixAt(nLamp, m4); nLamp++; };
+    const nt = U.uNight.value; lamp.setColorAt(nLamp, on ? col.setRGB(6, 2.2, 0.25).multiplyScalar(.35 + .65 * nt) : col.setRGB(0.25, 0.08, 0.01)); qq.copy(camera.quaternion); m4.compose(pp, qq, ss.setScalar(on ? (.3 + .7 * nt) * .95 : 0.001)); halo.setMatrixAt(nLamp, m4); nLamp++; };   // by day a blink, not a glow
 
   // ---------------------------------------------------------------- roads (densified every 4 m; big windows carry D.roads, small ones roadPaths)
   let RD = null, RDkey = '';
@@ -267,9 +267,9 @@ export async function init(api) {
 
   // ---------------------------------------------------------------- selection (rebuilt when the water, roads or focus change)
   const F = { x: SIZE_X / 2, y: SIZE_Y / 2, R: 600, auto: true };
-  const CAP = { roof: 60, boat: 12, country: 8, veh: 40, wader: 150, stock: 40 };
-  const born = new Map();   // when a rescue target first appeared (sim time): boats set out from there
-  let S = { roofs: [], boats: [], veh: [], wad: [], stock: [] }, key = '', cnt = {};
+  const CAP = { roof: 60, boat: 12, country: 8, veh: 40, wader: 150, stock: 40, evac: 8 };
+  const born = new Map(), evT = new Map();   // when a rescue target first appeared (sim time): boats set out from there
+  let S = { roofs: [], boats: [], veh: [], wad: [], stock: [], evac: [] }, key = '', cnt = {};
   function autoFocus() {   // densest 300 m block of houses in >= 1 m of water
     const H = new Map(); let best = null, bn = 0;
     for (const b of api.blds) if (b.depth >= 1 && b.depth < b.h - .3) { const k = Math.floor(b.cx / 300) * 65536 + Math.floor(b.cy / 300), v = (H.get(k) || 0) + 1; H.set(k, v); if (v > bn) { bn = v; best = b; } }
@@ -301,8 +301,8 @@ export async function init(api) {
       for (let a = 0; a < 16; a++) { const th = a / 16 * 6.283 + hash(rf.i) * .3, cx = Math.cos(th), cy = Math.sin(th); let s0 = -1, s = half + 1.5, L = 0;
         for (; s < half + 1.5 + 22; s += 1) { const x = b.cx + cx * s, y = b.cy + cy * s; if (!roofAt(x, y) && flood(x, y, .7)) { s0 = s + 2.2; break; } }
         if (s0 < 0) continue;
-        for (s = s0; s < s0 + 170; s += 3) { const x = b.cx + cx * s, y = b.cy + cy * s; if (roofAt(x, y) || roofAt(x + cy * 2, y - cx * 2) || roofAt(x - cy * 2, y + cx * 2) || !flood(x, y, .7)) break; L = s - s0; }
-        if (L > 25 && (!best || L > best.L)) best = { L: Math.min(L, 150), s0, cx, cy }; }
+        for (s = s0; s < s0 + 90; s += 3) { const x = b.cx + cx * s, y = b.cy + cy * s; if (roofAt(x, y) || roofAt(x + cy * 2, y - cx * 2) || roofAt(x - cy * 2, y + cx * 2) || !flood(x, y, .7)) break; L = s - s0; }
+        const sc_ = L * (.6 + .8 * hash(rf.i * 3.1 + a)); if (L > 25 && (!best || sc_ > best.sc)) best = { L, sc: sc_, s0, cx, cy }; }   // random-weighted: boats come from different bearings, not in a column
       if (!best) continue;
       const x1 = b.cx + best.cx * best.s0, y1 = b.cy + best.cy * best.s0;
       boats.push({ type: 'rescue', rf, six: hash(rf.i * 9.1) > .5, x0: x1 + best.cx * best.L, y0: y1 + best.cy * best.L, x1, y1, L: best.L, v: 4.2 + hash(rf.i) * 1.4,
@@ -317,15 +317,15 @@ export async function init(api) {
     }
     // stalled vehicles on flooded roads (.45 - 1.5 m), at least 14 m apart
     const veh = [], taken = [];
-    const vc = runs(q => flood(q.x, q.y, .45, 1.5), 4).flatMap(run => run.pts.map(q => [hash(run.r.ri * 3.1 + q.s * .37), q, run.r]));
+    const vc = runs(q => flood(q.x, q.y, .45, 1.5), 4).flatMap(run => run.pts.filter(q => !run.r.lane || q.s < 12).map(q => [hash(run.r.ri * 3.1 + q.s * .37), q, run.r]));   // real roads, or parked in the house yard (never mid-field)
     vc.sort((a, b) => a[0] - b[0]);
     for (const [h, q, r] of vc) { if (veh.length >= CAP.veh) break; if (taken.some(([x, y]) => (x - q.x) ** 2 + (y - q.y) ** 2 < 196)) continue; taken.push([q.x, q.y]);
       const kk = hash(h * 91.7), id = kk < .14 ? 'trac' : kk < .32 ? 'auto' : kk < .4 ? 'toto' : kk < .48 ? 'ace' : kk < .53 ? 'pickup' : kk < .63 ? 'bolero' : kk < .76 ? 'swift' : kk < .88 ? 'wagonr' : 'alto';
       const md = VEH.find(m => m.id === id), side = (hash(h * 7) > .5 ? 1 : -1) * Math.max(0, r.w / 2 - 1.2) * .7, dir = Math.atan2(q.hy, q.hx) + (hash(h * 5) > .5 ? Math.PI : 0) + (hash(h * 3) - .5) * .6;
       veh.push({ id, md, x: q.x - q.hy * side, y: q.y + q.hx * side, yaw: dir, c: md ? md.cols[Math.floor(hash(h * 13) * md.cols.length)] : 0xffffff, ph: h * 6.28, haz: id !== 'trac' && id !== 'toto' && hash(h * 17) < .75 });
     }
-    // waders: people walking the road edge in waist-deep water (.3 - 1.3 m), in small files
-    const wad = []; const wr = runs(q => flood(q.x, q.y, .3, 1.3), 14).sort((a, b) => hash(a.r.ri * 1.3 + a.pts[0].s) - hash(b.r.ri * 1.3 + b.pts[0].s));
+    // waders: people walking the road edge in knee- to chest-deep water (.25 - .95 m), in small files, lanes only near the homestead (40 m)
+    const wad = []; const wr = runs(q => flood(q.x, q.y, .25, .95), 14).map(run => run.r.lane ? { ...run, pts: run.pts.filter(q => q.s < 40) } : run).map(run => ({ ...run, L: (run.pts.length - 1) * 4 })).filter(run => run.pts.length >= 4).sort((a, b) => hash(a.r.ri * 1.3 + a.pts[0].s) - hash(b.r.ri * 1.3 + b.pts[0].s));
     for (let k = 0; wad.length < CAP.wader && k < wr.length * 3; k++) { const run = wr[k % wr.length], h = hash(k * 4.7 + run.r.ri), n = 1 + Math.floor(h * 4), side = (hash(k * 2.1) > .5 ? 1 : -1) * Math.max(.6, run.r.w / 2 - .5);
       const v = .45 + hash(k * 6.6) * .3, off = hash(k * 8.8) * 2 * run.L;
       for (let j = 0; j < n && wad.length < CAP.wader; j++) { const kk = hash(k * 3.3 + j * 1.9);
@@ -339,7 +339,14 @@ export async function init(api) {
     for (const [h, q, r, wx] of sc) { if (stock.length >= CAP.stock) break; if (stock.some(o => (o.x - q.x) ** 2 + (o.y - q.y) ** 2 < 900)) continue; const n = 2 + Math.floor(hash(h * 3) * 4);
       for (let j = 0; j < n && stock.length < CAP.stock; j++) { const g = hash(h * 7 + j) < .4, a = hash(h * 11 + j) * 6.28, d = 1 + j * 1.6, x = q.x + Math.cos(a) * d * .5 + q.hx * (j - n / 2) * 2.2, y = q.y + Math.sin(a) * d * .5 + q.hy * (j - n / 2) * 2.2;
         if (dep(x, y) > .02 || visWet(x, y) || visWet(x + 1.5, y) || visWet(x - 1.5, y) || visWet(x, y + 1.5) || visWet(x, y - 1.5) || roofAt(x, y)) continue; stock.push({ x, y, wx, goat: g, c: (g ? GOAT : COW)[Math.floor(hash(h * 5 + j) * (g ? GOAT : COW).length)], yaw: Math.atan2(q.hy, q.hx) + (hash(h + j * 2) - .5) * 2.4, ph: hash(h * 13 + j) * 6.28, road: r.lane ? 0 : r.w }); } }
-    S = { roofs, boats, veh, wad, stock };
+    // leaving home (DISPLAY): while the village is still dry (water at the START of the cine tween), short files of people with bundles
+    // and their cattle walk out along dry roads near the focus, away from its centre; each file's clock persists until __lifeReset
+    const evac = [], L0 = api.T4?.tw ? api.T4.tw.A : api.level, d0 = (x, y) => { const l = sample(L0, x, y); return l < -900 ? -1 : l + api.delta - sample(api.ground, x, y); };
+    const er = runs(q => d0(q.x, q.y) < -.05 && Math.hypot(q.x - F.x, q.y - F.y) < Math.min(F.R, 280), 40).sort((a, b) => (a.r.lane ? 1 : 0) - (b.r.lane ? 1 : 0) || hash(a.r.ri * 2.3 + a.pts[0].s) - hash(b.r.ri * 2.3 + b.pts[0].s));
+    for (let k = 0; k < er.length && evac.length < CAP.evac; k++) { const run = er[k], a = run.pts[0], b = run.pts.at(-1), h = hash(k * 5.1 + run.r.ri), id = run.r.ri + ':' + a.s;
+      if (evac.some(e => Math.hypot(e.run.pts[0].x - a.x, e.run.pts[0].y - a.y) < 40)) continue;
+      evac.push({ run, id, dir: Math.hypot(b.x - F.x, b.y - F.y) >= Math.hypot(a.x - F.x, a.y - F.y) ? 1 : -1, v: .85 + h * .3, off: 6 + h * Math.min(30, run.L * .3), np: 2 + Math.floor(h * 3), nc: 1 + Math.floor(hash(h * 9) * 3), h }); }
+    S = { roofs, boats, veh, wad, stock, evac };
   }
   const lvSum = () => { const L = selSrc(), n = L.length, st = Math.max(1, Math.floor(n / 211)); let h = 0; for (let i = 0; i < n; i += st) h = (h * 31 + (L[i] * 20 | 0)) | 0; return h; };   // level arrays change in place (4D days load async)
   const waterKey = () => `${api.T4?.cur}|${lvSum()}|${api.delta}|${RDkey}|${(api.roadPaths || []).length}|${F.x},${F.y},${F.R}`;
@@ -370,36 +377,43 @@ export async function init(api) {
       const pl = bt.type === 'country' ? P.cb : bt.six ? P.rb6 : P.rb4; pl.add(x, w - (bt.type === 'country' ? .22 : .12) + bob, z, bt.yaw, null, -1, 1, pitch, Math.sin(t * 1.1 + bt.ph) * .03, w - .1);
       cnt[bt.type === 'rescue' ? 'rescueBoats' : bt.type === 'patrol' ? 'patrolBoats' : 'countryBoats']++;
       const sx = x - Math.cos(bt.yaw) * (bt.type === 'country' ? 3.2 : 2.4), sy = y - Math.sin(bt.yaw) * (bt.type === 'country' ? 3.2 : 2.4);
-      addWake(sx, w + .05, SIZE_Y - sy, bt.yaw, bt.type === 'country' ? 6 : 5 + sp * 1.8, bt.type === 'country' ? .45 * sp : Math.min(.75, sp / 4.5));
-      for (let r = 0; r < 2; r++) { const a = ((t / 2.6 + bt.ph + r * .5) % 1); addRing(x, w + .06, z, sp > .5 ? 2.6 : 4, a); }
+      addWake(sx, w + .02, SIZE_Y - sy, bt.yaw, bt.type === 'country' ? 6 : 5 + sp * 1.8, bt.type === 'country' ? .45 * sp : Math.min(.75, sp / 4.5));
+      if (sp <= .5) for (let r = 0; r < 2; r++) { const a = ((t / 2.6 + bt.ph + r * .5) % 1); addRing(x, w + .06, z, 2.4, a, bt.ph + r); }   // a moving boat makes a wake, not rings
     }
     // stalled vehicles: rest on the road bed at the real depth, bob a little, hazards blink
     for (const v of S.veh) { const d = dep(v.x, v.y), mx = v.id === 'trac' ? 1.7 : v.id === 'auto' || v.id === 'toto' ? 1.25 : 1.45; if (d < .35 || d > mx || permAt(v.x, v.y)) continue;
       const w = wsY(v.x, v.y), y = w - .15 - d + Math.sin(t * .9 + v.ph) * .025 + Math.min(.25, d * .15), z = SIZE_Y - v.y, tilt = Math.sin(t * .7 + v.ph) * .012 + .02, roll = Math.sin(t * .8 + v.ph * 2) * .015;
       const pl = v.id === 'trac' ? P.trac : VP[v.id]; if (!pl) continue; pl.add(v.x, y, z, v.yaw, v.id === 'trac' ? 0xffffff : v.c, -1, 1, tilt, roll, w - .1); cnt.vehicles++;
-      addRing(v.x, w + .06, z, 2.4, (t / 3.4 + v.ph) % 1); cnt.ripples++;
+      addRing(v.x, w + .06, z, 1.6, (t / 3.4 + v.ph) % 1, v.ph); cnt.ripples++;
       if (v.haz && v.md) { const on = ((t * 1.5 + v.ph) % 1) < .5, c = Math.cos(v.yaw), s = Math.sin(v.yaw), L = v.md.L / 2 - .06, Wd = v.md.W / 2 - .12, hy = y + v.md.H * .45;
         for (const [a, b] of [[L, Wd], [L, -Wd], [-L, Wd], [-L, -Wd]]) { const lx = v.x + c * a - s * b, ly = v.y + s * a + c * b; if (hy > w - .3) { addLamp(lx, hy, SIZE_Y - ly, on); cnt.hazardLamps++; } } } }
     // waders
     for (const p of S.wad) { const run = p.run, ph = (t * p.v + p.off) / Math.max(run.L, 1), tri = ph % 2, s = run.L * (tri < 1 ? tri : 2 - tri), q = at(run, s), dir = tri < 1 ? 1 : -1;
-      const x = q[0] - q[3] * p.side, y = q[1] + q[2] * p.side, d = dep(x, y); if (d < .25 || d > 1.35 || permAt(x, y)) continue;
+      const x = q[0] - q[3] * p.side, y = q[1] + q[2] * p.side, d = dep(x, y); if (d < .25 || d > 1.0 || permAt(x, y)) continue;
       const w = wsY(x, y), z = SIZE_Y - y, yaw = Math.atan2(q[3] * dir, q[2] * dir), sway = Math.sin(t * 2.4 * p.v / .6 + p.ph);
       P[p.kind].add(x, w - .15 - d + Math.abs(sway) * .04, z, yaw + sway * .08, p.c, -1, 1, .06, sway * .05, w - .1); cnt.waders++;
-      addRing(x, w + .06, z, 2.2, (t / 1.5 + p.ph) % 1); cnt.ripples++; }
+      addRing(x, w + .06, z, 1.2, (t / 1.5 + p.ph) % 1, p.ph); cnt.ripples++; }
     // livestock: stay on dry crests while the water next to them is up
     for (const a of S.stock) { if (dep(a.x, a.y) > .05 || visWet(a.x, a.y) || !flood(a.wx[0], a.wx[1], .2)) continue;
       (a.goat ? P.goat : P.cow).add(a.x, gY(a.x, a.y) + (a.road ? .33 : 0), SIZE_Y - a.y, a.yaw + Math.sin(t * .15 + a.ph) * .15, a.c); cnt.livestock++; }
+    // leaving home: people first, cattle behind, 2.2 m apart; hidden once the drawn water there is past knee deep
+    for (const e of S.evac) { if (!evT.has(e.id)) evT.set(e.id, t); const run = e.run, T0 = t - evT.get(e.id), n = e.np + e.nc;
+      for (let i = 0; i < n; i++) { let s = e.off + e.v * T0 - i * 2.4; if (s < 0 || s > run.L) continue; if (e.dir < 0) s = run.L - s;
+        const q = at(run, s), cow_ = i >= e.np, sd = (hash(e.h * 7 + i) - .5) * 1.2 + .6, x = q[0] - q[3] * sd, y = q[1] + q[2] * sd, d = dep(x, y); if (d > .45 || roofAt(x, y)) continue;
+        const sway = Math.sin(t * 4.2 * e.v + i * 1.7), yaw = Math.atan2(q[3] * e.dir, q[2] * e.dir), gz = d > 0 ? wsY(x, y) - .15 - d : gY(x, y) + (run.r.lane ? 0 : .3), z = SIZE_Y - y;
+        if (cow_) { P.cow.add(x, gz + Math.abs(sway) * .03, z, yaw + sway * .05, COW[Math.floor(hash(e.h * 5 + i) * COW.length)], -1, 1, 0, 0, d > 0 ? wsY(x, y) - .1 : -1e5); cnt.livestock++; }
+        else { P[i === 0 ? 'wB' : i % 2 ? 'wK' : 'wW'].add(x, gz + Math.abs(sway) * .04, z, yaw + sway * .08, CLOTH[Math.floor(hash(e.h * 9 + i) * CLOTH.length)], -1, 1, .05, sway * .05, d > 0 ? wsY(x, y) - .1 : -1e5); cnt.evacuees = (cnt.evacuees || 0) + 1; } } }
     cnt.ripples = nRing;
     for (const p of POOLS) { p.m.count = p.n; p.m.instanceMatrix.needsUpdate = true; if (p.m.instanceColor) p.m.instanceColor.needsUpdate = true; p.ph.needsUpdate = p.wl.needsUpdate = true; }
     ring.count = nRing; ring.instanceMatrix.needsUpdate = true; ringA.needsUpdate = true;
     wake.count = nWake; wake.instanceMatrix.needsUpdate = true; wakeA.needsUpdate = true;
     lamp.count = halo.count = nLamp; lamp.instanceMatrix.needsUpdate = halo.instanceMatrix.needsUpdate = true; if (lamp.instanceColor) lamp.instanceColor.needsUpdate = true;
-    ringCol.value.set(.9, .84, .72).multiplyScalar(1 - .6 * U.uNight.value);
+    ringCol.value.set(.55, .48, .38).multiplyScalar(1 - .6 * U.uNight.value); foamCol.value.set(.62, .55, .45).multiplyScalar(1 - .6 * U.uNight.value);
   }
   api.steps.push(step);
   window.__life = () => ({ ...cnt, focus: { ...F }, selected: { roofs: S.roofs.length, boats: S.boats.length, vehicles: S.veh.length, waders: S.wad.length, livestock: S.stock.length } });
   window.__lifeFocus = (x, y, R = 400, caps) => { if (x == null) { F.auto = true; } else Object.assign(F, { x, y, R, auto: false }); if (caps) Object.assign(CAP, caps); dirty = true; return F; };
-  window.__lifeReset = () => { born.clear(); dirty = true; };   // rescue boats set out again from the current time
+  window.__lifeReset = () => { born.clear(); evT.clear(); dirty = true; };   // rescue boats set out again from the current time
   window.__lifeWhere = kind => kind === 'roof' ? S.roofs.map(r => [r.b.cx, r.b.cy, r.figs.length]) : kind === 'boat' ? S.boats.map(b => b.type === 'rescue' ? [b.x1, b.y1, b.type, b.x0, b.y0] : [b.run.pts[0].x, b.run.pts[0].y, b.type])
     : kind === 'veh' ? S.veh.map(v => [v.x, v.y, v.id]) : kind === 'wader' ? S.wad.map(w => [w.run.pts[0].x, w.run.pts[0].y, w.kind]) : S.stock.map(a => [a.x, a.y, a.goat ? 'goat' : 'cow']);
   window.__lifeBoats = () => S.boats.map(b => [b.type, b.lx ?? b.x0 ?? b.run.pts[0].x, b.ly ?? b.y0 ?? b.run.pts[0].y, b.vis | 0]);   // live boat positions (camera 'track')

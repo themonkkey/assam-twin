@@ -20,7 +20,7 @@ export async function init(api) {
       for (const e of M.get(i * 8192 + j) || []) if (e.top > t && Math.hypot(e.x - x, e.y - y) < e.r + rad) t = e.top;
     return t; };
   let TB = null, TBsrc = null;                                                     // tree tops read back from the tree instances (50 m buckets)
-  const treeTop = (x, y, rad) => { const G = api.scene.children.find(g => g.isGroup && g.userData && "nP" in g.userData);
+  const treeTop = (x, y, rad) => { const G = api.scene.children.find(g => g.isGroup && g.userData && "nPalm" in g.userData);
     if (!G || !G.visible) return -1e9; if (TBsrc !== G) { TB = new Map(); TBsrc = G; const m = new THREE.Matrix4(), bx = new THREE.Box3();
       for (const im of G.children) { if (!im.isInstancedMesh) continue; im.geometry.boundingBox || im.geometry.computeBoundingBox();
         for (let i = 0; i < im.count; i++) { im.getMatrixAt(i, m); bx.copy(im.geometry.boundingBox).applyMatrix4(m); const ex = bx.max.x, wx = bx.min.x, cx = (ex + wx) / 2, cy = SIZE_Y - (bx.max.z + bx.min.z) / 2;
@@ -77,10 +77,10 @@ export async function init(api) {
     // bank into turns from the real motion: lateral accel -> atan(a/g), clamped to roll deg
     let roll = 0; if (sp.roll && s.pc) { const h = .12, A = poseRaw(s, s.t - h).p, B = poseRaw(s, s.t + h).p, C = poseRaw(s, s.t).p, vel = _a.subVectors(B, A).divideScalar(2 * h), acc = _b.copy(A).add(B).addScaledVector(C, -2).divideScalar(h * h);
       const sp2 = Math.hypot(vel.x, vel.z); if (sp2 > .5) { const lat = (vel.z * acc.x - vel.x * acc.z) / sp2; roll = cl(Math.atan(lat / 9.8), -sp.roll * D2R, sp.roll * D2R); } }
-    rollS = s.t === 0 ? roll : rollS + (roll - rollS) * (1 - Math.exp(-dt / .35));
+    rollS = s.t === 0 ? roll : rollS + (roll - rollS) * (1 - Math.exp(-dt / 1.0));   // heavy smoothing: a flat floodplain shows every tilt
     const k = sp.shake || 0, tt = s.t + (sp.seed || 0) * 13.7;
     camera.position.copy(o.p); if (k) camera.position.add(_fs.set(noise(tt, 7), noise(tt, 8) * .6, noise(tt, 9)).multiplyScalar(.35 * k));
-    camera.up.set(0, 1, 0); camera.lookAt(o.t); camera.rotateZ(rollS + (k ? noise(tt, 3) * .5 * k * D2R : 0));
+    camera.up.set(0, 1, 0); camera.lookAt(o.t); camera.rotateZ(rollS + (k ? noise(tt, 3) * .2 * k * D2R : 0));
     if (k) { camera.rotateY(noise(tt, 1) * .45 * k * D2R); camera.rotateX(noise(tt, 2) * .35 * k * D2R); }
     const alt = o.p.y - surf(o.p.x, SIZE_Y - o.p.z), nr = cl(alt * .08, .3, near0);  // low passes: pull the near plane in
     if (camera.fov !== fov || camera.near !== nr) { camera.fov = fov; camera.near = nr; camera.updateProjectionMatrix(); }
@@ -115,7 +115,7 @@ export async function init(api) {
       const at = f => inWin(bx + cx * D * f, by + cy * D * f), [ax, ay] = inWin(bx - cx * (br + 22), by - cy * (br + 22)), lo = Math.max(roof + (o.h0 ?? 6), surf(ax, ay) + 3);
       return { ease: "inout", roll: 4, shake: .25, keys: [{ p: sc(ax, ay, lo), t: sc(...at(.5), lo - 6) }, { p: sc(bx + cx * 10, by + cy * 10, roof + 34), t: sc(...at(.75), T + 6) },
         { p: sc(...at(.3), T + h1 * .65), t: sc(x, y, T) }, { p: sc(...at(.48), T + h1), t: sc(x + cx * 40, y + cy * 40, T) }] }; },
-    flyover(x, y, o) { const L = o.len ?? 700, alt = o.alt ?? 22, look = o.look ?? 160; let P = o.road ? nearRoad(x, y, L) : null;   // fast low pass along a flooded road (road: true) or steered down the open water
+    flyover(x, y, o) { const L = o.len ?? 700, alt = o.alt ?? 22, look = o.look ?? 110; let P = o.road ? nearRoad(x, y, L) : null;   // fast low pass along a flooded road (road: true) or steered down the open water
       if (!P) { const hd = pickDir(x, y, o, h => wetFrac(x, y, h, L)), half = (h0, n) => { const out = []; let px = x, py = y, h = h0;
           for (let i = 0; i < n; i++) { let bh = h, bv = -1e9; for (let k = -3; k <= 3; k++) { const c = h + k * 6 * D2R; let v = -Math.abs(k) * .05;   // steer toward deeper, wider water ahead
               for (const [f, l] of [[60, 0], [60, 30], [60, -30], [110, 0]]) { const qx = px + Math.cos(c) * f - Math.sin(c) * l, qy = py + Math.sin(c) * f + Math.cos(c) * l; v += Math.min(2, Math.max(-.5, api.depthAt(qx, qy))); }
@@ -127,15 +127,15 @@ export async function init(api) {
       const atS = s => { const e = P.length - 1; if (s >= cum[e]) { const a = P[e - 1], b = P[e], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, k = (s - cum[e]) / l; return [b[0] + (b[0] - a[0]) * k, b[1] + (b[1] - a[1]) * k]; }
         let i = 1; while (cum[i] < s) i++; const f = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1); return [P[i - 1][0] + (P[i][0] - P[i - 1][0]) * f, P[i - 1][1] + (P[i][1] - P[i - 1][1]) * f]; };
       const n = o.keys ?? 9, K = []; for (let i = 0; i < n; i++) { const s = cum.at(-1) * i / (n - 1), q = atS(s), [ex, ey] = inWin(...atS(s + look));
-        K.push({ p: sc(q[0], q[1], Math.max(surf(q[0], q[1]) + alt, floorAt(q[0], q[1], 18))), t: sc(ex, ey, surf(ex, ey) + alt * .2) }); }
-      return { ease: o.ease ?? "linear", roll: 8, shake: .35, keys: K }; },
+        K.push({ p: sc(q[0], q[1], Math.max(surf(q[0], q[1]) + alt, floorAt(q[0], q[1], 18))), t: sc(ex, ey, surf(ex, ey) - alt * .6) }); }   // look down: horizon near the top third, water + people fill the frame
+      return { ease: o.ease ?? "linear", roll: 3, shake: .35, keys: K }; },
     orbit(x, y, o) { const h = o.h ?? 120, r = o.r ?? h * 1.6, a0 = o.a0 ?? (-sunH() / D2R + 180), T = surf(x, y);   // slow orbit, starts sun-behind-target
       return { ease: "inout", roll: 2, shake: .15, orbit: { c: sc(x, y, T), r, h: Math.max(h, floorAt(x, y, r) - T + 10), a0, a1: a0 + (o.sweep ?? 90) } }; },
     topdown(x, y, o) { const h0 = o.h0 ?? 160, h1 = o.h1 ?? 650, rot = o.rot ?? 60, n = 6, T = surf(x, y), a0 = o.a0 ?? 0;   // god's eye: rise straight up, slow rotation (tiny offset sets the heading)
       return { ease: "inout", shake: .1, keys: Array.from({ length: n + 1 }, (_, i) => { const f = i / n, h = T + h0 + (h1 - h0) * f, a = (a0 + rot * f) * D2R, off = h * .04; return { p: sc(x - Math.sin(a) * off, y - Math.cos(a) * off, h), t: sc(x, y, T) }; }) }; },
     pullback(x, y, o) { const d0 = o.d0 ?? 30, d1 = o.d1 ?? 520, h0 = o.h0 ?? 10, h1 = o.h1 ?? 260, T = surf(x, y);   // close on a detail, pull back + rise to wide
-      const hd = pickDir(x, y, { sun: "back", ...o }, h => (api.depthAt(x - Math.cos(h) * 200, y - Math.sin(h) * 200) > .2 ? .3 : 0)), cx = Math.cos(hd), cy = Math.sin(hd);
-      return { ease: o.ease ?? "out", roll: 2, shake: .2, keys: [0, .25, .55, 1].map(f => { const d = d0 + (d1 - d0) * f, [px, py] = inWin(x - cx * d, y - cy * d); return { p: sc(px, py, Math.max(T + h0 + (h1 - h0) * f * f, floorAt(px, py, 10))), t: sc(x + cx * 80 * f, y + cy * 80 * f, T + 1) }; }) }; },
+      const hd = pickDir(x, y, { sun: "side", ...o }, h => (api.depthAt(x + Math.cos(h) * 150, y + Math.sin(h) * 150) > .2 ? .5 : 0)), cx = Math.cos(hd), cy = Math.sin(hd);   // sun raking from the side, existing water beyond the target (the front comes toward us)
+      return { ease: o.ease ?? "out", roll: 0, shake: .2, keys: [0, .25, .55, 1].map(f => { const d = d0 + (d1 - d0) * f, [px, py] = inWin(x - cx * d, y - cy * d); return { p: sc(px, py, Math.max(T + h0 + (h1 - h0) * f * f, floorAt(px, py, 10))), t: sc(x + cx * 30 * f, y + cy * 30 * f, T + 1) }; }) }; },
     track(x, y, o) { let get = o.get; const dist = o.dist ?? 55, h = o.h ?? 22, a0 = o.a0 ?? (-sunH() / D2R + 150), a1 = o.a1 ?? a0 + 40;   // follow a moving thing (default: nearest rescue boat)
       if (!get && window.__lifeBoats && typeof o.kind !== 'number') { const B = window.__lifeBoats(), want = o.kind ?? 'rescue'; let bi = -1, bd = 1e18;   // default: nearest life-layer rescue boat (cine_life.js)
         B.forEach((f, i) => { if (f[0] === want) { const d = Math.hypot(f[1] - x, f[2] - y); if (d < bd) { bd = d; bi = i; } } });

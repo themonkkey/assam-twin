@@ -408,7 +408,7 @@ const TOD = {
   noon:      { el: 80, az: 15,  sun: "#fffaf0", si: 3.1, sky: "#e6f0fa", gnd: "#58513f", hi: 1.35, top: "#2f72c0", mid: "#86b2de", hor: "#d7e3ec", fog: "#d3dee8", fn: 3000, ff: 10000, ex: 1.0, bloom: .12, ws: "#9cbad6" },
   afternoon: { el: 36, az: 278, sun: "#fff0d2", si: 2.7, sky: "#e3e9f0", gnd: "#55493a", hi: 1.15, top: "#4a84c4", mid: "#a6c3dd", hor: "#ecdcc4", fog: "#d9d6cd", fn: 2200, ff: 8500, ex: 1.05, bloom: .2, ws: "#b4c4d2" },
   golden:    { el: 10, az: 292, sun: "#ffb265", si: 4.2, sky: "#9fb4dc", gnd: "#5a4230", hi: 1.05, top: "#3a5f9e", mid: "#e7a983", hor: "#ffd08a", fog: "#dcb594", fn: 1900, ff: 9000, ex: 1.12, bloom: .3, ws: "#f2bb8e" } };
-if (CINE) Object.assign(TOD.golden, { el: 14, hi: 1.35, gnd: "#7a5a3c", top: "#4d5f8e", fn: 800, ff: 5500 });   // cine grade (art choice): sun a bit higher so flat fields catch light, warm haze separates the planes
+if (CINE) Object.assign(TOD.golden, { el: 15, hi: 1.4, gnd: "#7a5a3c", top: "#4d5f8e", fn: 800, ff: 5500, ex: 1.2 });   // cine grade (art choice): sun a bit higher so flat fields catch light, warm haze separates the planes
 const L = { cur: null, from: null, to: null, t: 1 };
 const skyCv = document.createElement("canvas"); skyCv.width = 2; skyCv.height = 256; const skyTex = new THREE.CanvasTexture(skyCv); skyTex.colorSpace = THREE.SRGBColorSpace;
 const sunSprite = (() => { const cv = document.createElement("canvas"); cv.width = cv.height = 256; const x = cv.getContext("2d"), g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
@@ -462,22 +462,22 @@ const FX = new Float32Array(GR * GC), FY = new Float32Array(GR * GC);
 const waterMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.0, transparent: true, depthWrite: false });
 waterMat.onBeforeCompile = s => {
   Object.assign(s.uniforms, U);
-  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aDepth; attribute vec2 aFlow; varying float vDepth; varying vec3 vW; varying vec2 vFlow;")
-    .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvDepth = aDepth; vFlow = aFlow; vW = (modelMatrix * vec4(transformed, 1.0)).xyz;");
+  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aDepth; attribute vec2 aFlow; varying float vDepth; varying vec3 vW; varying vec2 vFlow;" + (CINE ? " attribute float aGnd; varying float vGnd;" : ""))
+    .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvDepth = aDepth; vFlow = aFlow; vW = (modelMatrix * vec4(transformed, 1.0)).xyz;" + (CINE ? " vGnd = aGnd;" : ""));
   s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
 uniform float uTime, uNight, uDepthMap; uniform vec3 uSky; varying float vDepth; varying vec3 vW; varying vec2 vFlow;
-uniform sampler2D uObs; uniform vec2 uSize; uniform vec4 uDrone;
+uniform sampler2D uObs; uniform vec2 uSize; uniform vec4 uDrone;${CINE ? " uniform float uV; varying float vGnd;" : ""}
 ${NOISE}
 ${CLOUD}
 float fh(vec2 q) { return vnoise(q * .55) * .6 + vnoise(q * 1.9) * .4; }
 float wv(vec2 p, vec2 d, float f, float sp) { return sin(dot(p, d) * f + uTime * sp); }`)
     .replace("#include <color_fragment>", `#include <color_fragment>
 float dd = clamp(vDepth / 2.5, 0.0, 1.0);
-vec3 shallow = vec3(0.22, 0.30, 0.28), deep = vec3(0.05, 0.11, 0.15);
+vec3 shallow = ${CINE ? "vec3(0.13, 0.10, 0.065), deep = vec3(0.06, 0.045, 0.03)" : "vec3(0.22, 0.30, 0.28), deep = vec3(0.05, 0.11, 0.15)"};   // cine: Brahmaputra silt brown (art choice)
 vec3 wc = mix(shallow, deep, dd);
 float fr = pow(1.0 - clamp(normalize(cameraPosition - vW).y, 0.0, 1.0), 5.0);
-diffuseColor.rgb = mix(wc, uSky, fr * 0.35);
-diffuseColor.a = smoothstep(0.0, 0.06, vDepth) * mix(0.86, 0.97, dd);
+diffuseColor.rgb = mix(wc, uSky, fr * ${CINE ? "0.22" : "0.35"});
+diffuseColor.a = ${CINE ? "smoothstep(0.0, .15, (vW.y - vGnd) / uV - .1 + (vnoise(vW.xz * .04) - .5) * .2)" : "smoothstep(0.0, 0.06, vDepth)"} * mix(0.86, 0.97, dd);   // cine: fade on the true water-over-ground depth, ragged shoreline
 // flow map: two noise layers slide along the flow, cross-faded so they never stretch
 vec2 fl = vFlow; float spd = length(fl); vec2 fdir = fl / max(spd, 1e-4);
 float ph0 = fract(uTime * .16), ph1 = fract(uTime * .16 + .5), fw = abs(1.0 - 2.0 * ph0);
@@ -514,6 +514,15 @@ vec3 nW = normalize(vec3(-gx * .025 - sl.x * .22 + fine * .08, 1.0, -gz * .025 -
 normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);`)
     .replace("#include <fog_fragment>", "gl_FragColor.rgb *= cloudShade(vW.xz);\n#include <fog_fragment>");
 };
+// cine only (display): the water sheet is carried flat 2 cells past the radar edge (highest neighbouring wet level) so the terrain clips it
+// along the ground contour instead of a 30 m cell staircase; the shader fades it on the true water-over-ground depth (aGnd = ground height)
+const WG = CINE ? new Float32Array(GR * GC) : null, SHM = CINE ? new Uint8Array(GR * GC) : null; if (CINE) waterGeo.setAttribute("aGnd", new THREE.BufferAttribute(WG, 1));
+function cineShore() { const Y = waterGeo.attributes.position.array, V = U.uV.value;
+  for (let r = 0; r < GR; r++) for (let c = 0; c < GC; c++) { const vi = r * GC + c, gi = (GR - 1 - r) * GC + c; WG[vi] = (ground[gi] - Z0) * V; SHM[vi] = perm[gi] || level[gi] + delta - ground[gi] > 0 ? 1 : 0; }
+  for (let p = 1; p <= 2; p++) for (let r = 0; r < GR; r++) for (let c = 0; c < GC; c++) { const vi = r * GC + c; if (SHM[vi]) continue; let m = -1e9;
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const rr = r + dr, cc = c + dc; if (rr < 0 || cc < 0 || rr >= GR || cc >= GC) continue; const o = rr * GC + cc; if (SHM[o] && SHM[o] <= p && Y[o * 3 + 1] > m) m = Y[o * 3 + 1]; }
+    if (m > Y[vi * 3 + 1]) { Y[vi * 3 + 1] = m; SHM[vi] = p + 1; } }
+  waterGeo.attributes.aGnd.needsUpdate = true; }
 const water = new THREE.Mesh(waterGeo, waterMat); water.position.copy(terr.position); water.renderOrder = 2; scene.add(water);
 
 // ---- buildings: paint, tin roofs, windows per 3 m storey, wet line, night lights (off where flooded = power cut)
@@ -524,6 +533,7 @@ const blds = D.buildings.map((b, i) => {
   for (let k = 0; k < xy.length; k += 2) { pts.push(new THREE.Vector2(xy[k], xy[k + 1])); cx += xy[k]; cy += xy[k + 1]; }
   return { ...b, pts, cx: cx / pts.length, cy: cy / pts.length, seed: hash(i + 1) };
 });
+if (CINE) for (const b of blds) { let a = 0; const P = b.pts; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p.x * q.y - q.x * p.y; } if (Math.abs(a) / 2 < 25 && b.h > 8) b.h = 6; }   // cine (display): tiny tall footprints (tanks / mis-heights) read as glitches
 const bMat = new THREE.MeshStandardMaterial({ vertexColors: false, roughness: 0.85, metalness: 0.0 });
 bMat.onBeforeCompile = s => {
   Object.assign(s.uniforms, U);
@@ -555,7 +565,7 @@ if (wall > 0.5) {
   }
   col *= mix(0.62, 1.0, smoothstep(0.0, 2.5, above)) * (1.0 - 0.18 * smoothstep(hgt - 0.5, hgt - 0.05, above));
   col = mix(col, col * vec3(.48, .44, .36), step(zm, wl));                // wall below the water level at this building
-} else {
+${CINE ? "  col *= 1.0 - .4 * smoothstep(.3, .0, zm - wl) * step(wl, zm);          // cine: damp band just above the water line\n" : ""}} else {
   col = vRoof;
   if (vMeta.x > 0.5) {                                                    // corrugated tin: ribs down the slope, rust streaks
     float a = dot(vW.xz, vMeta.yz) * 10.5, fw = clamp(1.0 - fwidth(a) * 0.6, 0.0, 1.0);
@@ -791,9 +801,21 @@ const FROND = (() => { const pos = [], col = [], N = 9, S = 7;
     for (let i = 0; i < S; i++) { const t0 = i / S, t1 = (i + 1) / S, a0 = pt(t0, 1), b0 = pt(t0, -1), a1 = pt(t1, 1), b1 = pt(t1, -1);
       pos.push(...a0, ...b0, ...a1, ...b0, ...b1, ...a1); const s0 = .75 + .35 * t0, s1 = .75 + .35 * t1; col.push(s0, s0, s0, s0, s0, s0, s1, s1, s1, s0, s0, s0, s1, s1, s1, s1, s1, s1); } }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g; })();
+// DISPLAY (illustrative) homestead groves, not data: big windows carry no canopy layer, so the cine cut rings small houses with areca palms
+// and broadleaf (banana / bamboo / mango) clumps, 3-7 crowns 3-10 m outside the walls, the way rural Assam homesteads sit in groves
+function cineGroves() {
+  const G = new Map(), out = [], K = 40, key = (x, y) => Math.floor(x / K) * 65536 + Math.floor(y / K);
+  for (const b of blds) { const r = Math.min(14, Math.sqrt((b.rp || (b.rp = roofPlan(b)) || { area: 40 }).area) * .75); b._gr = r; for (const k of [key(b.cx, b.cy)]) (G.get(k) || G.set(k, []).get(k)).push(b); }
+  const clear = (x, y) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of G.get(key(x + i * K, y + j * K)) || []) if (Math.hypot(o.cx - x, o.cy - y) < o._gr + 1.5) return false; return true; };
+  const cand = blds.filter(b => b.h < 8 && b.rp && b.rp.area < 300).map((b, i) => [hash(b.seed * 77.7), b]).sort((a, b) => a[0] - b[0]).slice(0, 7000);
+  for (const [h, b] of cand) { const n = 3 + Math.floor(hash(h * 13) * 5);
+    for (let j = 0; j < n; j++) { const a = hash(h * 31 + j * 7.7) * 6.283, d = b._gr + 3 + hash(h * 17 + j * 3.3) * 7, x = b.cx + Math.cos(a) * d, y = b.cy + Math.sin(a) * d;
+      if (x < 2 || y < 2 || x > SIZE_X - 2 || y > SIZE_Y - 2 || !clear(x, y)) continue; const k = hash(h * 5 + j * 1.7);
+      if (k < .4) out.push(x, y, 6 + k * 6, 1.6 + k * 2); else out.push(x, y, 4 + (k - .4) * 6, 2.6 + (k - .4) * 3); } }   // areca: tall + narrow (drawn as palm), broadleaf: low + wide
+  return new Float32Array(out); }
 function buildTrees() {
   if (treeG) { scene.remove(treeG); treeG.children.forEach(m => m.geometry.dispose?.()); treeG = null; }
-  const T = C?.trees?.xyhr; if (!T) return;
+  const T = C?.trees?.xyhr || (CINE && BW ? cineGroves() : null); if (!T) return;
   const n = T.length / 4, V = U.uV.value, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
   const isPalm = i => T[i * 4 + 2] >= 7 && T[i * 4 + 3] <= 2.4;
   let nP = 0; for (let i = 0; i < n; i++) if (isPalm(i)) nP++;
@@ -909,6 +931,7 @@ function roofPlan(b) {
   return { ux, uy, vx, vy, u0, u1, v0, v1, du, dv, area, rect };
 }
 let roofKit = null;
+const CWALL = [0x8c7a62, 0xa8957a, 0x9a8a70, 0x7f7262], CROOF = [0x9a9fa3, 0x8a8f93, 0x7d5a44, 0x9a9fa3, 0x6f5040, 0xa5a9ac];   // cine (display): ikra walls, corrugated tin / rust roofs
 const ROOFS = [0x9aa3a8, 0x8f989d, 0xa7adb0, 0x9aa3a8, 0x8e5c47, 0x5f8066, 0x587a96, 0x9aa3a8];   // galvanised most, some painted (display)
 function buildBuildings() {
   markFacilities();
@@ -937,8 +960,8 @@ function buildBuildings() {
       const m = mergeGeometries([g, rg]); g.dispose(); rg.dispose(); g = m; nGable++;
     }
     const n = g.attributes.position.count;
-    c.setHex(b.src === 1 ? 0xe4e0d8 : 0xb9b4ab);                                    // walls: lighter = height measured, darker = estimated
-    r.setHex(gable ? ROOFS[Math.floor(b.seed * ROOFS.length)] : (b.src === 1 ? 0xc9c4ba : 0xb2ada3));
+    c.setHex(CINE && gable ? CWALL[Math.floor(b.seed * 7.3 % 1 * CWALL.length)] : b.src === 1 ? 0xe4e0d8 : 0xb9b4ab);   // walls: lighter = height measured, darker = estimated (cine: ikra bamboo-mud tones)
+    r.setHex(gable ? (CINE ? CROOF : ROOFS)[Math.floor(b.seed * (CINE ? CROOF : ROOFS).length)] : (b.src === 1 ? 0xc9c4ba : 0xb2ada3));
     if (b.fac) { c.lerp(new THREE.Color(b.fac), .5); r.lerp(new THREE.Color(b.fac), .62); }
     const P = new Float32Array(n * 3), R = new Float32Array(n * 3), I = new Float32Array(n * 4), M = new Float32Array(n * 3);
     const mt = gable ? [1, rp.vx, -rp.vy] : [0, 0, 0];                               // rib direction runs down the slope (across the ridge)
@@ -980,7 +1003,7 @@ function update() {
     const vi = r * GC + c, gi = (GR - 1 - r) * GC + c, wl = level[gi] + delta, d = perm[gi] ? Math.max(wl - ground[gi], 1) : wl - ground[gi];
     wp.setY(vi, d > 0 ? (wl - Z0) * V + 0.15 : (ground[gi] - Z0) * V - 0.5); wd.setX(vi, Math.max(d, 0));
   }
-  wp.needsUpdate = wd.needsUpdate = true; waterGeo.computeVertexNormals();
+  if (CINE) cineShore(); wp.needsUpdate = wd.needsUpdate = true; waterGeo.computeVertexNormals();
   const info = bmesh.geometry.attributes.aInfo, imp = bmesh.geometry.attributes.aImp, cnt = CLASSES.map(() => 0), c = new THREE.Color();
   blds.forEach((b, i) => {
     const wl = sample(level, b.cx, b.cy) + delta, d = Math.max(0, wl - b.base); b.depth = d; const k = klass(d, b.h); cnt[k]++;
@@ -1464,19 +1487,19 @@ async function setDay(k) {
 function startTw(old, T) {
   const n = GR * GC, A = new Float32Array(n), B = Float32Array.from(level), END = Float32Array.from(level);
   for (let j = 0; j < n; j++) { const a = old[j], b = level[j]; A[j] = a > -900 ? a : b > -900 ? Math.min(b, ground[j]) - .3 : -999; if (b <= -900 && a > -900) B[j] = Math.min(a, ground[j]) - .3; }
-  // newly wet cells flood in order (display timing, end state is the data): the front spreads from water already on screen and from the
-  // deepest 10% of new cells (low channels), and deeper cells go first, so the edge creeps out over the fields instead of one sheet appearing.
-  // W = when each cell's own rise starts (percentile rank of distance, spread over 0..40% of the tween); from there its surface climbs from
+  // newly wet cells flood in order (display timing, end state is the data): the front spreads from water already on screen (from the
+  // deepest 10% of new cells only if the window had no water), and deeper cells go first, so the edge creeps out over the fields instead of one sheet appearing.
+  // W = when each cell's own rise starts (percentile rank of distance, spread over 0..85% of the tween); from there its surface climbs from
   // max(H, own depth + .3 m) below its final level (H = median new depth + .3 m) to the final level, so a cell breaks the surface when the rising sheet reaches its ground.
   const nw = []; for (let j = 0; j < n; j++) if (old[j] <= -900 && B[j] > -900) nw.push(j);
   const W = new Float32Array(n); let H = 1;
   if (nw.length) { const dep = j => END[j] - ground[j], ds = nw.map(dep).sort((a, b) => a - b), p90 = ds[Math.floor(ds.length * .9)];
-    const dist = new Float32Array(n).fill(1e9); for (let j = 0; j < n; j++) if (old[j] > -900) dist[j] = 0; for (const j of nw) if (dep(j) >= p90) dist[j] = 0;
+    const dist = new Float32Array(n).fill(1e9); let ow = 0; for (let j = 0; j < n; j++) if (old[j] > -900) { dist[j] = 0; ow++; } if (!ow) for (const j of nw) if (dep(j) >= p90) dist[j] = 0;   // one front from the water already there; p90 seeds only if the window was dry
     const rl = (j, o, c) => { if (dist[o] + c < dist[j]) dist[j] = dist[o] + c; };
     for (let r = 0; r < GR; r++) for (let c = 0; c < GC; c++) { const j = r * GC + c; if (c) rl(j, j - 1, 1); if (r) { rl(j, j - GC, 1); if (c) rl(j, j - GC - 1, 1.414); if (c < GC - 1) rl(j, j - GC + 1, 1.414); } }
     for (let r = GR - 1; r >= 0; r--) for (let c = GC - 1; c >= 0; c--) { const j = r * GC + c; if (c < GC - 1) rl(j, j + 1, 1); if (r < GR - 1) { rl(j, j + GC, 1); if (c < GC - 1) rl(j, j + GC + 1, 1.414); if (c) rl(j, j + GC - 1, 1.414); } }
     const rk = key => { const o = nw.slice().sort((a, b) => key(a) - key(b)), R = new Float32Array(n); o.forEach((j, i) => R[j] = (i + .5) / o.length); return R; };
-    const rd = rk(j => dist[j]); for (const j of nw) W[j] = .4 * rd[j] + 1e-4; H = ds[Math.floor(ds.length * .5)] + .3; }
+    const rd = rk(j => dist[j]); for (const j of nw) W[j] = .85 * rd[j] + 1e-4; H = ds[Math.floor(ds.length * .5)] + .3; }
   T4.tw = { A, B, END, W, H, t: 0, T }; stepTw(0);
 }
 function stepTw(dt) {
@@ -1491,7 +1514,7 @@ function updW() {   // light per-frame path while the water moves: water vertice
   for (let r = 0; r < GR; r++) for (let c = 0; c < GC; c++) {
     const vi = r * GC + c, gi = (GR - 1 - r) * GC + c, wl = level[gi] + delta, d = perm[gi] ? Math.max(wl - ground[gi], 1) : wl - ground[gi];
     wp.setY(vi, d > 0 ? (wl - Z0) * V + 0.15 : (ground[gi] - Z0) * V - 0.5); wd.setX(vi, Math.max(d, 0)); }
-  wp.needsUpdate = wd.needsUpdate = true; waterGeo.computeVertexNormals();
+  if (CINE) cineShore(); wp.needsUpdate = wd.needsUpdate = true; waterGeo.computeVertexNormals();
   const info = bmesh.geometry.attributes.aInfo, imp = bmesh.geometry.attributes.aImp, ia = info.array, im = imp.array, c = new THREE.Color();
   blds.forEach((b, i) => { const wl = sample(level, b.cx, b.cy) + delta, d = Math.max(0, wl - b.base); b.depth = d; c.setHex(CLASSES[klass(d, b.h)].col); const [s, n] = ranges[i], v = d > 0.05 ? wl : -999;
     for (let j = s; j < s + n; j++) { ia[j * 4 + 3] = v; im[j * 3] = c.r; im[j * 3 + 1] = c.g; im[j * 3 + 2] = c.b; } });
@@ -1771,9 +1794,9 @@ window.__trn = () => TRN && TRN.trains.map(a => ({ kind: a.kind, L: Math.round(a
 $("tFloat").onchange = e => { if (floatG) floatG.visible = e.target.checked; };
 // sky clouds: a dome of drifting noise clouds, lit by the sun colour; thicker and greyer in rain
 const cloudDome = new THREE.Mesh(new THREE.SphereGeometry(15000, 48, 16, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.ShaderMaterial({
-  uniforms: { uTime: U.uTime, uCloud: U.uCloud, uRain: U.uRain, uWindV: U.uWindV, uSunDir: { value: sunDir }, uSunCol: { value: new THREE.Color() } },
+  uniforms: { uTime: U.uTime, uCloud: U.uCloud, uRain: U.uRain, uWindV: U.uWindV, uSunDir: { value: sunDir }, uSunCol: { value: new THREE.Color() }, uGold: { value: 0 } },
   vertexShader: "varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
-  fragmentShader: `uniform float uTime, uCloud, uRain; uniform vec2 uWindV; uniform vec3 uSunDir, uSunCol; varying vec3 vD;
+  fragmentShader: `uniform float uTime, uCloud, uRain, uGold; uniform vec2 uWindV; uniform vec3 uSunDir, uSunCol; varying vec3 vD;
 ${NOISE}
 float fbm(vec2 p){ float a = .5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * vnoise(p); p = p * 2.03 + 7.1; a *= .5; } return s; }
 void main(){ vec3 d = normalize(vD); if (d.y < .005) discard;
@@ -1781,7 +1804,7 @@ void main(){ vec3 d = normalize(vD); if (d.y < .005) discard;
   float n = fbm(uv), cov = smoothstep(1.0 - uCloud - .12, 1.0 - uCloud + .22, n);
   float lit = pow(max(dot(d, uSunDir), 0.0), 6.0);
   vec3 c = mix(vec3(.93, .93, .94), uSunCol, .35) * (.72 + .3 * vnoise(uv * 3.4 + 3.0)) + uSunCol * lit * .5;
-  c = mix(c, vec3(.42, .45, .5), uRain * .75);
+  c = mix(c, vec3(.42, .45, .5), uRain * .75 * (1.0 - .6 * uGold)); c *= mix(vec3(1.0), uSunCol * 1.15, .45 * uGold);   // uGold: cine low-sun warm grade (0 on the normal page)
   gl_FragColor = vec4(c, cov * smoothstep(.005, .16, d.y) * .96); }`,
   transparent: true, depthWrite: false, side: THREE.BackSide, fog: false }));
 cloudDome.renderOrder = -1; scene.add(cloudDome);
@@ -1862,12 +1885,12 @@ function stepWeather(dt) {
     SND.g.gain.setTargetAtTime(on * r * (.08 + .22 * nearG), t, .3); SND.roar.gain.setTargetAtTime(on * r * r * (.15 + .25 * nearG), t, .3); }
   if (r > .8) { FL.t -= dt; if (FL.t < 0) { FL.t = 12 + Math.random() * 28; FL.f = 1; thunder(1 + Math.random() * 5, .5 + Math.random() * .5); } }   // heavy days: lightning + thunder
   FL.f = Math.max(0, FL.f - dt * 5); const fl = FL.f > 0 ? FL.f * (Math.sin(FL.f * 40) > -.3 ? 1 : .2) : 0;
-  U.uRain.value = r; U.uCloud.value = CINE ? Math.min(.55, .3 + .62 * r) :.3 + .62 * r; U.uWind.value = .35 + .75 * r; U.uCT.value += dt; RAIN.visible = r > .02;
+  U.uRain.value = r; U.uCloud.value = CINE ? Math.min(.55, .3 + .62 * r) : .3 + .62 * r; U.uWind.value = .35 + .75 * r; U.uCT.value += dt; RAIN.visible = r > .02;
   sun.intensity = o.si * (1 - (CINE ? .25 : .72) * r); hemi.intensity = o.hi * (1 - .2 * r) + fl * 3.5;
   const rh = r * Math.min(1, 1200 / camera.position.distanceTo(controls.target));   // rain haze is local: thins as the camera climbs above the storm
-  scene.fog.near = o.fn * (1 - .6 * rh) * fogK(); scene.fog.far = o.ff * (1 - .55 * rh) * fogK(); scene.fog.color.copy(_fog.set(o.fog).lerp(_wet, .7 * rh));
+  scene.fog.near = o.fn * (1 - .6 * rh) * fogK(); scene.fog.far = o.ff * (1 - .55 * rh) * fogK(); scene.fog.color.copy(_fog.set(o.fog).lerp(_wet, (CINE ? .25 : .7) * rh));
   sunSprite.material.opacity = Math.min(1, .35 + 1.6 * Math.max(0, 1 - o.el / 60)) * .7 * (1 - (CINE ? .4 : 1) * r); if (window.__bloom) window.__bloom.strength = o.bloom * (1 - (CINE ? .2 : .6) * r);
-  cloudDome.material.uniforms.uSunCol.value.set(o.sun); cloudDome.position.copy(camera.position); RAIN.material.uniforms.uCam.value.copy(camera.position); RAIN.visible = r > .02;
+  cloudDome.material.uniforms.uSunCol.value.set(o.sun); if (CINE) cloudDome.material.uniforms.uGold.value = Math.max(0, Math.min(1, 1 - o.el / 40)); cloudDome.position.copy(camera.position); RAIN.material.uniforms.uCam.value.copy(camera.position); RAIN.visible = r > .02;
 }
 const clock = new THREE.Clock();
 const _v = new THREE.Vector3(), DC = { f: 0, dirty: true };
