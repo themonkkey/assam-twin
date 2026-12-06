@@ -153,7 +153,7 @@ body.hideui #tl4 { opacity: .35; } body.hideui #tl4:hover { opacity: 1; } body.t
 #bigBar { display: flex; gap: 4px; } #bigBar select { background: var(--panel); color: inherit; border: 1px solid rgba(255,255,255,.14); border-radius: 8px; padding: 5px 8px; font: 600 12px system-ui; }
 body.hideui .panel, body.hideui #tip { display: none !important; }
 body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; }
-#tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; display: none; }
+#tip { position: absolute; z-index: 30; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; display: none; }
   .tog { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 6px; } .tog label { margin: 0; gap: 4px; align-items: center; color: var(--fg); }
   .lbl { pointer-events: auto; font: 600 11px system-ui; color: #fff; background: rgba(20,24,30,.78); border-radius: 4px; padding: 2px 6px 2px 3px; white-space: nowrap; transform: translateY(-14px); }
   .vlab.soi { border-color: rgba(255,210,122,.6) !important; }
@@ -378,7 +378,7 @@ const labelR = new CSS2DRenderer(); labelR.setSize(innerWidth, innerHeight);
 Object.assign(labelR.domElement.style, { position: "absolute", top: "0", left: "0", pointerEvents: "none", zIndex: "1" }); document.body.insertBefore(labelR.domElement, renderer.domElement.nextSibling);
 const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xb9cbd9, 2500, 8000);
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 2, BW ? Math.max(20000, 2.5 * Math.max(BW.ex, BW.ey)) : 20000);
-const fogK = () => BW || TOUR.on ? Math.max(1, Math.min(Math.max(BW ? Math.max(BW.ex, BW.ey) / 3000 : 1, TOUR.on ? 2.5 : 1), camera.position.distanceTo(controls.target) / 900)) : 1;   // big windows: haze recedes as the camera climbs (display)
+const fogK = () => BW || TOUR.on ? Math.max(1, Math.min(Math.max(BW ? Math.max(BW.ex, BW.ey) / 1500 : 1, TOUR.on ? 2.5 : 1), camera.position.distanceTo(controls.target) / 600)) : 1;   // big windows: haze recedes as the camera climbs (display)
 const controls = new OrbitControls(camera, renderer.domElement); controls.maxPolarAngle = Math.PI * .47; controls.enableDamping = true;
 const hemi = new THREE.HemisphereLight(0xdfe9f3, 0x4a4237, 1.2); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff3e0, 2.4); sun.position.set(SIZE_X / 2 - 1400, 1800, SIZE_Y / 2 + 900); sun.castShadow = true;
@@ -1789,7 +1789,8 @@ function stepWeather(dt) {
   FL.f = Math.max(0, FL.f - dt * 5); const fl = FL.f > 0 ? FL.f * (Math.sin(FL.f * 40) > -.3 ? 1 : .2) : 0;
   U.uRain.value = r; U.uCloud.value = .3 + .62 * r; U.uWind.value = .35 + .75 * r; U.uCT.value += dt; RAIN.visible = r > .02;
   sun.intensity = o.si * (1 - .72 * r); hemi.intensity = o.hi * (1 - .2 * r) + fl * 3.5;
-  scene.fog.near = o.fn * (1 - .6 * r) * fogK(); scene.fog.far = o.ff * (1 - .55 * r) * fogK(); scene.fog.color.copy(_fog.set(o.fog).lerp(_wet, .7 * r));
+  const rh = r * Math.min(1, 1200 / camera.position.distanceTo(controls.target));   // rain haze is local: thins as the camera climbs above the storm
+  scene.fog.near = o.fn * (1 - .6 * rh) * fogK(); scene.fog.far = o.ff * (1 - .55 * rh) * fogK(); scene.fog.color.copy(_fog.set(o.fog).lerp(_wet, .7 * rh));
   sunSprite.material.opacity = Math.min(1, .35 + 1.6 * Math.max(0, 1 - o.el / 60)) * .7 * (1 - r); if (window.__bloom) window.__bloom.strength = o.bloom * (1 - .6 * r);
   cloudDome.material.uniforms.uSunCol.value.set(o.sun); cloudDome.position.copy(camera.position); RAIN.material.uniforms.uCam.value.copy(camera.position); RAIN.visible = r > .02;
 }
