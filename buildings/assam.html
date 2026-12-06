@@ -101,6 +101,8 @@ const ND = DAYS.length, NI = FL.days.length, gx = FL.nx, gy = FL.ny, frame = k =
 let EX = 3, day = Math.max(0, DAYS.indexOf(qs.get("day") || "2022-06-18")), cur = null;
 
 // ---- per district: onsets (flooded share crosses 10 %) and warning windows (onset - useful lead)
+const BIGBASE = /github\.io$/.test(location.hostname) ? "https://themonkkey.github.io/assam-25d-data/big/" : "data/big/";
+const BIGI = await getJ(BIGBASE + "index.json").catch(() => null) || {};   // districts with a whole-district 2.5D package
 const DS = S.districts.map((d, k) => { const ser = FL.districts[d.slug] || [], L = LEAD?.lead?.[d.slug]?.[0] ?? null, waves = [];
   for (let i = 0; i < NI; i++) if (ser[i] >= 100 && (i === 0 || ser[i - 1] < 100)) waves.push({ on: i, warn: L != null && L >= 1 ? Math.max(0, i - Math.min(L, 14)) : null });
   return { ...d, k, ser, L, waves, built: !!DIDX[d.slug] }; });
@@ -292,16 +294,21 @@ const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null;
 const inRing = (r, x, y) => { let s = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const xi = r[i], yi = r[i + 1], xj = r[j], yj = r[j + 1]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) s = !s; } return s; };
 function pick(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1); ray.setFromCamera(ndc, camera);
   let h = ray.intersectObjects(cur ? cur.sq.children.filter(o => o.isMesh) : beams.children, false)[0]; if (h) return { w: h.object.userData.w };
-  if (cur) return null;
+  if (cur) { if (!BIGI[cur.slug]) return null;                               // district view: any spot opens the 2.5D page there
+    const g = ray.intersectObjects(dgrp.children.filter(o => o.userData.ground), false)[0]; if (!g) return null;
+    const x = (g.point.x - cur.J.x0) / cur.J.sx, y = (-g.point.z - cur.J.y0) / cur.J.sy;
+    return x < 0 || y < 0 || x > cur.J.W || y > cur.J.H ? null : { big: { slug: cur.slug, x, y } }; }
   h = ray.intersectObject(terrain, false)[0]; if (!h) return null;
   const Xs = h.point.x, Ys = -h.point.z, d = DS.find(d => d.rings.some(r => inRing(r, Xs, Ys))); return d ? { d } : null; }
 renderer.domElement.addEventListener("pointerdown", e => down = [e.clientX, e.clientY]);
 renderer.domElement.addEventListener("pointerup", e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; const r = pick(e); if (!r) return;
+  if (r.big) { location.href = `index.html?big=${r.big.slug}&s=auto&c=${Math.round(r.big.x)},${Math.round(r.big.y)}`; return; }
   if (r.w) { if (!cur && BYS[r.w.slug]?.built) openDistrict(r.w.slug); else location.href = `index.html?d=${r.w.file}`; }
   else if (r.d && r.d.built) openDistrict(r.d.slug); });
 renderer.domElement.addEventListener("pointermove", e => { const r = pick(e), tip = $("tip");
   if (!r) { tip.style.display = "none"; renderer.domElement.style.cursor = ""; return; }
   renderer.domElement.style.cursor = "pointer"; tip.style.display = "block"; tip.style.left = e.clientX + 14 + "px"; tip.style.top = e.clientY + 10 + "px";
+  if (r.big) { tip.innerHTML = `<b>${BIGI[r.big.slug].name}</b><br>click: open this spot in 2.5D<br><span style="color:#9aa0a6">window sized for this computer (3 to 15 km)</span>`; return; }
   if (r.w) { const w = r.w; tip.innerHTML = `<b>${w.label}</b><br>${w.date} · ${w.n.toLocaleString()} buildings, ${Math.round(100 * w.wet / Math.max(1, w.n))}% in water<br><span style="color:#9aa0a6">click: ${cur ? "open in 2.5D" : "open district"}</span>`; }
   else { const d = r.d, st = stateOf(d, day); tip.innerHTML = `<b>${d.name}</b><br>${fmt(DAYS[day])}: ${day < NI ? (d.ser[day] / 10).toFixed(1) + "% flooded (ILDAS)" : "no ILDAS"}${st === "warn" ? "<br><b style='color:#ffb000'>in forecast warning window</b>" : ""}<br>Useful lead: ${d.L == null ? "not tested" : d.L < 1 ? "none" : dayTxt(Math.min(d.L, 14))}<br><span style="color:#9aa0a6">${d.built ? "click: every building" : "still building"}</span>`; } });
 

@@ -242,7 +242,8 @@ async function getJ(u) {
       return JSON.parse(new TextDecoder().decode(b)); } } catch (e) {}
   const r = await fetch(u); return r.ok ? r.json() : null; }
 const IDX = (await getJ("data/index.json")).windows;
-const BIGI = await getJ("data/big/index.json").catch(() => null) || {};   // src/sim25d_bigwin.py: full-district packages
+const BIGBASE = /github\.io$/.test(location.hostname) ? "https://themonkkey.github.io/assam-25d-data/big/" : "data/big/";   // whole-district data lives in its own repo (themonkkey/assam-25d-data)
+const BIGI = await getJ(BIGBASE + "index.json").catch(() => null) || {};   // src/sim25d_bigwin.py: full-district packages
 // ---- big-window mode (index.html?big=<slug>&s=<km|0 = whole district>&c=<x,y district m>): cut a window of any size out of the
 // district package in the browser. Size "auto" follows the device (memory, cores, phone) and the frame rate seen last time.
 async function getBin(u) { const r = await fetch(u); if (!r.ok) throw new Error(u); const b = new Uint8Array(await r.arrayBuffer());
@@ -252,7 +253,7 @@ function autoKm() {
   try { const f = +localStorage.getItem("s25big_km"); if (f) km = f; } catch (e) {}
   const mx = TIERS[DEV.tier].maxKm; return mx ? Math.min(km, mx) : km; }
 async function loadBig(slug) {
-  const B = `data/big/${slug}/`, M = await getJ(B + "meta.json"), { nx, ny, res } = M, NC = nx * ny;
+  const B = `${BIGBASE}${slug}/`, M = await getJ(B + "meta.json"), { nx, ny, res } = M, NC = nx * ny;
   const [G8, P8, B8, RD] = await Promise.all([getBin(B + "grids.bin.gz"), getBin(B + "pop.bin.gz"), getBin(B + "bld.bin.gz"), getJ(B + "roads.json")]);
   const g16 = new Uint16Array(G8.buffer, 0, NC), w16 = new Uint16Array(G8.buffer, NC * 2, NC), fl = new Uint8Array(G8.buffer, NC * 4, NC), pop = new Uint16Array(P8.buffer, 0, NC);
   const n = new Uint32Array(B8.buffer, 0, 1)[0]; let o = 4; const take = (T, k) => { const a = new T(B8.buffer.slice(o, o + k * T.BYTES_PER_ELEMENT)); o += k * T.BYTES_PER_ELEMENT; return a; };
@@ -285,7 +286,7 @@ async function loadBig(slug) {
     if (cur.length >= 4) runs.push(cur); return runs; };
   const roads = [], rail = []; for (const r of RD.roads) for (const pp of clip(r.p)) roads.push({ c: r.c, w: r.w || 4, b: r.b || 0, n: r.n, p: pp });
   for (const r of RD.rail || []) for (const pp of clip(r.p)) rail.push({ n: r.n, b: r.b || 0, p: pp });
-  const img = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = B + "tex.jpg"; });   // crop the district image
+  const img = await new Promise((ok, no) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => ok(im); im.onerror = no; im.src = B + "tex.jpg"; });   // crop the district image
   const tw = img.width / WX, th = img.height / WY, cv = document.createElement("canvas"); cv.width = Math.min(Q().tex, DEV.mts, Math.round(EXX * tw * 2)); cv.height = Math.round(cv.width * EXY / EXX);
   cv.getContext("2d").drawImage(img, ox * tw, (WY - oy - EXY) * th, EXX * tw, EXY * th, 0, 0, cv.width, cv.height);
   const texUrl = URL.createObjectURL(await new Promise(ok => cv.toBlob(ok, "image/jpeg", .9)));
