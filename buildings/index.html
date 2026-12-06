@@ -1421,10 +1421,14 @@ async function setDay(k) {
   const sh = T4.ser[k], phase = T4.warn >= 0 && k >= T4.warn && k < T4.onset ? ` · <b style="color:#ff8a3d">warning window: flood in ${T4.onset - k} days</b>` : "";
   const st = (pv ? `radar ${fmt(pv.date)}${k - pv.k ? ` (${k - pv.k} days old)` : " (today)"}` : "before the first radar pass: rivers only") + (sh != null ? ` · district ${(sh / 10).toFixed(1)}% flooded (ILDAS)` : "") + phase;
   $("tlSt").innerHTML = st; $("title").innerHTML = `${D.name}, ${day}<span class="tag">MODEL</span>`;
-  const key = pv ? pv.date : "none"; if (key === T4.cur) return; T4.cur = key;
-  const tw = pv ? await passGrid(pv.date) : null; if (T4.day !== k) return;
-  const n = GR * GC, ci = BW.cellIdx, wet = new Uint8Array(n);
-  for (let j = 0; j < n; j++) { const v = tw ? tw[ci[j]] : 0; perm[j] = v === 2 || (!tw && T4.perm0[j]) ? 1 : 0;
+  // composite: each cell takes the newest pass (up to 12 days back) that actually saw it; some passes clip only a sliver of the district
+  const use = T4.passes.filter(p => p.k <= k && k - p.k <= 12).reverse(); let cov = 0;
+  const nu = []; for (const p of use) { nu.push(p); cov = 1 - (1 - cov) * (1 - p.seen); if (cov > .985) break; }
+  if (pv && nu.length > 1) $("tlSt").innerHTML = st.replace(/^radar [^·]*/, `radar ${fmt(pv.date)}${pv.seen < .9 ? ` (saw ${Math.round(pv.seen * 100)}%)` : ""}, filled from ${nu.slice(1).map(p => fmt(p.date)).join(", ")} `);
+  const key = nu.map(p => p.date).join() || "none"; if (key === T4.cur) return; T4.cur = key;
+  const grids = await Promise.all(nu.map(p => passGrid(p.date))); if (T4.day !== k) return;
+  const n = GR * GC, ci = BW.cellIdx, wet = new Uint8Array(n), tw = grids.length ? 1 : 0;
+  for (let j = 0; j < n; j++) { let v = 0; for (const g of grids) { v = g[ci[j]]; if (v) break; } perm[j] = v === 2 || (!tw && T4.perm0[j]) ? 1 : 0;
     level[j] = v >= 3 ? ground[j] + (v - 3) * .05 : perm[j] ? ground[j] : -999; wet[j] = v >= 3 ? 1 : 0; }
   const reach = Math.ceil(300 / RES); if (reach >= 1) {                            // carry the level 300 m into villages: nearest wet cell's level (chamfer, 2 passes)
     const dist = new Float32Array(n).fill(1e9), src = new Float32Array(level); for (let j = 0; j < n; j++) if (wet[j]) dist[j] = 0;
