@@ -218,6 +218,7 @@ import { buildAgents, agentMaterial } from "./js/agents.js";
 import { trainTypes, RAKES } from "./js/trains.js";
 
 const qs = new URLSearchParams(location.search);
+const CINE = qs.has("cine"), FIXED = qs.has("fixed"), CINE_STEPS = [];   // cinema mode (display only: teaser footage); fixed = frame-stepped render via window.__frame(n)
 // ---- device profile (display only, the data never changes): GPU, memory, cores and phone/desktop pick a quality tier for this
 // computer; a live governor (stepPerf) steps down when frames drop and back up when there is headroom. ?q=low|medium|high|ultra forces one.
 const TIERS = [
@@ -1859,9 +1860,19 @@ renderer.domElement.addEventListener("webglcontextlost", ev => { ev.preventDefau
   setTimeout(() => { const u = new URLSearchParams(location.search); if (u.get("big")) u.set("s", "auto"); location.search = u.toString(); }, 1500); });
 setTod("morning", true);
 $("todSeg").querySelectorAll("button").forEach(b => b.onclick = () => { $("todSeg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); setTod(b.dataset.v); });
-renderer.setAnimationLoop(() => {
-  const raw = clock.getDelta(), dt = Math.min(raw, .1); stepPerf(raw); lodTick(); step4D(dt); U.uTime.value = clock.elapsedTime; if (TOUR.on) stepTour(dt); else { drone(dt); controls.update(); } stepTod(dt); stepWeather(dt); stepFloat(dt, clock.elapsedTime); stepTraffic(dt); stepTrains(dt);
-  sunSprite.position.copy(camera.position).addScaledVector(sunDir, 9000); droneShake(clock.elapsedTime);
+let TT = 0;
+if (CINE) {   // cinema layers get the scene internals through one object (getters: these values change at runtime)
+  window.__cineAPI = { THREE, scene, camera, controls, renderer, U, sample, depthAt, roofAt, RES, GR, GC, SIZE_X, SIZE_Y, Z0, BW, D,
+    get ground() { return ground; }, get level() { return level; }, get perm() { return perm; }, get delta() { return delta; },
+    get blds() { return blds; }, get roadPaths() { return roadPaths; }, get AGT() { return AGT; }, get T4() { return T4; },
+    get time() { return TT; }, setDay: k => setDay(k), update: () => update(), rebuildTraffic: () => buildTraffic(), setTod: (k, i) => setTod(k, i),
+    steps: CINE_STEPS, FIXED };
+  for (const m of ["./js/cine_life.js", "./js/cine_cam.js"]) { try { const mod = await import(m); await mod.init?.(window.__cineAPI); } catch (e) { console.error("cine module", m, e); } }
+}
+function frame() {
+  const raw = FIXED ? 1 / 30 : clock.getDelta(), dt = Math.min(raw, .1); TT += dt; if (!FIXED) stepPerf(raw); lodTick(); step4D(dt); U.uTime.value = TT; if (TOUR.on) stepTour(dt); else if (!window.__cineCamOn) { drone(dt); controls.update(); } stepTod(dt); stepWeather(dt); stepFloat(dt, TT); stepTraffic(dt); stepTrains(dt);
+  for (const f of CINE_STEPS) f(dt, TT);
+  sunSprite.position.copy(camera.position).addScaledVector(sunDir, 9000); if (!window.__cineCamOn) droneShake(TT);
   if (Q().post) composer.render(); else renderer.render(scene, camera);   // low tier: no post passes
   const on = $("tLab").checked;                                                // names: hide small ones when the camera is far away
   if (++DC.f % 6 === 0 || DC.dirty) { DC.dirty = false;                         // declutter every 6 frames: priority = bigger reach first, then nearer
@@ -1873,7 +1884,9 @@ renderer.setAnimationLoop(() => {
     for (const c of cand) { const w = (c.l.w ??= c.l.el.offsetWidth || 80) / 2 + 4, h = (c.l.h ??= c.l.el.offsetHeight || 18) / 2 + 2;
       if (kept.some(k => Math.abs(k.x - c.x) < k.w + w && Math.abs(k.y - c.y) < k.h + h)) continue; kept.push({ x: c.x, y: c.y, w, h }); c.l.o.visible = true; } }
   labelR.render(scene, camera);
-});
+}
+if (FIXED) { window.__frame = (n = 1) => { for (let i = 0; i < n; i++) frame(); return TT; }; setPR(Math.min(2, Q().prMax)); window.__ready = true; }
+else renderer.setAnimationLoop(frame);
 </script>
 </body>
 </html>
