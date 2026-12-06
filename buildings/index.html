@@ -129,6 +129,7 @@
   #viewBar { position: absolute; z-index: 5; top: 12px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; }
 #viewBar button { white-space: nowrap; background: var(--panel); color: inherit; border: 1px solid rgba(255,255,255,.14); border-radius: 8px; padding: 6px 11px; font: 600 12px system-ui, sans-serif; cursor: pointer; backdrop-filter: blur(8px); opacity: .85; }
 #viewBar button:hover { opacity: 1; }
+#qSel { background: var(--panel); color: inherit; border: 1px solid rgba(255,255,255,.14); border-radius: 8px; padding: 5px 8px; font: 600 12px system-ui; }
 #bigBar { display: flex; gap: 4px; } #bigBar select { background: var(--panel); color: inherit; border: 1px solid rgba(255,255,255,.14); border-radius: 8px; padding: 5px 8px; font: 600 12px system-ui; }
 body.hideui .panel, body.hideui #tip { display: none !important; }
 body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; }
@@ -197,6 +198,32 @@ import { buildAgents, agentMaterial } from "./js/agents.js";
 import { trainTypes, RAKES } from "./js/trains.js";
 
 const qs = new URLSearchParams(location.search);
+// ---- device profile (display only, the data never changes): GPU, memory, cores and phone/desktop pick a quality tier for this
+// computer; a live governor (stepPerf) steps down when frames drop and back up when there is headroom. ?q=low|medium|high|ultra forces one.
+const TIERS = [
+  { name: "low",    km: 3,  maxKm: 6,  near: 2500,  grid: 250, tex: 1024, shadow: 0,    bloom: 0, rain: 6000,  prMin: .5, prMax: 1,    traffic: .3 },
+  { name: "medium", km: 6,  maxKm: 15, near: 6000,  grid: 400, tex: 2048, shadow: 1024, bloom: 0, rain: 18000, prMin: .6, prMax: 1.25, traffic: .6 },
+  { name: "high",   km: 9,  maxKm: 0,  near: 12000, grid: 600, tex: 4096, shadow: 2048, bloom: 1, rain: 48000, prMin: .7, prMax: 2,    traffic: 1 },
+  { name: "ultra",  km: 15, maxKm: 0,  near: 16000, grid: 600, tex: 4096, shadow: 4096, bloom: 1, rain: 48000, prMin: .7, prMax: 2,    traffic: 1 }];
+const DEV = (() => {
+  const c = document.createElement("canvas"), gl = c.getContext("webgl2");
+  if (!gl) return { tier: -1, gpu: "no WebGL2" };
+  const e = gl.getExtension("WEBGL_debug_renderer_info"), gpu = String(e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER)), mts = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  gl.getExtension("WEBGL_lose_context")?.loseContext();
+  const mob = /Mobi|Android|iPhone|iPad/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform) && innerWidth < 1400);
+  const mem = navigator.deviceMemory || (mob ? 4 : 8), cores = navigator.hardwareConcurrency || 4;
+  const soft = /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+  const weak = /Intel.*(HD|UHD) Graphics( [0-9]{3,4})?\b|Mali-[GT]?[0-9]{2}\b|Adreno.*\b[2-5][0-9]{2}\b|PowerVR|Apple A(9|1[0-2])\b/i.test(gpu);
+  const strong = /Apple M[1-9] (Pro|Max|Ultra)|RTX|Radeon RX|Radeon Pro|GTX 1[0-9]{3}|Arc A|Apple M[3-9]/i.test(gpu);
+  let tier = soft ? 0 : mob ? (mem >= 6 && !weak ? 1 : 0) : weak || mem <= 4 || cores <= 4 ? 1 : strong && mem >= 8 ? 3 : 2;
+  let forced = null; try { forced = qs.get("q") || localStorage.getItem("s25q"); } catch (e) {}
+  const fi = TIERS.findIndex(t => t.name === forced);
+  return { tier: fi >= 0 ? fi : tier, auto: fi < 0, detected: tier, gpu, mem, cores, mob, soft, mts };
+})();
+if (DEV.tier < 0) { document.body.innerHTML = `<div style="padding:40px;font:16px system-ui;color:#ddd;background:#1b1f24;height:100vh">This 3D view needs WebGL 2, which this browser or computer does not offer.<br><br><a style="color:#8cf" href="assam.html">Open the Assam map instead</a></div>`; throw new Error("no webgl2"); }
+let QL = DEV.tier;                                        // live quality level (the governor may drop below the device tier)
+const Q = () => TIERS[QL];
+window.__dev = DEV;
 // data loader: try <file>.gz (gunzipped in the browser, keeps 66 windows small on github.io), else the plain file
 async function getJ(u) {
   try { const r = await fetch(u + ".gz"); if (r.ok) { const b = new Uint8Array(await r.arrayBuffer());
@@ -210,9 +237,9 @@ const BIGI = await getJ("data/big/index.json").catch(() => null) || {};   // src
 async function getBin(u) { const r = await fetch(u); if (!r.ok) throw new Error(u); const b = new Uint8Array(await r.arrayBuffer());
   return b[0] === 0x1f && b[1] === 0x8b ? new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer()) : b; }
 function autoKm() {
-  let km = /Mobi|Android|iPhone/.test(navigator.userAgent) ? 3 : (navigator.deviceMemory || 8) <= 4 ? 6 : (navigator.hardwareConcurrency || 4) >= 10 ? 15 : 9;
+  let km = TIERS[DEV.tier].km;
   try { const f = +localStorage.getItem("s25big_km"); if (f) km = f; } catch (e) {}
-  return km; }
+  const mx = TIERS[DEV.tier].maxKm; return mx ? Math.min(km, mx) : km; }
 async function loadBig(slug) {
   const B = `data/big/${slug}/`, M = await getJ(B + "meta.json"), { nx, ny, res } = M, NC = nx * ny;
   const [G8, P8, B8, RD] = await Promise.all([getBin(B + "grids.bin.gz"), getBin(B + "pop.bin.gz"), getBin(B + "bld.bin.gz"), getJ(B + "roads.json")]);
@@ -230,7 +257,7 @@ async function loadBig(slug) {
   const S_ = km > 0 ? Math.min(km * 1000, Math.max(WX, WY)) : Math.max(WX, WY);
   let x0 = km > 0 ? Math.min(Math.max(0, c[0] - S_ / 2), Math.max(0, WX - S_)) : 0, y0 = km > 0 ? Math.min(Math.max(0, c[1] - S_ / 2), Math.max(0, WY - S_)) : 0;
   const x1 = km > 0 ? Math.min(WX, x0 + S_) : WX, y1 = km > 0 ? Math.min(WY, y0 + S_) : WY;
-  const f = Math.max(1, Math.ceil((x1 - x0) / res / 600), Math.ceil((y1 - y0) / res / 600)), R = res * f;   // grid capped near 600 cells a side
+  const f = Math.max(1, Math.ceil((x1 - x0) / res / Q().grid), Math.ceil((y1 - y0) / res / Q().grid)), R = res * f;   // grid capped near 600 cells a side
   const c0 = Math.floor(x0 / res), cN = Math.floor(x1 / res), rS = Math.floor(y0 / res), rN = Math.floor(y1 / res);   // rS/rN from the south
   const GC = Math.max(2, Math.floor((cN - c0) / f)), GR = Math.max(2, Math.floor((rN - rS) / f));
   const ground = new Float32Array(GR * GC), level = new Float32Array(GR * GC), permA = new Uint8Array(GR * GC), noR = new Uint8Array(GR * GC), popW = new Float32Array(GR * GC);
@@ -248,7 +275,7 @@ async function loadBig(slug) {
   const roads = [], rail = []; for (const r of RD.roads) for (const pp of clip(r.p)) roads.push({ c: r.c, w: r.w || 4, b: r.b || 0, n: r.n, p: pp });
   for (const r of RD.rail || []) for (const pp of clip(r.p)) rail.push({ n: r.n, b: r.b || 0, p: pp });
   const img = await new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = B + "tex.jpg"; });   // crop the district image
-  const tw = img.width / WX, th = img.height / WY, cv = document.createElement("canvas"); cv.width = Math.min(4096, Math.round(EXX * tw * 2)); cv.height = Math.round(cv.width * EXY / EXX);
+  const tw = img.width / WX, th = img.height / WY, cv = document.createElement("canvas"); cv.width = Math.min(Q().tex, DEV.mts, Math.round(EXX * tw * 2)); cv.height = Math.round(cv.width * EXY / EXX);
   cv.getContext("2d").drawImage(img, ox * tw, (WY - oy - EXY) * th, EXX * tw, EXY * th, 0, 0, cv.width, cv.height);
   const texUrl = URL.createObjectURL(await new Promise(ok => cv.toBlob(ok, "image/jpeg", .9)));
   const kxd = 111320 * Math.cos(M.latc * Math.PI / 180), popWin = popW.reduce((a, b) => a + b, 0);
@@ -285,7 +312,7 @@ $("win").innerHTML += `<optgroup label="Whole district (pick a size)">` + Object
 $("win").onchange = e => { const v = e.target.value; location.search = v.startsWith("big:") ? "?big=" + v.slice(4) : "?d=" + v; };
 if (BW) {                                                                     // big-window bar: size + move across the district
   const bar = document.createElement("div"); bar.id = "bigBar";
-  const kmOpts = [["auto", `Auto (${autoKm()} km)`], ["3", "3 km"], ["6", "6 km"], ["9", "9 km"], ["15", "15 km"], ["0", "Whole district"]];
+  const kmOpts = [["auto", `Auto (${autoKm()} km)`], ["3", "3 km"], ["6", "6 km"], ["9", "9 km"], ["15", "15 km"], ["0", "Whole district"]].filter(([v]) => !TIERS[DEV.tier].maxKm || v === "auto" || (+v > 0 && +v <= TIERS[DEV.tier].maxKm) || BW.km === +v);
   bar.innerHTML = `<select id="bigS" title="Window size (Auto follows this device)">${kmOpts.map(([v, t]) => `<option value="${v}" ${(BW.auto ? "auto" : String(BW.km)) === v ? "selected" : ""}>${t}</option>`).join("")}</select>`
     + (BW.km > 0 ? ["&#9664;W", "&#9650;N", "&#9660;S", "&#9654;E"].map((t, i) => `<button data-m="${i}" title="Move the window">${t}</button>`).join("") : "");
   $("viewBar").appendChild(bar);
@@ -323,7 +350,7 @@ const klass = (d, h) => CLASSES.findIndex(k => k.test(d, h));
 
 // ---- renderer, scene, light
 const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" }); renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
-renderer.setSize(innerWidth, innerHeight); renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;   // shadows redrawn only when the sun or scene changes renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.setSize(innerWidth, innerHeight); renderer.shadowMap.enabled = Q().shadow > 0; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true;   // shadows redrawn only when the sun or scene changes renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 document.body.prepend(renderer.domElement);
 const labelR = new CSS2DRenderer(); labelR.setSize(innerWidth, innerHeight);
@@ -334,7 +361,7 @@ const fogK = () => BW ? Math.max(1, Math.min(Math.max(BW.ex, BW.ey) / 3000, came
 const controls = new OrbitControls(camera, renderer.domElement); controls.maxPolarAngle = Math.PI * .47; controls.enableDamping = true;
 const hemi = new THREE.HemisphereLight(0xdfe9f3, 0x4a4237, 1.2); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff3e0, 2.4); sun.position.set(SIZE_X / 2 - 1400, 1800, SIZE_Y / 2 + 900); sun.castShadow = true;
-Object.assign(sun.shadow.camera, { left: -2000, right: 2000, top: 2000, bottom: -2000, near: 100, far: 6000 }); sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004;
+Object.assign(sun.shadow.camera, { left: -2000, right: 2000, top: 2000, bottom: -2000, near: 100, far: 6000 }); sun.shadow.mapSize.set(Q().shadow || 512, Q().shadow || 512); sun.shadow.bias = -0.0004;
 sun.target.position.set(SIZE_X / 2, 0, SIZE_Y / 2); scene.add(sun, sun.target);
 // ---- time of day (display): sun angles approximate for Nalbari (26.2 N) in June; colours, haze and glow are an art choice
 const TOD = {
@@ -508,7 +535,7 @@ if (abs(vNw.y) > 0.6 && vMeta.x > 0.5) metalnessFactor = 0.2;`)
 let bmesh = null, ranges = [], delta = 0;
 // ---- level of detail (big windows, display choice, same data): full buildings (gables, roof kit, windows) only near the view centre,
 // every other building drawn as a plain box of its footprint size and height, coloured the same way. Detail follows the camera.
-const LOD = !!BW && blds.length > 12000, NEAR_MAX = (navigator.deviceMemory || 8) <= 4 ? 6000 : 12000, NEAR_R = 2500;
+const LOD = !!BW && blds.length > 3000, NEAR_R = 2500; let NEAR_MAX = Q().near;
 let lodC = null, farMesh = null;
 function pickNear(x, y) {
   const n = blds.length, d2 = new Float32Array(n);
@@ -552,6 +579,7 @@ function buildFar() {
 let lodT = 0;
 window.__lod = () => ({ LOD, lodC, near: blds.filter(b => b.near).length, rebuilds: lodN, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, labels: labels?.length });
 let lodN = 0;
+window.__scene = () => scene;
 window.__rt = (n = 10) => { const gl = renderer.getContext(), px = new Uint8Array(4), sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); composer.render(); sync(); const t = performance.now(); for (let i = 0; i < n; i++) { controls.update(); composer.render(); labelR.render(scene, camera); sync(); } const ms = (performance.now() - t) / n; return { ms, calls: renderer.info.render.calls, frame: renderer.info.render.frame, pr: renderer.getPixelRatio() }; };
 function lodTick() {                                                          // move the detail zone when the view centre leaves it
   if (!LOD || !lodC || performance.now() - lodT < 600) return; lodT = performance.now();
@@ -1427,7 +1455,7 @@ function buildTraffic() {
   const V = U.uV.value, H = PPL.grid[0] * PPL.res;
   const A = buildAgents({ layers: { roads: roadPaths.map(r => ({ c: HFC(r.c), p: r.p, w: r.w, b: 0 })) },
     zAt: (x, y) => (sample(ground, x, y) - Z0) * V + 0.38 - 0.95, pop: new Float32Array(PPL.pop), nx: PPL.grid[1], ny: PPL.grid[0], res: PPL.res, H,
-    veh: PPL.veh, vahan: PPL.vahan, popTotal: PPL.pop_district, U: { uNight: U.uNight, uTime: U.uTime }, scale: PPL.pop_window / PPL.pop_district * (BW ? Math.min(1, 81e6 / (BW.ex * BW.ey)) : 1), detail: 1 });   // big windows: traffic capped at a 9 km window's worth (display)
+    veh: PPL.veh, vahan: PPL.vahan, popTotal: PPL.pop_district, U: { uNight: U.uNight, uTime: U.uTime }, scale: PPL.pop_window / PPL.pop_district * (BW ? Math.min(1, 81e6 / (BW.ex * BW.ey)) : 1) * Q().traffic, detail: 1 });   // big windows: traffic capped at a 9 km window's worth (display)
   if (!A) return;
   A.state.ex = 1; A.state.wet = (x, y) => Math.max(0, depthAt(x, y)); A.state.traffic = A.state.people = $("tTraffic").checked;
   A.group.position.z = SIZE_Y; A.group.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
@@ -1613,10 +1641,10 @@ function stepWeather(dt) {
 const clock = new THREE.Clock();
 const _v = new THREE.Vector3(), DC = { f: 0, dirty: true };
 const composer = new EffectComposer(renderer); composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .25, .45, .92); composer.addPass(bloom); composer.addPass(new OutputPass()); window.__bloom = bloom;
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), .25, .45, .92); composer.addPass(bloom); composer.addPass(new OutputPass()); window.__bloom = bloom; bloom.enabled = !!Q().bloom;
 addEventListener("resize", () => composer.setSize(innerWidth, innerHeight));
 // adaptive resolution: hold 50-60 fps by trading pixel density (0.7x to 2x screen pixels)
-const PERF = { pr: Math.min(devicePixelRatio, 1.5), max: Math.min(devicePixelRatio, 2), min: .7, n: 0, t: 0, good: 0, fps: 60 };
+const PERF = { pr: Math.min(devicePixelRatio, 1.5, Q().prMax), max: Math.min(devicePixelRatio, Q().prMax), min: Q().prMin, n: 0, t: 0, good: 0, fps: 60, low: 0, high: 0 };
 function setPR(p) { PERF.pr = Math.round(p * 100) / 100; renderer.setPixelRatio(PERF.pr); composer.setPixelRatio(PERF.pr); composer.setSize(innerWidth, innerHeight); }
 function stepPerf(raw) {
   if (document.hidden) return; PERF.n++; PERF.t += raw; if (PERF.t < 1) return;
@@ -1624,8 +1652,35 @@ function stepPerf(raw) {
   if (PERF.fps < 50 && PERF.pr > PERF.min) { setPR(Math.max(PERF.min, PERF.pr * Math.max(.7, Math.sqrt(PERF.fps / 57)))); PERF.good = 0; }
   else if (PERF.fps > 58.5 && PERF.pr < PERF.max) { if (++PERF.good >= 3) { setPR(Math.min(PERF.max, PERF.pr + .1)); PERF.good = 0; } }
   else PERF.good = 0;
+  // quality governor: still slow at the lowest resolution for 3 s -> one tier down; 25 s of headroom at full resolution -> back up (never above the device tier)
+  if (PERF.fps < 24 && PERF.pr <= PERF.min + .01) PERF.low++; else PERF.low = 0;
+  if (PERF.fps > 57 && PERF.pr >= PERF.max - .01) PERF.high++; else PERF.high = 0;
+  if (PERF.low >= 3 && QL > 0) { QL--; PERF.low = PERF.high = 0; applyQ(); }
+  else if (PERF.high >= 25 && QL < DEV.tier) { QL++; PERF.low = PERF.high = 0; applyQ(); }
+}
+function applyQ(first) {
+  const q = Q();
+  if (renderer.shadowMap.enabled !== q.shadow > 0 || (q.shadow && sun.shadow.mapSize.x !== q.shadow)) {
+    renderer.shadowMap.enabled = q.shadow > 0; if (q.shadow) sun.shadow.mapSize.set(q.shadow, q.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null;
+    scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); renderer.shadowMap.needsUpdate = true; }
+  bloom.enabled = !!q.bloom; RAIN.geometry.setDrawRange(0, q.rain * 6);
+  PERF.min = q.prMin; PERF.max = Math.min(devicePixelRatio, q.prMax); if (PERF.pr > PERF.max || PERF.pr < PERF.min) setPR(Math.min(PERF.max, Math.max(PERF.min, PERF.pr)));
+  if (LOD && NEAR_MAX !== q.near) { NEAR_MAX = q.near; if (!first && lodC) { pickNear(lodC[0], lodC[1]); buildBuildings(); update(); renderer.shadowMap.needsUpdate = true; } }
+  const el = $("qSel"); if (el) el.options[0].textContent = `Quality: auto (${TIERS[QL].name})`;
 }
 window.__perf = PERF;
+applyQ(true);
+{ // quality picker: Auto follows this computer and the live frame rate; a fixed choice is remembered on this browser
+  const sel = document.createElement("select"); sel.id = "qSel"; sel.title = `Detected: ${DEV.gpu}, ${DEV.mem} GB, ${DEV.cores} cores -> ${TIERS[DEV.detected].name}`;
+  sel.innerHTML = `<option value="">Quality: auto (${TIERS[QL].name})</option>` + TIERS.map(t => `<option value="${t.name}" ${!DEV.auto && TIERS[DEV.tier] === t ? "selected" : ""}>Quality: ${t.name}</option>`).join("");
+  sel.onchange = () => { try { sel.value ? localStorage.setItem("s25q", sel.value) : localStorage.removeItem("s25q"); localStorage.removeItem("s25big_km"); } catch (e) {} const u = new URLSearchParams(location.search); u.delete("q"); if (u.get("big")) u.set("s", "auto"); location.search = u.toString(); };
+  $("viewBar").appendChild(sel);
+}
+// out of graphics memory: reload one size smaller instead of a dead black page
+renderer.domElement.addEventListener("webglcontextlost", ev => { ev.preventDefault();
+  try { const ks = [3, 6, 9, 15], k = BW ? (BW.km || 30) : 3, sm = ks.filter(x => x < k).pop(); if (sm) localStorage.setItem("s25big_km", sm); else localStorage.setItem("s25q", "low"); } catch (e) {}
+  document.body.insertAdjacentHTML("beforeend", `<div style="position:fixed;inset:0;z-index:99;background:#1b1f24ee;color:#ddd;font:16px system-ui;display:grid;place-items:center">This computer ran out of graphics memory. Reloading with a lighter view...</div>`);
+  setTimeout(() => { const u = new URLSearchParams(location.search); if (u.get("big")) u.set("s", "auto"); location.search = u.toString(); }, 1500); });
 setTod("morning", true);
 $("todSeg").querySelectorAll("button").forEach(b => b.onclick = () => { $("todSeg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); setTod(b.dataset.v); });
 renderer.setAnimationLoop(() => {
