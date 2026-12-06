@@ -87,7 +87,7 @@ export async function init(api) {
     controls.target.copy(o.t);                                                      // fog + detail zone follow what the shot looks at
   }
   api.steps.push(dt => { if (!S) return; S.t = Math.min(S.dur, S.t + dt); apply(S, dt); if (S.t >= S.dur - 1e-6) { const r = S.res; S.done = true; S = S.spec.hold === false ? (window.__cineCamOn = false, null) : { ...S, res: null, done: true }; r?.(); } });
-  window.__shot = spec => new Promise(res => { if (S?.res) S.res(); window.__cineCamOn = true; S = build(spec); S.res = res; rollS = 0; apply(S, 0); });
+  window.__shot = spec => new Promise(res => { if (S?.res) S.res(); window.__cineCamOn = true; S = build(spec); S.res = res; rollS = 0; apply(S, 0); api.lodNow?.(); });   // detail zone jumps to the shot now, not mid-shot
   window.__shotT = () => S ? (S.done ? 1 : S.t / S.dur) : 1;
   window.__shotInfo = () => S && { t: S.t, dur: S.dur, len: S.len, maxLift: S.maxLift, keys: S.spec.keys?.length };
   window.__shotPose = t => { if (!S) return null; const o = poseRaw(S, t); return { p: o.p.toArray(), t: o.t.toArray(), floor: floorAt(o.p.x, SIZE_Y - o.p.z) }; };
