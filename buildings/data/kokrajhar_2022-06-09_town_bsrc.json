@@ -1,0 +1,25 @@
+{
+ "tag": "kokrajhar_2022-06-09_town",
+ "final": {
+  "total": 18659,
+  "osm": 18652,
+  "microsoft": 0,
+  "google": 7
+ },
+ "raw": {
+  "google_all": 19835,
+  "google_conf": 10523,
+  "google_conf_min": 0.75,
+  "microsoft": 0
+ },
+ "district": {
+  "osm": 122592,
+  "ml_raw": 149307,
+  "ml_added": 89023,
+  "gob_raw": 497280,
+  "gob_gap_fill_added": 118440,
+  "on_open_water_dropped": 167,
+  "total": 330055
+ },
+ "rule": "OSM kept as is; Microsoft dropped when its centre is inside an OSM building; Google (confidence >= 0.75, > 6 m2) kept only where it touches no OSM/Microsoft footprint and, in its 500 m cell, OSM + Microsoft hold < 35% of Google's count; then centres on open water dropped."
+}

@@ -273,6 +273,22 @@
    "label": "Karimganj: busiest town block (3 km)"
   },
   {
+   "file": "kokrajhar_2022-06-09_village",
+   "slug": "kokrajhar",
+   "district": "Kokrajhar",
+   "date": "2022-06-09",
+   "kind": "village",
+   "label": "Kokrajhar: flooded village block (3 km)"
+  },
+  {
+   "file": "kokrajhar_2022-06-09_town",
+   "slug": "kokrajhar",
+   "district": "Kokrajhar",
+   "date": "2022-06-09",
+   "kind": "town",
+   "label": "Kokrajhar: busiest town block (3 km)"
+  },
+  {
    "file": "majuli_2022-06-13_village",
    "slug": "majuli",
    "district": "Majuli",
@@ -303,6 +319,22 @@
    "date": "2022-06-30",
    "kind": "town",
    "label": "Morigaon: busiest town block (3 km)"
+  },
+  {
+   "file": "nagaon_2022-06-06_village",
+   "slug": "nagaon",
+   "district": "Nagaon",
+   "date": "2022-06-06",
+   "kind": "village",
+   "label": "Nagaon: flooded village block (3 km)"
+  },
+  {
+   "file": "nagaon_2022-06-06_town",
+   "slug": "nagaon",
+   "district": "Nagaon",
+   "date": "2022-06-06",
+   "kind": "town",
+   "label": "Nagaon: busiest town block (3 km)"
   },
   {
    "file": "nalbari_2022-06-18_village",

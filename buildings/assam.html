@@ -4,29 +4,37 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Assam Building Flood Map</title>
 <style>
-  :root { --bg: #0f1216; --panel: rgba(15,18,22,.9); --fg: #e8eaed; --muted: #9aa0a6; --line: #2c323a; }
+  :root { --bg: #0f1216; --panel: rgba(15,18,22,.9); --fg: #e8eaed; --muted: #9aa0a6; --line: #2c323a; --amber: #ffb000; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 13px/1.45 system-ui, sans-serif; overflow: hidden; }
   canvas { display: block; }
   .panel { position: absolute; z-index: 3; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
-  #info { top: 12px; left: 12px; width: 300px; max-height: calc(100vh - 40px); overflow: auto; scrollbar-width: thin; }
+  #info { top: 12px; left: 12px; width: 310px; max-height: calc(100vh - 110px); overflow: auto; scrollbar-width: thin; }
   h1 { font-size: 15px; margin: 0 0 2px; } .sub { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
   .tag { display: inline-block; font-size: 10px; letter-spacing: .05em; background: #6b4a00; color: #ffd27a; border-radius: 3px; padding: 1px 5px; margin-left: 4px; vertical-align: 1px; }
+  .tag.a { background: #3a2f5c; color: #cdb8ff; }
   .pt { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; margin: 10px 0 4px; }
   label { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; margin-top: 6px; }
   input[type=range] { width: 100%; }
   #prog { height: 6px; background: #1c2128; border-radius: 3px; overflow: hidden; margin: 4px 0 2px; } #prog i { display: block; height: 100%; background: #56ccf2; }
-  #list { font-size: 12px; } #list .d { display: flex; justify-content: space-between; gap: 6px; padding: 2px 4px; border-radius: 4px; }
-  #list .d.done { cursor: pointer; } #list .d.done:hover { background: #1c2128; } #list .d.todo { color: #5f666e; }
-  #list .w { display: flex; gap: 4px; } #list .w span { font-size: 11px; padding: 0 5px; border-radius: 3px; background: #1c2128; cursor: pointer; }
-  #list .w span:hover { background: #e8eaed; color: #111; }
   .leg { display: grid; grid-template-columns: 14px 1fr; gap: 3px 6px; font-size: 12px; align-items: center; } .leg i { width: 12px; height: 12px; border-radius: 2px; }
-  #tip { position: absolute; z-index: 4; pointer-events: none; display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; max-width: 260px; }
-  #look { font-size: 11.5px; color: var(--muted); } #look li { margin: 2px 0; }
+  .stats { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-variant-numeric: tabular-nums; font-size: 12px; } .stats b { text-align: right; }
+  #tip { position: absolute; z-index: 6; pointer-events: none; display: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 12px; max-width: 260px; }
+  #look { font-size: 11.5px; color: var(--muted); padding-left: 16px; margin: 0; } #look li { margin: 2px 0; }
   a { color: #56ccf2; }
-  button.sm { background: #1c2128; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font: 600 12px system-ui; cursor: pointer; }
+  .btn, select { background: #1c2128; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 9px; font: 600 12px system-ui; cursor: pointer; text-decoration: none; }
+  #top { position: absolute; z-index: 5; left: 50%; transform: translateX(-50%); top: 12px; display: flex; gap: 6px; align-items: center; }
+  #top select { min-width: 220px; font-size: 13px; }
+  #time { position: absolute; z-index: 5; left: 340px; right: 16px; bottom: 14px; padding: 8px 12px; display: flex; gap: 10px; align-items: center; }
+  #date { font: 700 15px system-ui; min-width: 118px; text-align: right; font-variant-numeric: tabular-nums; }
+  #slwrap { position: relative; flex: 1; display: flex; } #ticks { position: absolute; left: 0; right: 0; bottom: -3px; width: 100%; height: 6px; pointer-events: none; }
+  #chart svg { display: block; width: 100%; }
   #hideBtn { position: absolute; z-index: 5; right: 12px; top: 12px; }
-  body.hideui .panel { display: none; }
-  @media (max-width: 720px) { #info { top: auto; bottom: 0; left: 0; right: 0; width: auto; max-height: 42vh; border-radius: 12px 12px 0 0; } }
+  body.hideui .panel, body.hideui #top { display: none; }
+  .lab { position: absolute; z-index: 2; transform: translate(-50%, -100%); padding: 2px 7px; border-radius: 10px; font: 600 11.5px/1.3 system-ui; white-space: nowrap; pointer-events: none; background: rgba(0,0,0,.6); color: #e8eaed; }
+  .lab.warn { background: var(--amber); color: #1a1300; } .lab.flood { background: #1c7ed6; color: #fff; } .lab.todo { color: #7d848c; }
+  body.hideui #labs { display: none; }
+  @media (max-width: 760px) { #info { top: auto; bottom: 64px; left: 0; right: 0; width: auto; max-height: 34vh; border-radius: 12px 12px 0 0; }
+    #time { left: 8px; right: 8px; bottom: 6px; } #top { top: 8px; } #top select { min-width: 150px; } }
 </style>
 <script type="importmap">
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
@@ -34,222 +42,283 @@
 </script>
 </head>
 <body>
+<div id="top"><select id="dsel" title="District"></select><button class="btn" id="homeBtn" title="Whole Assam">Assam</button><a class="btn" href="index.html" title="3 km 2.5D windows">2.5D</a></div>
+<button id="hideBtn" class="btn" title="Hide panels (H)">Hide</button>
 <div id="info" class="panel">
-  <h1>Assam building flood <span class="tag">MODEL</span></h1>
-  <div class="sub">Every finished 2.5D window patched onto the state map at its real place. June 2022 flood peak per district (Sentinel-1). Zoom in to see buildings; click a patch to open it in 2.5D.</div>
+  <h1 id="ttl">Assam monsoon 2022</h1>
+  <div class="sub" id="lede"></div>
   <div id="pt" class="sub"></div><div id="prog"><i></i></div>
-  <div class="pt">Building colour (depth at building)</div>
+  <div class="pt" id="chartT"></div>
+  <div id="chart"></div>
+  <div class="pt">Now</div>
+  <div class="stats" id="stats"></div>
+  <div class="pt">Colours</div>
   <div class="leg" id="leg"></div>
   <label>Height stretch <span id="exV">3x</span></label><input id="ex" type="range" min="1" max="8" step="1" value="3">
-  <div class="pt">Districts</div>
-  <div id="list"></div>
   <div class="pt">Look</div>
-  <ul id="look" style="padding-left:16px;margin:0">
-    <li>Terrain: FABDEM v1.2, 1 km mean of the Assam 3D overview grid. Image: Sentinel-2 mosaic (overview), highlights toned down; its no-data tiles filled by blurring neighbours <b>display choice</b>. District lines: overview boundaries.</li>
-    <li>Patch: each window's own 30 m FABDEM ground, Sentinel-2 image, Sentinel-1 water and buildings, exactly as in the 2.5D page. <b>MODEL</b>.</li>
-    <li>Patches are lifted a few metres so the coarse 1 km terrain does not cover them. <b>display choice</b></li>
-    <li>Height stretch multiplies ground height only. Building heights and water depth stay true metres. <b>display choice</b></li>
-    <li>Beams mark windows from far away; beam colour = share of buildings in water, height fixed. <b>display choice</b></li>
-    <li>Detail loads for the 6 windows nearest the camera (within 40 km) and drops when you fly away. <b>display choice</b></li>
-    <li>List refreshes every minute while districts are still being built.</li>
+  <ul id="look">
+    <li>Whole Assam: ILDAS daily flooded share (HYMAP model, IIT Delhi WCAI, above the Feb 2022 level), 0.1 deg, 1 May - 10 Jul 2022, same data and colours as the Assam 3D story. <b>MODEL</b></li>
+    <li>Amber = forecast warning window: the district's GloFAS useful lead time (tested 2003-2022, S1&ge;0.2 rule, capped 14 days) counted back from the day its flooded share passes 10%. Not the forecast actually issued in 2022. <b>MODEL</b></li>
+    <li>District view: every building (OSM + Microsoft + Google footprints) as an oriented box with its height; colour = flood depth at the building on each Sentinel-1 pass (src/bld_flood.py, same rules as the 2.5D windows). <b>MODEL</b></li>
+    <li>Between radar passes the last pass is shown and marked <b>ASSUMED</b>; buildings a pass did not see keep their earlier value. Before the first pass buildings are grey (no radar yet).</li>
+    <li>Blue drape in a district: Sentinel-1 water + FwDET depth, 60 m (max of 30 m cells). <b>MODEL</b></li>
+    <li>Terrain: FABDEM v1.2 (1 km state, 90 m district). State image: Sentinel-2 mosaic, highlights toned down, no-data tiles filled by blurring <b>display choice</b>. District image: the district's Sentinel-2 image, highlights toned down <b>display choice</b>.</li>
+    <li>Height stretch multiplies ground only; building heights stay true metres. In the district view the rest of Assam is lowered and dimmed so it never covers the district. <b>display choice</b></li>
+    <li>Yellow squares in a district: the 3 km 2.5D windows; click one to open it.</li>
   </ul>
-  <div style="margin-top:8px"><a href="index.html">Open the 2.5D page</a></div>
 </div>
-<button id="hideBtn" class="sm" title="Hide panels (H)">Hide</button>
+<div id="time" class="panel"><button class="btn" id="play" title="Play (space)">&#9654;</button><div id="slwrap"><input id="day" type="range" min="0" max="70" value="0"><svg id="ticks"></svg></div><div id="date"></div></div>
 <div id="tip"></div>
+<div id="labs"></div>
 <script type="module">
 import * as THREE from "three";
 import { MapControls } from "three/addons/controls/MapControls.js";
-const $ = id => document.getElementById(id);
+const $ = id => document.getElementById(id), qs = new URLSearchParams(location.search);
 async function getJ(u) {
   try { const r = await fetch(u + ".gz"); if (r.ok) { const b = new Uint8Array(await r.arrayBuffer());
       if (b[0] === 0x1f && b[1] === 0x8b) return await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).json();
       return JSON.parse(new TextDecoder().decode(b)); } } catch (e) {}
   const r = await fetch(u, { cache: "no-cache" }); return r.ok ? r.json() : null; }
-
+async function getB(u) {           // binary, maybe gzip (GitHub Pages serves .gz as a plain file)
+  const r = await fetch(u); if (!r.ok) return null; const b = new Uint8Array(await r.arrayBuffer());
+  if (b[0] === 0x1f && b[1] === 0x8b) return new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+  return b; }
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const fmt = d => new Date(d + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const dayTxt = n => n >= 14 ? "14+ days" : `${n} day${n === 1 ? "" : "s"}`;
 const CLASSES = [["Dry", 0xd8d2c6, d => d <= 0.05], ["Water < 0.5 m", 0xf2c94c, d => d < 0.5], ["0.5 - 1 m", 0xf2994a, d => d < 1],
   ["1 - 2 m", 0xeb5757, d => d < 2], ["> 2 m", 0x9b1c1c, (d, h) => d < h], ["Water above roof", 0x6c3fb5, () => true]];
-$("leg").innerHTML = CLASSES.map(c => `<i style="background:#${c[1].toString(16).padStart(6, "0")}"></i><span>${c[0]}</span>`).join("")
-  + `<i style="background:#2d7fb8"></i><span>Flood water (Sentinel-1 + depth model)</span>`;
+const NORADAR = 0x6b7078;
 
-const S = await getJ("data/assam_state.json");
-const dem = new Int16Array(await (await fetch("data/assam_dem.i16")).arrayBuffer());
-const { nx, ny, res, W, H } = S;
-let EX = 3;
+// ---- data
+const [S, demBuf, WJ, DI, FL, ILR, LEAD] = await Promise.all([getJ("data/assam_state.json"), fetch("data/assam_dem.i16").then(r => r.arrayBuffer()),
+  getJ("data/assam_windows.json"), getJ("data/dist/index.json"), getJ("data/ildas_flood_2022.json"), getB("data/ildas_flood_2022.u8"), getJ("data/assam_lead.json")]);
+const dem = new Int16Array(demBuf), { nx, ny, res, W, H } = S, WIN = WJ ? WJ.windows : [], DIDX = DI || {};
+const KXS = 111320 * Math.cos(S.latc * Math.PI / 180), KY = 110574, B0 = S.bbox;
+const allRadar = Object.values(DIDX).flatMap(d => d.dates); const lastDay = [FL.days.at(-1), ...allRadar].sort().at(-1);
+const DAYS = []; for (let t = new Date(FL.days[0] + "T00:00:00Z"); ; t.setUTCDate(t.getUTCDate() + 1)) { const s = t.toISOString().slice(0, 10); DAYS.push(s); if (s >= lastDay) break; }
+const ND = DAYS.length, NI = FL.days.length, gx = FL.nx, gy = FL.ny, frame = k => ILR.subarray(k * gx * gy, (k + 1) * gx * gy);
+let EX = 3, day = Math.max(0, DAYS.indexOf(qs.get("day") || "2022-06-18")), cur = null;
 
+// ---- per district: onsets (flooded share crosses 10 %) and warning windows (onset - useful lead)
+const DS = S.districts.map((d, k) => { const ser = FL.districts[d.slug] || [], L = LEAD?.lead?.[d.slug]?.[0] ?? null, waves = [];
+  for (let i = 0; i < NI; i++) if (ser[i] >= 100 && (i === 0 || ser[i - 1] < 100)) waves.push({ on: i, warn: L != null && L >= 1 ? Math.max(0, i - Math.min(L, 14)) : null });
+  return { ...d, k, ser, L, waves, built: !!DIDX[d.slug] }; });
+const BYS = Object.fromEntries(DS.map(d => [d.slug, d]));
+const stateOf = (d, k) => { if (k < NI && d.ser[k] >= 100) return "flood"; for (const w of d.waves) if (w.warn != null && k >= w.warn && k < w.on) return "warn"; return null; };
+
+// ---- renderer
 const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight); document.body.appendChild(renderer.domElement);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0f1216); scene.fog = new THREE.Fog(0x0f1216, 600000, 1400000);
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 5, 3e6);
-camera.position.set(W * 0.5, W * 0.62, H * 0.35);
-const controls = new MapControls(camera, renderer.domElement);
-controls.target.set(W * 0.5, 0, -H * 0.5); controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 150; controls.maxDistance = 1.6e6;
-controls.enableDamping = true; controls.update();
+const controls = new MapControls(camera, renderer.domElement); controls.enableDamping = true;
+controls.maxPolarAngle = Math.PI * 0.47; controls.minDistance = 100; controls.maxDistance = 1.6e6;
+const HOME = { c: new THREE.Vector3(W * .5, 0, -H * .5), p: new THREE.Vector3(W * .5, W * .62, H * .35) };
+camera.position.copy(HOME.p); controls.target.copy(HOME.c); controls.update();
 scene.add(new THREE.HemisphereLight(0xffffff, 0x334433, 1.5));
 const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(-0.6, 1, 0.3); scene.add(sun);
 
-// ---- state terrain
-const demAt = (x, y) => {   // state metres (y north) -> ground m, bilinear on the 1 km grid
-  const fx = Math.min(Math.max(x / res - .5, 0), nx - 1.001), fy = Math.min(Math.max((H - y) / res - .5, 0), ny - 1.001);
+// ---- state terrain + overlay canvas (ILDAS water + warning tint, clipped to the districts)
+const demAt = (x, y) => { const fx = Math.min(Math.max(x / res - .5, 0), nx - 1.001), fy = Math.min(Math.max((H - y) / res - .5, 0), ny - 1.001);
   const c = Math.floor(fx), r = Math.floor(fy), tx = fx - c, ty = fy - r, i = r * nx + c;
   return (dem[i] * (1 - tx) + dem[i + 1] * tx) * (1 - ty) + (dem[i + nx] * (1 - tx) + dem[i + nx + 1] * tx) * ty; };
 const tg = new THREE.BufferGeometry();
-{
-  const p = new Float32Array(nx * ny * 3), uv = new Float32Array(nx * ny * 2);
+{ const p = new Float32Array(nx * ny * 3), uv = new Float32Array(nx * ny * 2);
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = j * nx + i; p.set([(i + .5) * res, dem[k], -(H - (j + .5) * res)], k * 3); uv.set([(i + .5) / nx, 1 - (j + .5) / ny], k * 2); }
   const idx = new Uint32Array((nx - 1) * (ny - 1) * 6); let q = 0;
   for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const a = j * nx + i; idx.set([a, a + nx, a + 1, a + 1, a + nx, a + nx + 1], q); q += 6; }
-  tg.setAttribute("position", new THREE.BufferAttribute(p, 3)); tg.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); tg.setIndex(new THREE.BufferAttribute(idx, 1)); tg.computeVertexNormals();
-}
-const tex = new THREE.TextureLoader().load("data/assam_tex.jpg", t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; });
-const terrain = new THREE.Mesh(tg, new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
-const world = new THREE.Group(); world.scale.y = EX; world.add(terrain); scene.add(world);
+  tg.setAttribute("position", new THREE.BufferAttribute(p, 3)); tg.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); tg.setIndex(new THREE.BufferAttribute(idx, 1)); tg.computeVertexNormals(); }
+const terrMat = new THREE.MeshStandardMaterial({ roughness: 1, map: new THREE.TextureLoader().load("data/assam_tex.jpg", t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; }) });
+const world = new THREE.Group(); world.scale.y = EX; scene.add(world); const terrain = new THREE.Mesh(tg, terrMat); world.add(terrain);
+const OC = document.createElement("canvas"); OC.width = 1600; OC.height = Math.round(1600 * H / W); const ox = OC.getContext("2d");
+const otex = new THREE.CanvasTexture(OC); otex.colorSpace = THREE.SRGBColorSpace;
+const over = new THREE.Mesh(tg, new THREE.MeshBasicMaterial({ map: otex, transparent: true, depthWrite: false })); over.position.y = 25; over.renderOrder = 1; world.add(over);
+const SC = document.createElement("canvas"); SC.width = gx; SC.height = gy; const sx = SC.getContext("2d"), simg = sx.createImageData(gx, gy);
+const cxy = (X, Y) => [X / W * OC.width, (H - Y) / H * OC.height];
+const ringPath = d => { const P = new Path2D(); for (const r of d.rings) { for (let k = 0; k < r.length; k += 2) { const [a, b] = cxy(r[k], r[k + 1]); k ? P.lineTo(a, b) : P.moveTo(a, b); } P.closePath(); } return P; };
+for (const d of DS) d.path = ringPath(d); const ALLP = new Path2D(); for (const d of DS) ALLP.addPath(d.path);
+function paintOverlay(t) {
+  ox.clearRect(0, 0, OC.width, OC.height); ox.save(); ox.clip(ALLP);
+  if (t < NI) { const k = Math.min(NI - 2, Math.floor(t)), f = Math.min(1, t - k), A = frame(k), B2 = frame(k + 1), d = simg.data;
+    for (let i = 0; i < gx * gy; i++) { const v = (A[i] * (1 - f) + B2[i] * f) / 250, a = smooth(.03, .4, v); d[i * 4] = 28 - 10 * a; d[i * 4 + 1] = 110 + 10 * a; d[i * 4 + 2] = 214; d[i * 4 + 3] = a * 215; }
+    sx.putImageData(simg, 0, 0); ox.imageSmoothingEnabled = true;
+    const [x0, y0] = cxy((FL.west - B0[0]) * KXS, (FL.north - B0[1]) * KY), [x1, y1] = cxy((FL.west + gx * .1 - B0[0]) * KXS, (FL.north - gy * .1 - B0[1]) * KY);
+    ox.drawImage(SC, x0, y0, x1 - x0, y1 - y0); }
+  const pulse = .55 + .45 * Math.sin(performance.now() / 260), k = Math.round(t);
+  for (const d of DS) if (stateOf(d, k) === "warn") { ox.fillStyle = `rgba(255,176,0,${.25 + .3 * pulse})`; ox.fill(d.path); }
+  ox.restore(); ox.strokeStyle = "rgba(255,255,255,.55)"; ox.lineWidth = 1.2; for (const d of DS) ox.stroke(d.path);
+  if (cur) { ox.strokeStyle = "#ffd27a"; ox.lineWidth = 4; ox.stroke(BYS[cur.slug].path); }
+  otex.needsUpdate = true; }
 
-// ---- district lines + labels
-const lineMat = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: .55 });
-const lines = new THREE.Group(); world.add(lines);
-for (const d of S.districts) for (const r of d.rings) {
-  const v = []; for (let k = 0; k < r.length; k += 2) v.push(r[k], demAt(r[k], r[k + 1]) + 40, -r[k + 1]);
-  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); lines.add(new THREE.Line(g, lineMat)); }
-function textSprite(txt, px = 26, col = "#fff") {
-  const cv = document.createElement("canvas"), cx = cv.getContext("2d"); cx.font = `600 ${px}px system-ui`;
-  cv.width = Math.ceil(cx.measureText(txt).width) + 16; cv.height = px + 14; cx.font = `600 ${px}px system-ui`;
-  cx.fillStyle = "rgba(0,0,0,.55)"; cx.beginPath(); cx.roundRect(0, 0, cv.width, cv.height, 8); cx.fill(); cx.fillStyle = col; cx.textBaseline = "middle"; cx.fillText(txt, 8, cv.height / 2 + 1);
-  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace;
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, sizeAttenuation: false, transparent: true }));
-  s.scale.set(cv.width / innerHeight * .42, cv.height / innerHeight * .42, 1); s.renderOrder = 10; return s; }
-const labels = new THREE.Group(); scene.add(labels);
-for (const d of S.districts) { const s = textSprite(d.name, 22, "#e8eaed"); s.userData = { x: d.cx, y: d.cy }; labels.add(s); }
+// ---- labels (DOM, collision-culled; warnings first, then by flooded share)
+const labs = DS.map(() => { const e = document.createElement("div"); e.className = "lab"; $("labs").appendChild(e); return e; });
+const v3 = new THREE.Vector3();
+function placeLabels() { const boxes = [], k = day, kk = Math.min(k, NI - 1);
+  const order = DS.map((d, i) => [d, i]).sort((a, b) => (stateOf(b[0], k) === "warn") - (stateOf(a[0], k) === "warn") || (b[0].ser[kk] || 0) - (a[0].ser[kk] || 0));
+  for (const [d, i] of order) { const e = labs[i], st = stateOf(d, k);
+    if (cur && d.slug !== cur.slug) { e.style.display = "none"; continue; }
+    e.className = "lab " + (st || (d.built ? "" : "todo"));
+    e.textContent = st === "warn" ? `${d.name}: warning (${dayTxt(Math.min(d.L, 14))} lead)` : st === "flood" ? `${d.name} · ${Math.round((d.ser[kk] || 0) / 10)}% flooded` : d.name + (d.built ? "" : " · building");
+    const z = cur ? (cur.zc + 600) : demAt(d.cx, d.cy) * EX + 1500;
+    v3.set(d.cx, z, -d.cy).project(camera);
+    const px = (v3.x + 1) / 2 * innerWidth, py = (1 - v3.y) / 2 * innerHeight, w = e.offsetWidth || 90, h = 18, bx = [px - w / 2, py - h, px + w / 2, py];
+    const ok = v3.z < 1 && !boxes.some(o => bx[0] < o[2] + 4 && bx[2] + 4 > o[0] && bx[1] < o[3] + 2 && bx[3] + 2 > o[1]);
+    e.style.display = ok ? "" : "none"; if (ok) { boxes.push(bx); e.style.left = px + "px"; e.style.top = py + "px"; } } }
 
-// ---- windows: beams (far) + patches (near)
-const toWorld = (w, lx, ly) => [w.x0 + lx * (w.x1 - w.x0) / w.EX, w.y0 + ly * (w.y1 - w.y0) / w.EY];
+// ---- window beams (whole-Assam view)
 const ramp = f => new THREE.Color().setHSL(.53 - .53 * Math.min(1, f * 2.5), .85, .55);
-const beams = new THREE.Group(); scene.add(beams);
-const patches = new THREE.Group(); scene.add(patches);
-let WIN = [], BY = new Map();
-const beamGeo = new THREE.CylinderGeometry(350, 350, 1, 12, 1, true).translate(0, .5, 0);
-async function refresh() {
-  const J = await getJ("data/assam_windows.json"); if (!J) return;
-  for (const w of J.windows) {
-    if (BY.has(w.file)) continue;
-    w.cx = (w.x0 + w.x1) / 2; w.cy = (w.y0 + w.y1) / 2; w.state = "far";
-    const m = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: ramp(w.wet / Math.max(1, w.n)), transparent: true, opacity: .8, depthWrite: false }));
-    m.userData.w = w; w.beam = m; beams.add(m); BY.set(w.file, w); WIN.push(w);
-  }
-  placeBeams(); drawList();
-}
-function placeBeams() { for (const w of WIN) { w.beam.position.set(w.cx, demAt(w.cx, w.cy) * EX, -w.cy); w.beam.scale.y = 9000; } }
+const beams = new THREE.Group(); scene.add(beams); const beamGeo = new THREE.CylinderGeometry(350, 350, 1, 12, 1, true).translate(0, .5, 0);
+for (const w of WIN) { w.cx = (w.x0 + w.x1) / 2; w.cy = (w.y0 + w.y1) / 2;
+  const m = new THREE.Mesh(beamGeo, new THREE.MeshBasicMaterial({ color: ramp(w.wet / Math.max(1, w.n)), transparent: true, opacity: .8, depthWrite: false })); m.userData.w = w; beams.add(m); }
+const placeBeams = () => { for (const m of beams.children) { const w = m.userData.w; m.position.set(w.cx, demAt(w.cx, w.cy) * EX, -w.cy); } };
+placeBeams();
 
-const dists = S.districts.map(d => d.slug), NAME = Object.fromEntries(S.districts.map(d => [d.slug, d.name]));
-function drawList() {
-  const done = new Set(WIN.map(w => w.slug)), n = dists.length;
-  $("pt").textContent = `${done.size} of ${n} districts built · ${WIN.length} windows · ${WIN.reduce((a, w) => a + w.n, 0).toLocaleString()} buildings`;
-  $("prog").firstChild.style.width = (100 * done.size / n) + "%";
-  $("list").innerHTML = dists.slice().sort((a, b) => (done.has(b) - done.has(a)) || NAME[a].localeCompare(NAME[b])).map(s => {
-    if (!done.has(s)) return `<div class="d todo"><span>${NAME[s]}</span><span>building</span></div>`;
-    const ws = WIN.filter(w => w.slug === s);
-    return `<div class="d done" data-s="${s}"><span>${NAME[s]}</span><span class="w">${ws.map(w => `<span data-f="${w.file}" title="${w.label}">${w.kind} ${Math.round(100 * w.wet / Math.max(1, w.n))}%</span>`).join("")}</span></div>`;
-  }).join("");
+// ---- district view: every building, district terrain + image, Sentinel-1 water drape
+const dgrp = new THREE.Group(); scene.add(dgrp);
+const boxGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, .5, 0);
+const bMat = new THREE.MeshStandardMaterial({ roughness: .8 });
+$("dsel").innerHTML = `<option value="">All Assam</option>` + DS.slice().sort((a, b) => a.name.localeCompare(b.name))
+  .map(d => `<option value="${d.slug}" ${d.built ? "" : "disabled"}>${d.name}${d.built ? ` (${Math.round(DIDX[d.slug].n / 1000)}k buildings)` : " · still building"}</option>`).join("");
+let loadTok = 0;
+async function openDistrict(slug) {
+  const tok = ++loadTok; clearDistrict();
+  if (!slug) { $("dsel").value = ""; world.position.y = 0; terrMat.color.set(0xffffff); flyTo(HOME.c, HOME.p); history.replaceState(null, "", `?day=${DAYS[day]}`); updateUI(); return; }
+  $("dsel").value = slug; $("lede").textContent = "Loading every building...";
+  const J = await getJ(`data/dist/${slug}.json`); if (!J) return;
+  const [B, DM, WB] = await Promise.all([getB(`data/dist/${slug}.bin.gz`), getB(`data/dist/${slug}_dem.i16.gz`), J.water ? getB(`data/dist/${slug}_w.u8.gz`) : null]);
+  if (tok !== loadTok || !B) return;
+  const n = J.n, u16 = o => new Uint16Array(B.buffer.slice(o, o + n * 2));
+  const X = u16(0), Y = u16(2 * n), Wd = B.subarray(4 * n, 5 * n), Ld = B.subarray(5 * n, 6 * n), Ag = B.subarray(6 * n, 7 * n), Hh = B.subarray(7 * n, 8 * n), G = u16(8 * n);
+  const codes = J.dates.map((_, i) => B.subarray(10 * n + i * n, 10 * n + (i + 1) * n));
+  const toS = (x, y) => [J.x0 + x * J.sx, J.y0 + y * J.sy];
+  const { nx: dx, ny: dy, res: dr } = J.dem, Z = new Int16Array(DM.buffer.slice(0, dx * dy * 2));
+  let lift = 0, zs = 0, zn = 0; for (let r = 0; r < dy; r += 3) for (let c = 0; c < dx; c += 3) { const z = Z[r * dx + c]; if (!z) continue; zs += z; zn++; const [a, b] = toS((c + .5) * dr, (dy - r - .5) * dr); lift = Math.max(lift, demAt(a, b) - z); }
+  world.position.y = -(lift + 15) * EX; terrMat.color.set(0x7d828a);
+  const p = new Float32Array(dx * dy * 3), uv = new Float32Array(dx * dy * 2);
+  for (let r = 0; r < dy; r++) for (let c = 0; c < dx; c++) { const k = r * dx + c, [a, b] = toS((c + .5) * dr, (dy - r - .5) * dr); p.set([a, Z[k] * EX, -b], k * 3); uv.set([(c + .5) / dx, 1 - (r + .5) / dy], k * 2); }
+  const idx = new Uint32Array((dx - 1) * (dy - 1) * 6); let q = 0;
+  for (let r = 0; r < dy - 1; r++) for (let c = 0; c < dx - 1; c++) { const a = r * dx + c; if (!Z[a] || !Z[a + 1] || !Z[a + dx] || !Z[a + dx + 1]) continue; idx.set([a, a + dx, a + 1, a + 1, a + dx, a + dx + 1], q); q += 6; }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setIndex(new THREE.BufferAttribute(idx.slice(0, q), 1)); g.computeVertexNormals();
+  const tm = new THREE.MeshStandardMaterial({ roughness: 1, color: 0x9a9a9a });
+  new THREE.TextureLoader().load(`data/dist/${slug}_tex.jpg`, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; tm.map = t; tm.color.set(0xffffff); tm.needsUpdate = true; });
+  const ground = new THREE.Mesh(g, tm); ground.userData.ground = true; dgrp.add(ground);
+  let wc = null, wtex = null;
+  if (WB) { const { nx: wx, ny: wy } = J.water; wc = document.createElement("canvas"); wc.width = wx; wc.height = wy; wtex = new THREE.CanvasTexture(wc); wtex.colorSpace = THREE.SRGBColorSpace;
+    const wg = g.clone(), wp = wg.attributes.position; for (let i = 0; i < wp.count; i++) wp.setY(i, wp.getY(i) + 0.6);
+    const wm = new THREE.Mesh(wg, new THREE.MeshBasicMaterial({ map: wtex, transparent: true, depthWrite: false })); wm.renderOrder = 2; dgrp.add(wm); }
+  const im = new THREE.InstancedMesh(boxGeo, bMat, n), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), SV = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < n; i++) { const [a, b] = toS(X[i] * 2, Y[i] * 2); Q.setFromAxisAngle(UP, Ag[i] / 255 * Math.PI);
+    V.set(a, G[i] / 10 * EX, -b); SV.set(Math.max(2, Ld[i] / 4), Hh[i] / 2, Math.max(2, Wd[i] / 4)); im.setMatrixAt(i, M4.compose(V, Q, SV)); }
+  im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); im.computeBoundingSphere(); dgrp.add(im);
+  const sq = new THREE.Group(); dgrp.add(sq);
+  const zOf = (sxx, syy) => { const lx = (sxx - J.x0) / J.sx, ly = (syy - J.y0) / J.sy, c = Math.min(dx - 1, Math.max(0, Math.floor(lx / dr))), r = Math.min(dy - 1, Math.max(0, dy - 1 - Math.floor(ly / dr))); return Z[r * dx + c] * EX; };
+  for (const w of WIN.filter(w => w.slug === slug)) {
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(w.x1 - w.x0, w.y1 - w.y0).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: .1, depthWrite: false }));
+    pl.position.set(w.cx, zOf(w.cx, w.cy) + 40, -w.cy); pl.userData.w = w; sq.add(pl);
+    const ln = new THREE.LineSegments(new THREE.EdgesGeometry(pl.geometry), new THREE.LineBasicMaterial({ color: 0xffd27a })); ln.position.copy(pl.position); sq.add(ln); }
+  const d = BYS[slug], zc = zn ? zs / zn * EX : 0;
+  cur = { slug, J, n, codes, Hh, im, wc, wtex, WB, sq, zc, lastPass: -2 };
+  flyTo(new THREE.Vector3(d.cx, zc, -d.cy), null, Math.max(J.W, J.H) * .9);
+  updateUI();
 }
-$("list").onclick = e => { const f = e.target.dataset.f || WIN.find(w => w.slug === e.target.closest(".d")?.dataset.s)?.file; if (f) fly(BY.get(f)); };
-let flyT = null;
-function fly(w) { const z = demAt(w.cx, w.cy) * EX; flyT = { t: 0, p0: camera.position.clone(), c0: controls.target.clone(),
-  c1: new THREE.Vector3(w.cx, z, -w.cy), p1: new THREE.Vector3(w.cx - 1400, z + 2600, -w.cy + 3400) }; }
+function clearDistrict() { cur = null; for (const o of [...dgrp.children]) { o.traverse(x => { if (x.geometry && x.geometry !== boxGeo) x.geometry.dispose(); if (x.material && x.material !== bMat) { x.material.map?.dispose?.(); x.material.dispose?.(); } }); dgrp.remove(o); } }
+const CL = CLASSES.map(c => new THREE.Color(c[1])), NR = new THREE.Color(NORADAR);
+function passFor(k) { if (!cur) return -1; let p = -1; for (let i = 0; i < cur.J.dates.length; i++) if (cur.J.dates[i] <= DAYS[k]) p = i; return p; }
+function paintDistrict() {
+  if (!cur) return; const p = passFor(day); if (p === cur.lastPass) return; cur.lastPass = p;
+  const { n, codes, Hh, im } = cur, a = im.instanceColor.array; let wet = 0, deep = 0, seen = 0;
+  for (let i = 0; i < n; i++) { let c = 0; for (let q = p; q >= 0 && !c; q--) c = codes[q][i];
+    let C = NR; if (c) { const dd = c >= 3 ? (c - 2) * .05 : 0; C = CL[CLASSES.findIndex(k => k[2](dd, Hh[i] / 2))]; if (c >= 3) wet++; if (dd > .5) deep++; seen++; }
+    a[i * 3] = C.r; a[i * 3 + 1] = C.g; a[i * 3 + 2] = C.b; }
+  im.instanceColor.needsUpdate = true; cur.counts = { wet, deep, seen };
+  if (cur.wc) { const { nx: wx, ny: wy } = cur.J.water, x = cur.wc.getContext("2d"), img = x.createImageData(wx, wy), dd = img.data;
+    if (p >= 0) { const Vv = cur.WB.subarray(p * wx * wy, (p + 1) * wx * wy);
+      for (let i = 0; i < wx * wy; i++) { const v = Vv[i]; if (v >= 3) { const t = Math.min(1, (v - 3) * .05 / 2.5); dd[i * 4] = 40 - 25 * t; dd[i * 4 + 1] = 130 - 60 * t; dd[i * 4 + 2] = 220 - 40 * t; dd[i * 4 + 3] = 110 + 90 * t; }
+        else if (v === 2) { dd[i * 4] = 60; dd[i * 4 + 1] = 110; dd[i * 4 + 2] = 170; dd[i * 4 + 3] = 120; } } }
+    x.putImageData(img, 0, 0); cur.wtex.needsUpdate = true; } }
 
-// patch build: window ground mesh (own 30 m FABDEM + its Sentinel-2 image), water, buildings (true heights)
-const roofMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8 });
-const waterMat = new THREE.MeshStandardMaterial({ color: 0x2d7fb8, transparent: true, opacity: .78, roughness: .2, metalness: .1, depthWrite: false });
-async function buildPatch(w) {
-  w.state = "loading";
-  const D = await getJ(`data/${w.file}.json`); if (!D || w.state !== "loading") { w.state = "far"; return; }
-  const [GR, GC] = D.grid_shape, R = D.res; w.EX = GC * R; w.EY = GR * R;
-  const g0 = D.ground, wl = D.water_level, perm = D.perm_water;
-  // lift: highest point of coarse terrain above the patch ground, plus 2 m
-  let lift = 0; for (let r = 0; r < GR; r += 4) for (let c = 0; c < GC; c += 4) { const [X, Y] = toWorld(w, (c + .5) * R, (r + .5) * R); lift = Math.max(lift, (demAt(X, Y) - g0[r * GC + c]) * EX); }
-  lift += 2; w.lift = lift;
-  const G = new THREE.Group(); G.userData.w = w;
-  const gy = (r, c) => g0[r * GC + c] * EX + lift;
-  { // ground
-    const p = new Float32Array(GR * GC * 3), uv = new Float32Array(GR * GC * 2);
-    for (let r = 0; r < GR; r++) for (let c = 0; c < GC; c++) { const k = r * GC + c, [X, Y] = toWorld(w, (c + .5) * R, (r + .5) * R); p.set([X, gy(r, c), -Y], k * 3); uv.set([(c + .5) / GC, (r + .5) / GR], k * 2); }
-    const idx = []; for (let r = 0; r < GR - 1; r++) for (let c = 0; c < GC - 1; c++) { const a = r * GC + c; idx.push(a, a + 1, a + GC, a + 1, a + GC + 1, a + GC); }
-    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(p, 3)); g.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-    const m = new THREE.MeshStandardMaterial({ roughness: 1, color: 0x999999 });
-    new THREE.TextureLoader().load(`data/${D.texture}`, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; m.map = t; m.color.set(0xffffff); m.needsUpdate = true; });
-    G.add(new THREE.Mesh(g, m));
-  }
-  { // water: cells with modelled depth > 5 cm or permanent water
-    const dep = (r, c) => { const k = r * GC + c; return perm[k] ? Math.max(.3, wl[k] - g0[k]) : wl[k] - g0[k]; };
-    const p = [], idx = []; const vid = new Map();
-    const v = (r, c) => { const k = r * GC + c; if (vid.has(k)) return vid.get(k); const [X, Y] = toWorld(w, (c + .5) * R, (r + .5) * R);
-      p.push(X, gy(r, c) + Math.max(.15, dep(r, c)), -Y); vid.set(k, p.length / 3 - 1); return p.length / 3 - 1; };
-    for (let r = 0; r < GR - 1; r++) for (let c = 0; c < GC - 1; c++) {
-      if (Math.max(dep(r, c), dep(r, c + 1), dep(r + 1, c), dep(r + 1, c + 1)) <= .05) continue;
-      const a = v(r, c), b = v(r, c + 1), d = v(r + 1, c), e = v(r + 1, c + 1); idx.push(a, b, d, b, e, d); }
-    if (idx.length) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, waterMat); m.renderOrder = 2; G.add(m); }
-  }
-  { // buildings: walls + flat roof, base on the patch ground, true height
-    const P = [], C = [], col = new THREE.Color(), sample = (x, y) => { const fx = Math.min(Math.max(x / R - .5, 0), GC - 1.001), fy = Math.min(Math.max(y / R - .5, 0), GR - 1.001);
-      const c = Math.floor(fx), r = Math.floor(fy), tx = fx - c, ty = fy - r, i = r * GC + c; return (g0[i] * (1 - tx) + g0[i + 1] * tx) * (1 - ty) + (g0[i + GC] * (1 - tx) + g0[i + GC + 1] * tx) * ty; };
-    for (const b of D.buildings) {
-      const xy = b.xy, n = xy.length / 2; if (n < 3) continue;
-      let sx = 0, sy = 0; for (let i = 0; i < n; i++) { sx += xy[2 * i]; sy += xy[2 * i + 1]; }
-      const base = sample(sx / n, sy / n) * EX + lift, top = base + b.h, d = b.d || 0;
-      col.set(CLASSES.find(k => k[2](d, b.h))[1]);
-      const pts = []; for (let i = 0; i < n; i++) { const [X, Y] = toWorld(w, xy[2 * i], xy[2 * i + 1]); pts.push(new THREE.Vector2(X, Y)); }
-      const tri = THREE.ShapeUtils.triangulateShape(pts, []);
-      for (const [a, b2, c] of tri) for (const i of [a, c, b2]) { P.push(pts[i].x, top, -pts[i].y); C.push(col.r, col.g, col.b); }
-      const cw = col.clone().multiplyScalar(.72);
-      for (let i = 0; i < n; i++) { const A = pts[i], B = pts[(i + 1) % n];
-        P.push(A.x, base, -A.y, B.x, base, -B.y, B.x, top, -B.y, A.x, base, -A.y, B.x, top, -B.y, A.x, top, -A.y);
-        for (let q = 0; q < 6; q++) C.push(cw.r, cw.g, cw.b); }
-    }
-    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
-    roofMat.side = THREE.DoubleSide; G.add(new THREE.Mesh(g, roofMat));
-  }
-  { const s = textSprite(`${w.district} · ${w.kind} · ${w.date}`, 20, "#ffd27a"); s.position.set(w.cx, demAt(w.cx, w.cy) * EX + lift + 260, -w.cy); G.add(s); }
-  w.patch = G; w.state = "near"; patches.add(G);
-}
-function dropPatch(w) { if (w.patch) { w.patch.traverse(o => { o.geometry?.dispose(); if (o.material && o.material !== roofMat && o.material !== waterMat) { o.material.map?.dispose(); o.material.dispose(); } }); patches.remove(w.patch); w.patch = null; } w.state = "far"; }
-let lodT = 0;
-function lod() {
-  const t = controls.target, far = camera.position.distanceTo(t) > 70000, near = far ? [] : WIN.map(w => [Math.hypot(w.cx - t.x, -w.cy - t.z), w]).filter(a => a[0] < 40000).sort((a, b) => a[0] - b[0]).slice(0, 6).map(a => a[1]);
-  for (const w of WIN) { const want = near.includes(w); if (want && w.state === "far") buildPatch(w); else if (!want && (w.state === "near" || w.state === "loading")) dropPatch(w); }
-}
-
-// ---- interaction
-const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null;
-function pick(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1); ray.setFromCamera(ndc, camera);
-  const h = ray.intersectObjects([...beams.children, ...patches.children], true)[0]; if (!h) return null;
-  let o = h.object; while (o && !o.userData.w) o = o.parent; return o?.userData.w; }
-renderer.domElement.addEventListener("pointerdown", e => down = [e.clientX, e.clientY]);
-renderer.domElement.addEventListener("pointerup", e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; const w = pick(e); if (!w) return;
-  if (w.state === "near" && camera.position.distanceTo(controls.target) < 15000) location.href = `index.html?d=${w.file}`; else fly(w); });
-renderer.domElement.addEventListener("pointermove", e => { const w = pick(e), tip = $("tip");
-  if (!w) { tip.style.display = "none"; renderer.domElement.style.cursor = ""; return; } renderer.domElement.style.cursor = "pointer";
-  tip.style.display = "block"; tip.style.left = e.clientX + 14 + "px"; tip.style.top = e.clientY + 10 + "px";
-  tip.innerHTML = `<b>${w.label}</b><br>${w.date} · ${w.n.toLocaleString()} buildings<br>${w.wet.toLocaleString()} in water (${Math.round(100 * w.wet / Math.max(1, w.n))}%), ${w.deep.toLocaleString()} over 0.5 m<br><span style="color:#9aa0a6">${w.state === "near" ? "click: open in 2.5D" : "click: fly here"}</span>`; });
-$("ex").oninput = e => { EX = +e.target.value; $("exV").textContent = EX + "x"; world.scale.y = EX; placeBeams(); for (const w of WIN) if (w.state !== "far") dropPatch(w); lod(); };
+// ---- panels
+$("leg").innerHTML = `<i style="background:#1c6ed6"></i><span>Flood water (ILDAS daily; Sentinel-1 in a district)</span><i style="background:#ffb000"></i><span>Forecast warning window (GloFAS useful lead)</span>`
+  + CLASSES.map(c => `<i style="background:#${c[1].toString(16).padStart(6, "0")}"></i><span>Building: ${c[0]}</span>`).join("") + `<i style="background:#6b7078"></i><span>Building: no radar pass yet</span>`;
+const builtN = DS.filter(d => d.built).length; $("pt").textContent = `${builtN} of ${DS.length} districts with every building · ${Object.values(DIDX).reduce((a, d) => a + d.n, 0).toLocaleString()} buildings`;
+$("prog").firstChild.style.width = (100 * builtN / DS.length) + "%";
+$("day").max = ND - 1;
+{ const t = $("ticks"); t.setAttribute("viewBox", `0 0 ${ND} 6`); t.setAttribute("preserveAspectRatio", "none");
+  t.innerHTML = DAYS.map((d, i) => d.endsWith("-01") ? `<rect x="${i}" y="0" width="${ND / 250}" height="6" fill="#9aa0a6"/>` : "").join(""); }
+const STATE_SER = FL.days.map((_, i) => DS.reduce((a, x) => a + (x.ser[i] || 0), 0) / DS.length);
+function chart() {
+  const w = 286, h = 96, d = cur ? BYS[cur.slug] : null, ser = d ? d.ser : STATE_SER;
+  const mx = Math.max(150, ...ser), Xp = i => i / (ND - 1) * w, Yv = v => h - 14 - v / mx * (h - 22);
+  let s = `<svg viewBox="0 0 ${w} ${h}">`;
+  if (d) for (const wv of d.waves) if (wv.warn != null) s += `<rect x="${Xp(wv.warn)}" y="0" width="${Xp(wv.on) - Xp(wv.warn)}" height="${h - 14}" fill="#ffb000" opacity=".3"><title>warning window: ${DAYS[wv.warn]} to ${DAYS[wv.on]}</title></rect>`;
+  s += `<line x1="0" x2="${w}" y1="${Yv(100)}" y2="${Yv(100)}" stroke="#ffb000" stroke-dasharray="3 3" opacity=".6"/>`;
+  s += `<path d="M0 ${h - 14} ${ser.map((v, i) => `L${Xp(i).toFixed(1)} ${Yv(v || 0).toFixed(1)}`).join(" ")} L${Xp(ser.length - 1)} ${h - 14}Z" fill="#1c7ed6" opacity=".55" stroke="#56ccf2" stroke-width="1"/>`;
+  if (cur) { const st = cur.J.stats, m2 = Math.max(1, ...st.map(r => r.wet)); for (const r of st) s += `<circle cx="${Xp(DAYS.indexOf(r.date))}" cy="${h - 14 - r.wet / m2 * (h - 26)}" r="3" fill="#f2994a" stroke="#111"><title>${r.date}: ${r.wet.toLocaleString()} buildings in water</title></circle>`; }
+  for (const [i, dd] of DAYS.entries()) if (dd.endsWith("-01")) s += `<text x="${Xp(i) + 2}" y="${h - 2}" fill="#9aa0a6" font-size="9">${new Date(dd + "T00:00:00").toLocaleDateString("en-GB", { month: "short" })}</text>`;
+  s += `<line x1="${Xp(day)}" x2="${Xp(day)}" y1="0" y2="${h - 14}" stroke="#fff" stroke-width="1.5"/></svg>`;
+  $("chart").innerHTML = s;
+  $("chartT").textContent = cur ? `${d.name}: flooded share (ILDAS) · dots = buildings in water (radar)` : "Assam: mean flooded share (ILDAS daily)"; }
+function updateUI() {
+  const k = day, ds = DAYS[k]; $("day").value = k; $("date").textContent = fmt(ds);
+  paintDistrict(); chart(); paintOverlay(k);
+  const rows = [];
+  if (!cur) { $("ttl").innerHTML = `Assam monsoon 2022 <span class="tag">MODEL</span>`;
+    $("lede").textContent = "Daily flood water across Assam (1 May - 10 Jul 2022) and each district's forecast warning window. Pick a district to see every building coloured by flood depth on each radar pass.";
+    rows.push(["Districts flooded (share > 10%)", DS.filter(d => stateOf(d, k) === "flood").length], ["Districts in a warning window", DS.filter(d => stateOf(d, k) === "warn").length], ["ILDAS", k < NI ? "daily model" : "ends 10 Jul"]);
+  } else { const d = BYS[cur.slug], p = passFor(k), J = cur.J, exact = p >= 0 && J.dates[p] === ds, st = stateOf(d, k), c = cur.counts || { wet: 0, deep: 0, seen: 0 };
+    $("ttl").innerHTML = `${d.name} <span class="tag">MODEL</span>${p >= 0 && !exact ? '<span class="tag a">ASSUMED</span>' : ""}`;
+    $("lede").textContent = `${cur.n.toLocaleString()} buildings. Radar passes: ${J.dates.map(x => x.slice(8) + "/" + x.slice(5, 7)).join(", ")}. Useful forecast lead here: ${d.L == null ? "not tested" : d.L < 1 ? "none" : dayTxt(Math.min(d.L, 14))}.`;
+    rows.push(["Radar pass shown", p < 0 ? "none yet" : exact ? J.dates[p] : `${J.dates[p]} (carried)`], ["Buildings in water", p < 0 ? "-" : c.wet.toLocaleString()], ["Over 0.5 m", p < 0 ? "-" : c.deep.toLocaleString()],
+      ["Seen by radar so far", p < 0 ? "-" : Math.round(100 * c.seen / cur.n) + "%"], ["ILDAS flooded share", k < NI ? (d.ser[k] / 10).toFixed(1) + "%" : "-"], ["Forecast", st === "warn" ? "warning window" : st === "flood" ? "flooding" : "-"]);
+    history.replaceState(null, "", `?d=${cur.slug}&day=${ds}`); }
+  $("stats").innerHTML = rows.map(r => `<span>${r[0]}</span><b>${r[1]}</b>`).join(""); }
+$("day").oninput = e => { day = +e.target.value; updateUI(); };
+let playing = false, acc = 0; $("play").onclick = () => { playing = !playing; $("play").innerHTML = playing ? "&#10074;&#10074;" : "&#9654;"; if (playing && day >= ND - 1) day = 0; };
+$("dsel").onchange = e => openDistrict(e.target.value); $("homeBtn").onclick = () => openDistrict("");
+$("ex").oninput = e => { EX = +e.target.value; $("exV").textContent = EX + "x"; world.scale.y = EX; placeBeams(); if (cur) openDistrict(cur.slug); };
 const hide = () => document.body.classList.toggle("hideui"); $("hideBtn").onclick = hide;
-addEventListener("keydown", e => { if (e.target.tagName === "INPUT" || e.metaKey || e.ctrlKey) return; if (e.key === "h" || e.key === "H") hide(); });
+addEventListener("keydown", e => { if (e.target.tagName === "INPUT" || e.target.tagName === "SELECT" || e.metaKey || e.ctrlKey) return;
+  if (e.key === "h" || e.key === "H") hide(); if (e.key === " ") { e.preventDefault(); $("play").click(); }
+  if (e.key === "ArrowRight") { day = Math.min(ND - 1, day + 1); updateUI(); } if (e.key === "ArrowLeft") { day = Math.max(0, day - 1); updateUI(); } });
 addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
-await refresh(); setInterval(refresh, 60000);
-const clock = new THREE.Clock();
+let flyT = null;
+function flyTo(c, p, dist) { if (!p) p = c.clone().add(new THREE.Vector3(0, dist * .75, dist * .62)); flyT = { t: 0, p0: camera.position.clone(), c0: controls.target.clone(), p1: p.clone(), c1: c.clone() }; }
+
+// ---- picking: beams / window squares / district under the cursor
+const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(); let down = null;
+const inRing = (r, x, y) => { let s = false; for (let i = 0, j = r.length - 2; i < r.length; j = i, i += 2) { const xi = r[i], yi = r[i + 1], xj = r[j], yj = r[j + 1]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) s = !s; } return s; };
+function pick(e) { ndc.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1); ray.setFromCamera(ndc, camera);
+  let h = ray.intersectObjects(cur ? cur.sq.children.filter(o => o.isMesh) : beams.children, false)[0]; if (h) return { w: h.object.userData.w };
+  if (cur) return null;
+  h = ray.intersectObject(terrain, false)[0]; if (!h) return null;
+  const Xs = h.point.x, Ys = -h.point.z, d = DS.find(d => d.rings.some(r => inRing(r, Xs, Ys))); return d ? { d } : null; }
+renderer.domElement.addEventListener("pointerdown", e => down = [e.clientX, e.clientY]);
+renderer.domElement.addEventListener("pointerup", e => { if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return; const r = pick(e); if (!r) return;
+  if (r.w) { if (!cur && BYS[r.w.slug]?.built) openDistrict(r.w.slug); else location.href = `index.html?d=${r.w.file}`; }
+  else if (r.d && r.d.built) openDistrict(r.d.slug); });
+renderer.domElement.addEventListener("pointermove", e => { const r = pick(e), tip = $("tip");
+  if (!r) { tip.style.display = "none"; renderer.domElement.style.cursor = ""; return; }
+  renderer.domElement.style.cursor = "pointer"; tip.style.display = "block"; tip.style.left = e.clientX + 14 + "px"; tip.style.top = e.clientY + 10 + "px";
+  if (r.w) { const w = r.w; tip.innerHTML = `<b>${w.label}</b><br>${w.date} · ${w.n.toLocaleString()} buildings, ${Math.round(100 * w.wet / Math.max(1, w.n))}% in water<br><span style="color:#9aa0a6">click: ${cur ? "open in 2.5D" : "open district"}</span>`; }
+  else { const d = r.d, st = stateOf(d, day); tip.innerHTML = `<b>${d.name}</b><br>${fmt(DAYS[day])}: ${day < NI ? (d.ser[day] / 10).toFixed(1) + "% flooded (ILDAS)" : "no ILDAS"}${st === "warn" ? "<br><b style='color:#ffb000'>in forecast warning window</b>" : ""}<br>Useful lead: ${d.L == null ? "not tested" : d.L < 1 ? "none" : dayTxt(Math.min(d.L, 14))}<br><span style="color:#9aa0a6">${d.built ? "click: every building" : "still building"}</span>`; } });
+
+const clock = new THREE.Clock(); let lt = 0;
 renderer.setAnimationLoop(() => {
   const dt = clock.getDelta();
-  if (flyT) { flyT.t = Math.min(1, flyT.t + dt / 2.2); const s = flyT.t * flyT.t * (3 - 2 * flyT.t);
-    camera.position.lerpVectors(flyT.p0, flyT.p1, s); controls.target.lerpVectors(flyT.c0, flyT.c1, s); if (flyT.t >= 1) flyT = null; }
+  if (flyT) { flyT.t = Math.min(1, flyT.t + dt / 2); const s = flyT.t * flyT.t * (3 - 2 * flyT.t); camera.position.lerpVectors(flyT.p0, flyT.p1, s); controls.target.lerpVectors(flyT.c0, flyT.c1, s); if (flyT.t >= 1) flyT = null; }
   controls.update();
+  if (playing && (acc += dt) > .55) { acc = 0; day += 1; if (day >= ND - 1) { day = ND - 1; playing = false; $("play").innerHTML = "&#9654;"; } updateUI(); }
   const dist = camera.position.distanceTo(controls.target);
-  for (const s of labels.children) { s.position.set(s.userData.x, demAt(s.userData.x, s.userData.y) * EX + 600, -s.userData.y); s.visible = dist > 25000; }
-  for (const w of WIN) { w.beam.visible = !(w.state === "near" && dist < 20000); w.beam.material.opacity = dist < 60000 ? .35 : .85; const k = Math.max(1, dist / 40000); w.beam.scale.x = w.beam.scale.z = k; w.beam.scale.y = 9000 * Math.min(4, Math.max(1, k / 2)); }
-  if ((lodT += dt) > .5) { lodT = 0; lod(); }
+  beams.visible = !cur; for (const m of beams.children) { const k = Math.max(1, dist / 40000); m.scale.set(k, 9000 * Math.min(4, Math.max(1, k / 2)), k); m.material.opacity = dist < 60000 ? .35 : .85; }
+  if ((lt += dt) > .12) { lt = 0; placeLabels(); paintOverlay(day); }
   renderer.render(scene, camera);
 });
-window.__S = { WIN, camera, controls, fly };
+window.__S = { DS, openDistrict, get cur() { return cur; }, camera, controls, DAYS };
+updateUI();
+if (qs.get("d") && BYS[qs.get("d")]?.built) openDistrict(qs.get("d"));
 </script>
 </body>
 </html>
