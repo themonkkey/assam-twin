@@ -1874,22 +1874,23 @@ $("tRain").onchange = e => { WX.tgt = e.target.checked ? RMAX : 0; if (e.target.
 if (RAINMM != null && RAINMM >= 15.6) { $("tRain").checked = true; WX.tgt = RMAX; }   // moderate or heavier that day: start raining
 const _fog = new THREE.Color(), _wet = new THREE.Color(0x8b939a);
 function stepWeather(dt) {
-  WX.rain += ((CINE ? Math.min(WX.tgt, .4) : WX.tgt) - WX.rain) * Math.min(1, dt * .7); const r = WX.rain, o = L.cur; if (!o) return;   // cine: a backlit shower, never a storm (art choice)
+  const ST = CINE && window.__storm != null ? +window.__storm : 0;   // cine storm override 0..1 (display: teaser storm, not IMD data)
+  WX.rain += ((CINE ? (window.__storm != null ? ST : Math.min(WX.tgt, .4)) : WX.tgt) - WX.rain) * Math.min(1, dt * (ST ? 1.5 : .7)); const r = WX.rain, o = L.cur; if (!o) return;   // cine: a backlit shower, never a storm (art choice)
   WX.wet = Math.max(0, Math.min(1, (WX.wet || 0) + (r > .05 ? dt / 12 * (.4 + r) : -dt / 90))); U.uWet.value = WX.wet;   // surfaces wet in ~10 s, dry in ~1.5 min
   const ru = RAIN.material.uniforms; ru.uFall.value = 6 + 4 * r; ru.uLen.value = .05 + .06 * r; ru.uPx.value = (.45 + .45 * r) * renderer.getPixelRatio();
   renderer.getDrawingBufferSize(ru.uRes.value); ru.uCol.value.set(o.fog).lerp(_wet, .3).multiplyScalar(1.15 * (1 - .55 * U.uNight.value)); stepSplash(dt, r);
-  if (CINE) { ru.uLen.value = .03 + .03 * r; ru.uPx.value *= .6; camera.getWorldDirection(_v); const fs = Math.max(0, _v.x * sunDir.x + _v.z * sunDir.z) / Math.max(1e-3, Math.hypot(sunDir.x, sunDir.z));
-    ru.uCol.value.lerp(_fog.set(o.sun), .4 * fs); ru.uFade.value = .55 * (1 - Math.min(1, Math.max(0, (camera.position.y - controls.target.y - 40) / 110))); }   // cine: thin streaks that catch the backlight, fade out above the shower
+  if (CINE) { ru.uLen.value = (.03 + .03 * r) * (1 - ST) + (.06 + .1 * r) * ST; ru.uPx.value *= .6 + .8 * ST; camera.getWorldDirection(_v); const fs = Math.max(0, _v.x * sunDir.x + _v.z * sunDir.z) / Math.max(1e-3, Math.hypot(sunDir.x, sunDir.z));
+    ru.uCol.value.lerp(_fog.set(o.sun), .4 * fs); ru.uFade.value = Math.max(.9 * ST, .55 * (1 - Math.min(1, Math.max(0, (camera.position.y - controls.target.y - 40) / 110)))); }   // cine: thin streaks that catch the backlight, fade out above the shower
   for (const mt of [terrMat, bMat, roadMesh && roadMesh.material]) if (mt) { mt.userData.r0 ??= mt.roughness; mt.roughness = mt.userData.r0 * (1 - .45 * WX.wet); }
   if (SND.g) { const nearG = 1 - Math.min(1, Math.max(0, (camera.position.y - 20) / 400)), on = SND.on() ? 1 : 0, t = SND.ctx.currentTime;
     SND.g.gain.setTargetAtTime(on * r * (.08 + .22 * nearG), t, .3); SND.roar.gain.setTargetAtTime(on * r * r * (.15 + .25 * nearG), t, .3); }
   if (r > .8) { FL.t -= dt; if (FL.t < 0) { FL.t = 12 + Math.random() * 28; FL.f = 1; thunder(1 + Math.random() * 5, .5 + Math.random() * .5); } }   // heavy days: lightning + thunder
   FL.f = Math.max(0, FL.f - dt * 5); const fl = FL.f > 0 ? FL.f * (Math.sin(FL.f * 40) > -.3 ? 1 : .2) : 0;
-  U.uRain.value = r; U.uCloud.value = CINE ? Math.min(.55, .3 + .62 * r) : .3 + .62 * r; U.uWind.value = .35 + .75 * r; U.uCT.value += dt; RAIN.visible = r > .02;
-  sun.intensity = o.si * (1 - (CINE ? .25 : .72) * r); hemi.intensity = o.hi * (1 - .2 * r) + fl * 3.5;
+  U.uRain.value = r; U.uCloud.value = CINE ? Math.min(.55 + .45 * ST, .3 + .62 * r) : .3 + .62 * r; U.uWind.value = .35 + .75 * r; U.uCT.value += dt; RAIN.visible = r > .02;
+  sun.intensity = o.si * (1 - (CINE ? .25 + .5 * ST : .72) * r); hemi.intensity = o.hi * (1 - .2 * r) + fl * 3.5;
   const rh = r * Math.min(1, 1200 / camera.position.distanceTo(controls.target));   // rain haze is local: thins as the camera climbs above the storm
-  scene.fog.near = o.fn * (1 - .6 * rh) * fogK(); scene.fog.far = o.ff * (1 - .55 * rh) * fogK(); scene.fog.color.copy(_fog.set(o.fog).lerp(_wet, (CINE ? .25 : .7) * rh));
-  sunSprite.material.opacity = Math.min(1, .35 + 1.6 * Math.max(0, 1 - o.el / 60)) * .7 * (1 - (CINE ? .4 : 1) * r); if (window.__bloom) window.__bloom.strength = o.bloom * (1 - (CINE ? .2 : .6) * r);
+  scene.fog.near = o.fn * (1 - .6 * rh) * fogK(); scene.fog.far = o.ff * (1 - .55 * rh) * fogK(); scene.fog.color.copy(_fog.set(o.fog).lerp(_wet, (CINE ? .25 + .45 * ST : .7) * rh));
+  sunSprite.material.opacity = Math.min(1, .35 + 1.6 * Math.max(0, 1 - o.el / 60)) * .7 * (1 - (CINE ? .4 + .6 * ST : 1) * r); if (window.__bloom) window.__bloom.strength = o.bloom * (1 - (CINE ? .2 + .4 * ST : .6) * r);
   cloudDome.material.uniforms.uSunCol.value.set(o.sun); if (CINE) cloudDome.material.uniforms.uGold.value = Math.max(0, Math.min(1, 1 - o.el / 40)); cloudDome.position.copy(camera.position); RAIN.material.uniforms.uCam.value.copy(camera.position); RAIN.visible = r > .02;
 }
 const clock = new THREE.Clock();
