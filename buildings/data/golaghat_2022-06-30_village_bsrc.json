@@ -1,0 +1,25 @@
+{
+ "tag": "golaghat_2022-06-30_village",
+ "final": {
+  "total": 293,
+  "osm": 284,
+  "microsoft": 0,
+  "google": 9
+ },
+ "raw": {
+  "google_all": 528,
+  "google_conf": 311,
+  "google_conf_min": 0.75,
+  "microsoft": 0
+ },
+ "district": {
+  "osm": 112378,
+  "ml_raw": 0,
+  "ml_added": 0,
+  "gob_raw": 719427,
+  "gob_gap_fill_added": 228120,
+  "on_open_water_dropped": 47,
+  "total": 340498
+ },
+ "rule": "OSM kept as is; Microsoft dropped when its centre is inside an OSM building; Google (confidence >= 0.75, > 6 m2) kept only where it touches no OSM/Microsoft footprint and, in its 500 m cell, OSM + Microsoft hold < 35% of Google's count; then centres on open water dropped."
+}

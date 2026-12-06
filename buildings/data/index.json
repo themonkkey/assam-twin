@@ -193,12 +193,44 @@
    "label": "Dibrugarh: busiest town block (3 km)"
   },
   {
+   "file": "dima-hasao_2022-06-16_village",
+   "slug": "dima-hasao",
+   "district": "Dima Hasao",
+   "date": "2022-06-16",
+   "kind": "village",
+   "label": "Dima Hasao: flooded village block (3 km)"
+  },
+  {
+   "file": "dima-hasao_2022-06-16_town",
+   "slug": "dima-hasao",
+   "district": "Dima Hasao",
+   "date": "2022-06-16",
+   "kind": "town",
+   "label": "Dima Hasao: busiest town block (3 km)"
+  },
+  {
    "file": "goalpara_2022-06-21_village",
    "slug": "goalpara",
    "district": "Goalpara",
    "date": "2022-06-21",
    "kind": "village",
    "label": "Goalpara: flooded village block (3 km)"
+  },
+  {
+   "file": "goalpara_2022-06-21_town",
+   "slug": "goalpara",
+   "district": "Goalpara",
+   "date": "2022-06-21",
+   "kind": "town",
+   "label": "Goalpara: busiest town block (3 km)"
+  },
+  {
+   "file": "golaghat_2022-06-30_village",
+   "slug": "golaghat",
+   "district": "Golaghat",
+   "date": "2022-06-30",
+   "kind": "village",
+   "label": "Golaghat: flooded village block (3 km)"
   },
   {
    "file": "hailakandi_2022-06-28_village",
@@ -311,6 +343,22 @@
    "date": "2022-06-09",
    "kind": "town",
    "label": "Kokrajhar: busiest town block (3 km)"
+  },
+  {
+   "file": "lakhimpur_2022-06-23_village",
+   "slug": "lakhimpur",
+   "district": "Lakhimpur",
+   "date": "2022-06-23",
+   "kind": "village",
+   "label": "Lakhimpur: flooded village block (3 km)"
+  },
+  {
+   "file": "lakhimpur_2022-06-23_town",
+   "slug": "lakhimpur",
+   "district": "Lakhimpur",
+   "date": "2022-06-23",
+   "kind": "town",
+   "label": "Lakhimpur: busiest town block (3 km)"
   },
   {
    "file": "majuli_2022-06-13_village",
