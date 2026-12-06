@@ -141,6 +141,15 @@ body.tour #tourBars::before, body.tour #tourBars::after { height: 8vh; }
 body.tour #tourCap.on { opacity: 1; }
 #tourHint { position: fixed; top: calc(8vh + 10px); right: 16px; z-index: 4; color: #fffa; font: 12px system-ui; display: none; }
 body.tour #tourHint { display: block; }
+#tl4 { position: fixed; left: 352px; right: 300px; bottom: 64px; z-index: 5; background: rgba(20,24,30,.82); backdrop-filter: blur(6px);
+  border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 8px 12px 6px; color: #e8eaed; font: 12px system-ui; }
+#tl4 .row { display: flex; align-items: center; gap: 10px; } #tl4 button { background: #ff8a3d; color: #111; border: 0; border-radius: 50%; width: 30px; height: 30px; font-size: 13px; cursor: pointer; flex: none; }
+#tl4 .day { font: 700 15px system-ui; min-width: 92px; } #tl4 .st { opacity: .85; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tl4 .trk { position: relative; height: 46px; margin-top: 4px; cursor: pointer; } #tl4 svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#tl4 .lg { display: flex; gap: 12px; opacity: .7; font-size: 11px; margin-top: 2px; } #tl4 .lg i { display: inline-block; width: 10px; height: 3px; vertical-align: middle; margin-right: 4px; }
+@media (max-width: 1100px) { #tl4 { left: 8px; right: 8px; } }
+body.hideui #tl4, body.tour #tl4 { left: 50%; right: auto; transform: translateX(-50%); width: min(880px, 92vw); }
+body.hideui #tl4 { opacity: .35; } body.hideui #tl4:hover { opacity: 1; } body.tour #tl4 { bottom: calc(8vh + 70px); }
 #bigBar { display: flex; gap: 4px; } #bigBar select { background: var(--panel); color: inherit; border: 1px solid rgba(255,255,255,.14); border-radius: 8px; padding: 5px 8px; font: 600 12px system-ui; }
 body.hideui .panel, body.hideui #tip { display: none !important; }
 body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; }
@@ -272,10 +281,10 @@ async function loadBig(slug) {
   const f = Math.max(1, Math.ceil((x1 - x0) / res / Q().grid), Math.ceil((y1 - y0) / res / Q().grid)), R = res * f;   // grid capped near 600 cells a side
   const c0 = Math.floor(x0 / res), cN = Math.floor(x1 / res), rS = Math.floor(y0 / res), rN = Math.floor(y1 / res);   // rS/rN from the south
   const GC = Math.max(2, Math.floor((cN - c0) / f)), GR = Math.max(2, Math.floor((rN - rS) / f));
-  const ground = new Float32Array(GR * GC), level = new Float32Array(GR * GC), permA = new Uint8Array(GR * GC), noR = new Uint8Array(GR * GC), popW = new Float32Array(GR * GC);
+  const ground = new Float32Array(GR * GC), level = new Float32Array(GR * GC), permA = new Uint8Array(GR * GC), noR = new Uint8Array(GR * GC), popW = new Float32Array(GR * GC), cellIdx = new Int32Array(GR * GC);
   for (let r = 0; r < GR; r++) for (let q = 0; q < GC; q++) {               // r = 0 south; package rows north first
     const sr = ny - 1 - (rS + r * f + (f >> 1)), sc = c0 + q * f + (f >> 1), i = Math.min(ny - 1, Math.max(0, sr)) * nx + Math.min(nx - 1, sc), k = r * GC + q;
-    ground[k] = g16[i] / 10; level[k] = w16[i] ? w16[i] / 10 : -999; permA[k] = fl[i] & 1; noR[k] = fl[i] >> 1 & 1;
+    cellIdx[k] = i; ground[k] = g16[i] / 10; level[k] = w16[i] ? w16[i] / 10 : -999; permA[k] = fl[i] & 1; noR[k] = fl[i] >> 1 & 1;
     let pp = 0; for (let a = 0; a < f; a++) for (let b = 0; b < f; b++) { const ia = ny - 1 - (rS + r * f + a), ib = c0 + q * f + b; if (ia >= 0 && ib < nx) pp += pop[ia * nx + ib] / 100; } popW[(GR - 1 - r) * GC + q] = pp; }
   const ox = c0 * res, oy = rS * res, EXX = GC * R, EXY = GR * R, bl = [];
   for (let i = 0; i < n; i++) { if (cx[i] < ox || cx[i] >= ox + EXX || cy[i] < oy || cy[i] >= oy + EXY) continue;
@@ -296,7 +305,7 @@ async function loadBig(slug) {
     texture_source: M.texture_source };
   const PPL_ = { res: R, grid: [GR, GC], pop: Array.from(popW), pop_window: Math.round(popWin), pop_district: M.pop_district, vahan: M.vahan, veh: M.veh };
   const OM_ = await getJ(`data/${M.om}`).catch(() => null), IL_ = await getJ(`data/${M.il}`).catch(() => null);
-  return { D: D_, PPL: PPL_, OM: OM_, IL: IL_, BW: { slug, km, auto, S: S_, x0: ox, y0: oy, ex: EXX, ey: EXY, WX, WY, f, n: bl.length, nAll: n, file: `big:${slug}` } };
+  return { D: D_, PPL: PPL_, OM: OM_, IL: IL_, BW: { slug, km, auto, S: S_, x0: ox, y0: oy, ex: EXX, ey: EXY, WX, WY, f, n: bl.length, nAll: n, file: `big:${slug}`, cellIdx, nx, ny, twin: M.twin || [], base: B } };
 }
 const BIG = qs.get("big") && BIGI[qs.get("big")] ? qs.get("big") : null;
 let FILE, D, OM, SOI = null, BS = null, IL, PPL, C = null, BW = null;
@@ -1371,6 +1380,63 @@ function drone(dt) {                                                   // displa
   const wl = sample(level, camera.position.x, SIZE_Y - camera.position.z) + delta, wet = wl - sample(ground, camera.position.x, SIZE_Y - camera.position.z) > .05;
   const h = camera.position.y / V + Z0 - wl; U.uDrone.value.set(camera.position.x, camera.position.z, wet ? Math.max(0, 1 - h / 45) : 0, 0);
 }
+// ================= 4D: the monsoon replayed day by day (big windows) =================
+// Every Sentinel-1 pass over the district (twin/<date>.u8.gz, 30 m, FwDET depth) becomes the water on this day; between passes the last
+// pass holds (shown as "N days old": radar sees the ground only every few days). Level carried 300 m into villages, same rule as the
+// peak model. Curve = ILDAS daily flooded share of the district (MODEL, 1 May - 10 Jul); orange = GloFAS forecast warning, set at
+// onset minus the lead time that forecast proved over 2003-2022 (useful lead, capped 14 days); NOT the forecast issued in 2022.
+const T4 = { on: false, day: 0, play: false, acc: 0, cache: new Map(), cur: null };
+async function init4D() {
+  if (!BW || !BW.twin.length) return;
+  const [ILD, LEAD] = await Promise.all([getJ("data/ildas_flood_2022.json").catch(() => null), getJ("data/assam_lead.json").catch(() => null)]);
+  const d0 = new Date("2022-05-01T00:00:00Z"), last = BW.twin[BW.twin.length - 1].date, nd = Math.max(92, Math.round((new Date(last + "T00:00:00Z") - d0) / 864e5) + 8);
+  const iso = k => new Date(d0.getTime() + k * 864e5).toISOString().slice(0, 10), dayOf = d => Math.round((new Date(d + "T00:00:00Z") - d0) / 864e5);
+  const ser = ILD?.districts?.[BW.slug] || [], L = LEAD?.lead?.[BW.slug]?.[0];
+  const onset = ser.findIndex(v => v >= 100), warn = onset >= 0 && L != null && L >= 1 ? onset - Math.min(L, 14) : -1;
+  Object.assign(T4, { on: true, nd, iso, dayOf, ser, onset, warn, L, passes: BW.twin.map(t => ({ ...t, k: dayOf(t.date) })) });
+  const W = 1000, H = 46, X = k => k / (nd - 1) * W, mx = Math.max(150, ...ser);
+  const curve = ser.length ? `<path d="M${ser.map((v, k) => `${X(k).toFixed(1)},${(H - 4 - v / mx * (H - 10)).toFixed(1)}`).join("L")}" fill="none" stroke="#7fc4ff" stroke-width="2" vector-effect="non-scaling-stroke"/>` : "";
+  const months = [["May", 0], ["Jun", 31], ["Jul", 61], ["Aug", 92], ["Sep", 123]].filter(([, k]) => k < nd).map(([m, k]) => `<line x1="${X(k)}" x2="${X(k)}" y1="0" y2="${H}" stroke="#ffffff22"/><text x="${X(k) + 4}" y="11" fill="#ffffff88" font-size="10">${m}</text>`).join("");
+  const wr = warn >= 0 ? `<rect x="${X(warn)}" width="${X(onset) - X(warn)}" y="0" height="${H}" fill="#ff8a3d33"/><line x1="${X(warn)}" x2="${X(warn)}" y1="0" y2="${H}" stroke="#ff8a3d" stroke-width="2" vector-effect="non-scaling-stroke"/>` : "";
+  const on = onset >= 0 ? `<line x1="${X(onset)}" x2="${X(onset)}" y1="0" y2="${H}" stroke="#ff5d5d" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>` : "";
+  const ps = T4.passes.map(p => `<circle cx="${X(p.k)}" cy="${H - 5}" r="3.2" fill="#fff"/>`).join("");
+  document.body.insertAdjacentHTML("beforeend", `<div id="tl4"><div class="row"><button id="tlPlay" title="Play the monsoon (space)">&#9654;</button><span class="day" id="tlDay"></span><span class="st" id="tlSt"></span></div>
+    <div class="trk" id="tlTrk"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${months}${wr}${on}${curve}${ps}<line id="tlCur" x1="0" x2="0" y1="0" y2="${H}" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>
+    <div class="lg"><span><i style="background:#7fc4ff"></i>district flooded share, ILDAS daily (MODEL)</span><span><i style="background:#fff;height:6px;width:6px;border-radius:50%"></i>Sentinel-1 radar pass</span>${warn >= 0 ? `<span><i style="background:#ff8a3d"></i>forecast warning, ${Math.min(L, 14)} days ahead (GloFAS skill 2003-2022)</span>` : ""}${onset >= 0 ? `<span><i style="background:#ff5d5d"></i>flood onset (10%)</span>` : ""}</div></div>`);
+  const seek = e => { const r = $("tlTrk").getBoundingClientRect(); setDay(Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (nd - 1))); };
+  let drag = false; $("tlTrk").addEventListener("pointerdown", e => { drag = true; T4.play = false; $("tlPlay").innerHTML = "&#9654;"; seek(e); });
+  addEventListener("pointermove", e => drag && seek(e)); addEventListener("pointerup", () => drag = false);
+  $("tlPlay").onclick = () => { T4.play = !T4.play; if (T4.play && T4.day >= nd - 1) setDay(0); $("tlPlay").innerHTML = T4.play ? "&#10074;&#10074;" : "&#9654;"; };
+  addEventListener("keydown", e => { if (e.code === "Space" && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && !TOUR.on) { e.preventDefault(); $("tlPlay").click(); } });
+  await setDay(dayOf(D.date));
+}
+async function passGrid(date) {
+  if (!T4.cache.has(date)) T4.cache.set(date, getBin(`${BW.base}twin/${date}.u8.gz`));
+  return T4.cache.get(date);
+}
+async function setDay(k) {
+  k = Math.max(0, Math.min(T4.nd - 1, k)); T4.day = k; const day = T4.iso(k), pv = T4.passes.filter(p => p.k <= k).pop();
+  const fmt = d => new Date(d + "T00:00:00Z").toLocaleDateString("en-IN", { day: "numeric", month: "short", timeZone: "UTC" });
+  $("tlDay").textContent = fmt(day) + " 2022"; $("tlCur").setAttribute("x1", k / (T4.nd - 1) * 1000); $("tlCur").setAttribute("x2", k / (T4.nd - 1) * 1000);
+  const sh = T4.ser[k], phase = T4.warn >= 0 && k >= T4.warn && k < T4.onset ? ` · <b style="color:#ff8a3d">warning window: flood in ${T4.onset - k} days</b>` : "";
+  const st = (pv ? `radar ${fmt(pv.date)}${k - pv.k ? ` (${k - pv.k} days old)` : " (today)"}` : "before the first radar pass: rivers only") + (sh != null ? ` · district ${(sh / 10).toFixed(1)}% flooded (ILDAS)` : "") + phase;
+  $("tlSt").innerHTML = st; $("title").innerHTML = `${D.name}, ${day}<span class="tag">MODEL</span>`;
+  const key = pv ? pv.date : "none"; if (key === T4.cur) return; T4.cur = key;
+  const tw = pv ? await passGrid(pv.date) : null; if (T4.day !== k) return;
+  const n = GR * GC, ci = BW.cellIdx, wet = new Uint8Array(n);
+  for (let j = 0; j < n; j++) { const v = tw ? tw[ci[j]] : 0; perm[j] = v === 2 || (!tw && T4.perm0[j]) ? 1 : 0;
+    level[j] = v >= 3 ? ground[j] + (v - 3) * .05 : perm[j] ? ground[j] : -999; wet[j] = v >= 3 ? 1 : 0; }
+  const reach = Math.ceil(300 / RES); if (reach >= 1) {                            // carry the level 300 m into villages: nearest wet cell's level (chamfer, 2 passes)
+    const dist = new Float32Array(n).fill(1e9), src = new Float32Array(level); for (let j = 0; j < n; j++) if (wet[j]) dist[j] = 0;
+    const relax = (j, o, c) => { if (dist[o] + c < dist[j]) { dist[j] = dist[o] + c; src[j] = src[o]; } };
+    for (let r = 0; r < GR; r++) for (let c = 0; c < GC; c++) { const j = r * GC + c; if (c) relax(j, j - 1, 1); if (r) { relax(j, j - GC, 1); if (c) relax(j, j - GC - 1, 1.414); if (c < GC - 1) relax(j, j - GC + 1, 1.414); } }
+    for (let r = GR - 1; r >= 0; r--) for (let c = GC - 1; c >= 0; c--) { const j = r * GC + c; if (c < GC - 1) relax(j, j + 1, 1); if (r < GR - 1) { relax(j, j + GC, 1); if (c < GC - 1) relax(j, j + GC + 1, 1.414); if (c) relax(j, j + GC - 1, 1.414); } }
+    for (let j = 0; j < n; j++) if (!wet[j] && dist[j] * RES <= 300 && src[j] > -999) level[j] = src[j]; }
+  update(); renderer.shadowMap.needsUpdate = true;
+}
+function step4D(dt) { if (!T4.on || !T4.play) return; T4.acc += dt; if (T4.acc > (TOUR.on ? 1.1 : .45)) { T4.acc = 0; if (T4.day >= T4.nd - 1) { T4.play = false; $("tlPlay").innerHTML = "&#9654;"; } else setDay(T4.day + 1); } }
+if (BW) { T4.perm0 = Uint8Array.from(perm); init4D(); } window.__day = k => setDay(k); window.__t4 = () => ({ on: T4.on, day: T4.day, cur: T4.cur, onset: T4.onset, warn: T4.warn });
+
 // ================= scenic drone tour (display): a cinematic flight over the places the data says matter most =================
 // Stops are picked from this window's data, never by hand: the blocks with most flooded buildings (MODEL depth), the densest built-up
 // areas, the biggest stretch of river / permanent water (Sentinel-1), facilities in water (OSM), and a wide view first and last.
@@ -1386,8 +1452,8 @@ function tourStops() {
   const out = [], gap = Math.max(900, Math.min(SIZE_X, SIZE_Y) / 3.2), far = (x, y) => out.every(o => Math.hypot(o.x - x, o.y - y) > gap);
   const best = (score, m, make) => { const top = Math.max(...score), ix = [...score.keys()].filter(i => score[i] > 0 && score[i] >= top * .3).sort((a, b) => score[b] - score[a]); let c = 0;
     for (const i of ix) { if (c >= m) break; const x = N[i] ? SX[i] / N[i] : (i % gx + .5) * k, y = N[i] ? SY[i] / N[i] : (Math.floor(i / gx) + .5) * k; if (!far(x, y)) continue; out.push({ x, y, ...make(i) }); c++; } };
-  const big = Math.max(SIZE_X, SIZE_Y) > 5000, date = D.date;
-  best(W.map((w, i) => w + 3 * Dp[i]), big ? 4 : 2, i => ({ kind: "flood", cap: `Flooded houses: ${W[i]} buildings with water, ${Dp[i]} in more than 0.5 m`, sub: `MODEL depth, Sentinel-1 radar ${date}` }));
+  const big = Math.max(SIZE_X, SIZE_Y) > 5000, date = D.date;   // stops are counted at the peak pass, whatever day the timeline shows
+  best(W.map((w, i) => w + 3 * Dp[i]), big ? 4 : 2, i => ({ kind: "flood", cap: `Flooded houses: ${W[i]} buildings with water, ${Dp[i]} in more than 0.5 m`, sub: `counted at the ${date} peak radar pass · MODEL depth` }));
   best(N, big ? 2 : 1, i => ({ kind: "town", cap: `Busiest built-up area: ${N[i].toLocaleString("en-IN")} buildings, ${Math.round(100 * W[i] / N[i])}% with water`, sub: "Footprints: OpenStreetMap + Microsoft + Google" }));
   best(Pm, 1, i => ({ kind: "river", cap: "River and permanent water", sub: "Sentinel-1 radar water mask" }));
   if (C?.osm?.pois) { const wet = C.osm.pois.filter(p => !MINOR.has(p.c)).map(p => [p, sample(level, p.x, p.y) + delta - sample(ground, p.x, p.y)]).filter(([, d]) => d > .3).sort((a, b) => b[1] - a[1]);
@@ -1414,8 +1480,10 @@ function tourLeg(i) {                                                         //
   if (LOD && Math.hypot(s.x - lodC[0], s.y - lodC[1]) > NEAR_R * .5) { pickNear(s.x, s.y); buildBuildings(); update(); renderer.shadowMap.needsUpdate = true; }
   tourCaption(s);
 }
-function startTour() {
+async function startTour() {
+  if (T4.on) { T4.play = false; await setDay(T4.dayOf(D.date)); }        // pick stops on the peak pass
   TOUR.stops = tourStops(); TOUR.on = true; document.body.classList.add("tour"); $("tourBtn").innerHTML = "&#9632; Stop tour"; vel.set(0, 0, 0); keys.clear(); tourLeg(0);
+  if (T4.on) { setDay(Math.max(0, T4.passes[0].k - 6)); T4.play = true; $("tlPlay").innerHTML = "&#10074;&#10074;"; }   // 4D tour: the monsoon plays while the drone flies
 }
 function stopTour() {
   if (!TOUR.on) return; TOUR.on = false; document.body.classList.remove("tour"); $("tourCap").classList.remove("on"); $("tourBtn").innerHTML = "&#127909; Scenic tour";
@@ -1772,7 +1840,7 @@ renderer.domElement.addEventListener("webglcontextlost", ev => { ev.preventDefau
 setTod("morning", true);
 $("todSeg").querySelectorAll("button").forEach(b => b.onclick = () => { $("todSeg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); setTod(b.dataset.v); });
 renderer.setAnimationLoop(() => {
-  const raw = clock.getDelta(), dt = Math.min(raw, .1); stepPerf(raw); lodTick(); U.uTime.value = clock.elapsedTime; if (TOUR.on) stepTour(dt); else { drone(dt); controls.update(); } stepTod(dt); stepWeather(dt); stepFloat(dt, clock.elapsedTime); stepTraffic(dt); stepTrains(dt);
+  const raw = clock.getDelta(), dt = Math.min(raw, .1); stepPerf(raw); lodTick(); step4D(dt); U.uTime.value = clock.elapsedTime; if (TOUR.on) stepTour(dt); else { drone(dt); controls.update(); } stepTod(dt); stepWeather(dt); stepFloat(dt, clock.elapsedTime); stepTraffic(dt); stepTrains(dt);
   sunSprite.position.copy(camera.position).addScaledVector(sunDir, 9000); droneShake(clock.elapsedTime);
   if (Q().post) composer.render(); else renderer.render(scene, camera);   // low tier: no post passes
   const on = $("tLab").checked;                                                // names: hide small ones when the camera is far away
