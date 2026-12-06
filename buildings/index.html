@@ -566,7 +566,7 @@ farMat.onBeforeCompile = s => {
   Object.assign(s.uniforms, U);
   s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute vec3 aPaint, aImp; varying vec3 vPaint, vImp, vW2;")
     .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvPaint = aPaint; vImp = aImp; vW2 = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;");
-  s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nuniform float uImpact, uNight; varying vec3 vPaint, vImp, vW2;\n${CLOUD}`)
+  s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>\nuniform float uImpact, uNight; varying vec3 vPaint, vImp, vW2;\n${NOISE}\n${CLOUD}`)
     .replace("#include <color_fragment>", "#include <color_fragment>\ndiffuseColor.rgb = mix(vPaint, vImp, uImpact) * mix(1.0, .55, uNight);")
     .replace("#include <fog_fragment>", "gl_FragColor.rgb *= cloudShade(vW2.xz);\n#include <fog_fragment>");
 };
