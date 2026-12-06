@@ -174,8 +174,12 @@ export function buildAgents({ layers, zAt, pop, nx, ny, res, H, veh, vahan, popT
     // flood water (state.wet(x, y) = depth in m, set by a flood view): remember it for the mover; deeper than this agent stands = not drawn
     a.px = x; a.py = y;
     const wd = state.wet ? state.wet(x, y) : 0; a.wd = wd; if (wd > hideD) return false;
-    const z = o.zf ? o.zf(x, y, s) : zAt(x, y) + 0.95; a.pz = z;
+    let z = o.zf ? o.zf(x, y, s) : zAt(x, y) + 0.95;
+    // cine (DISPLAY, illustrative agents, not data): the water surface is drawn x vertical exaggeration, agents are true size: lift them so the
+    // water line sits at the true depth on the body (people wade chest deep, stalled cars sit in it up to the roof)
+    if (state.cine && wd > 0 && !o.zf) z += Math.max(0, wd * state.vx() + 0.15 - wd - 0.38); a.pz = z;
     Q.setFromAxisAngle(Yax, Math.atan2(fy, fx));      // local +x along travel (world: x east, -z north)
+    if (state.cine && a.stall && wd > 0.3) { const T = state.T(); Q.multiply(Q2.setFromEuler(E3.set(Math.sin(T * 0.8 + a.s) * 0.035, 0, Math.sin(T * 0.55 + a.s * 1.3) * 0.025))); }   // stalled in deep water: slow rock
     Sc.set(1, 1 / state.ex, 1);                       // cancel the terrain's vertical exaggeration
     Pv.set(x, z, -y); M.compose(Pv, Q, Sc);
     if (!mesh) return true;
@@ -186,8 +190,8 @@ export function buildAgents({ layers, zAt, pop, nx, ny, res, H, veh, vahan, popT
     return true;
   }
   // camera frustum + position for culling and level of detail (set each frame from update)
-  const FR = new THREE.Frustum(), Wp = new THREE.Vector3(), Bs = new THREE.Sphere(), CP = new THREE.Vector3(), PM = new THREE.Matrix4(), NEAR2 = 130 * 130;
-  const state = { traffic: true, people: true, density: 1, ex: 1.5, wet: null };
+  const Q2 = new THREE.Quaternion(), E3 = new THREE.Euler(), FR = new THREE.Frustum(), Wp = new THREE.Vector3(), Bs = new THREE.Sphere(), CP = new THREE.Vector3(), PM = new THREE.Matrix4(), NEAR2 = 130 * 130;
+  const state = { traffic: true, people: true, density: 1, ex: 1.5, wet: null, cine: 0, vx: () => 1, T: () => 0 };   // cine: set by the 2.5D page's cinema mode only
   function update(dt, cx, cy, camDist, cam) {
     const Rv = Math.min(5000, Math.max(700, camDist * 1.5)), Rp = Math.min(1500, Math.max(400, camDist * 1.0));
     if (cam) { cam.updateMatrixWorld(); PM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); FR.setFromProjectionMatrix(PM); cam.getWorldPosition(CP); group.updateMatrixWorld(); }
@@ -211,7 +215,7 @@ export function buildAgents({ layers, zAt, pop, nx, ny, res, H, veh, vahan, popT
           if (n > lim) continue; const ddx = a.o.cx - cx, ddy = a.o.cy - cy; if (ddx * ddx + ddy * ddy > (Rv + a.o.L) ** 2) continue;
           const r = a.o.r, q = fitAt(r, a.s), w = q < 0 ? (r.w || 6) : Math.min(r.w || 6, r.fit.w[q]);
           const lane = Math.max(w < 4.5 ? 0 : 1.0, w * 0.25) + (q < 0 ? 0 : a.dir * r.fit.o[q]), L = MOD[k].L;
-          place(a, lane, L, cam ? pair : null, undefined, L < 2.6 ? 0.5 : L < 6.5 ? 1.2 : 1.9); } }   // two-wheelers, cars / autos, buses / trucks drown at these depths
+          place(a, lane, L, cam ? pair : null, undefined, state.cine ? (L < 2.6 ? 1.1 : L < 6.5 ? 1.5 : 3) : L < 2.6 ? 0.5 : L < 6.5 ? 1.2 : 1.9); } }   // two-wheelers, cars / autos, buses / trucks drown at these depths (cine: drawn until roof depth)
       for (const q of pair) { q.instanceMatrix.needsUpdate = true; q.instanceColor.needsUpdate = true; q.userData.fx && q.userData.fx.userData.sync(); } }
     const pc = PEOPLE.map(() => 0), pv = state.people && camDist < 4500; pMeshes.forEach(m => m.visible = pv);
     if (pv) { const lim = people.length * state.density;
@@ -220,12 +224,12 @@ export function buildAgents({ layers, zAt, pop, nx, ny, res, H, veh, vahan, popT
         else {
           // people stop now and then (a word with someone, a stall, a phone) and start / stop at human rates (~1 m/s2 up, ~1.6 m/s2 down)
           if (a.wait > 0) a.wait -= dt; else if (Math.random() < dt * 0.02) a.wait = 2 + Math.random() * 6;
-          const vt = a.wait > 0 ? 0 : a.spd, dv = vt - a.v; a.v += dv > 0 ? Math.min(dv, 1.0 * dt) : Math.max(dv, -1.6 * dt); a.s += a.v * dt * a.dir;
-          if (a.s > a.o.L || a.s < 0 || (a.v > 0.5 && Math.random() < dt * 0.05) || a.wd > 0.1) { a.dir = -a.dir; if (a.wd > 0.1) a.s += a.dir * 2; } }   // turn back sometimes; always at the water's edge
+          const vt = a.wait > 0 ? 0 : a.spd * (state.cine && a.wd > 0.05 ? Math.max(0.3, 1 - a.wd / 1.5) : 1), dv = vt - a.v; a.v += dv > 0 ? Math.min(dv, 1.0 * dt) : Math.max(dv, -1.6 * dt); a.s += a.v * dt * a.dir;   // cine: slow wade
+          if (a.s > a.o.L || a.s < 0 || (a.v > 0.5 && Math.random() < dt * 0.05) || a.wd > (state.cine ? 1.1 : 0.1)) { a.dir = -a.dir; if (a.wd > (state.cine ? 1.1 : 0.1)) a.s += a.dir * 2; } }   // turn back sometimes; always at the water's edge
         a.walk += a.v * dt / a.k; a.eff = Math.min(1, a.v / (0.8 * a.spd));   // own legs: metres walked (scaled by this person's stride) and effort
         if (n > lim) continue; const ddx = a.o.cx - cx, ddy = a.o.cy - cy; if (ddx * ddx + ddy * ddy > (Rp + a.o.L) ** 2) continue;
         const r = a.o.r, q = fitAt(r, a.s), w = q < 0 ? (r.w || 5) : Math.min(r.w || 5, r.fit.w[q]), sideM = q < 0 ? 0.8 : 0.25;
-        pMeshes[a.m].count = pc[a.m]; if (place(a, a.side * (w * 0.5 + sideM + (a.lead ? 0.6 : 0)) + (q < 0 ? 0 : a.dir * r.fit.o[q]), 1.2, pMeshes[a.m], undefined, 0.25)) pc[a.m]++; } }
+        pMeshes[a.m].count = pc[a.m]; if (place(a, a.side * (w * 0.5 + sideM + (a.lead ? 0.6 : 0)) + (q < 0 ? 0 : a.dir * r.fit.o[q]), 1.2, pMeshes[a.m], undefined, state.cine ? 1.3 : 0.25)) pc[a.m]++; } }
     pMeshes.forEach((m, i) => { m.count = pc[i]; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; m.geometry.attributes.iWalk.needsUpdate = true; });
   }
   const counts = Object.fromEntries(CATS.map(c => [c, byCat(c).reduce((a, m) => a + pools[m.id].length, 0)]));

@@ -709,7 +709,7 @@ function buildRoads() {
     for (let i = 0; i < P.length - 2; i += 2) { const x0 = P[i], y0 = P[i + 1], x1 = P[i + 2], y1 = P[i + 3], L = Math.hypot(x1 - x0, y1 - y0); let t = 0;
       while (t < L) { const per = on + off, ph = acc % per, inOn = ph < on, step = Math.min(L - t, inOn ? on - ph : per - ph), xa = x0 + (x1 - x0) * t / L, ya = y0 + (y1 - y0) * t / L, xb = x0 + (x1 - x0) * (t + step) / L, yb = y0 + (y1 - y0) * (t + step) / L;
         if (inOn) out.push([xa, ya, xb, yb]); t += step; acc += step; } } return out; }; roadSegs = []; lampPos = []; roadStat = { tag: 0, lanes: 0, default: 0, surf: 0, n: 0 };
-  if (!edgeGrid) buildEdgeGrid(); fitStat = { km: 0, kmNarrowed: 0 }; roadPaths = [];
+  if (!edgeGrid) buildEdgeGrid(); fitStat = { km: 0, kmNarrowed: 0 }; roadPaths = [];   // agent paths: context windows; cine also big windows (DISPLAY agents)
   const src = C ? C.osm.roads.slice().sort((a, b) => roadWidth(a)[0] - roadWidth(b)[0]) : (D.roads || []);
   src.forEach((r, k) => {
     const [w, how] = C ? roadWidth(r) : [Math.max(3, r.w || 4), "default"]; roadStat[how]++; roadStat.n++;
@@ -717,7 +717,7 @@ function buildRoads() {
     const yo = 0.3 + w * 0.01 + (r.b ? 0.5 : 0), hex = sc ?? (r.b ? 0xb3ada2 : (ROADC[r.c] || ROADC.other)[0]), base = new THREE.Color(hex), major = (ROADC[r.c] || ROADC.other)[1];
     const F = r.b ? null : fitRoad(r.p, w), RP = F ? F.p : r.p;            // fitted between buildings (not bridges)
     const { pos: p, mids } = F ? ribbon(F.p, F.w, yo) : ribbon(r.p, w, yo); let i0 = pos.length / 3;
-    if (C && RP.length >= 4 && !/^(path|footway|cycleway|steps)/.test(r.c)) roadPaths.push({ p: RP, w: F ? Math.min(...F.w) : w, c: r.c.replace("_link", ""), yo, b: r.b });
+    if ((C || CINE) && RP.length >= 4 && !/^(path|footway|cycleway|steps)/.test(r.c)) roadPaths.push({ p: RP, w: F ? Math.min(...F.w) : w, c: r.c.replace("_link", ""), yo, b: r.b });
     for (const v of p) pos.push(v);
     for (const [x, y, L] of mids) { roadSegs.push({ x, y, L, base, major, i0, n: 6 }); i0 += 6; }
     // round joints at each OSM vertex so bends have no gaps (same colour logic as the road)
@@ -1424,7 +1424,7 @@ async function init4D() {
   addEventListener("pointermove", e => drag && seek(e)); addEventListener("pointerup", () => drag = false);
   $("tlPlay").onclick = () => { T4.play = !T4.play; if (T4.play && T4.day >= nd - 1) setDay(0); $("tlPlay").innerHTML = T4.play ? "&#10074;&#10074;" : "&#9654;"; };
   addEventListener("keydown", e => { if (e.code === "Space" && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && !TOUR.on) { e.preventDefault(); $("tlPlay").click(); } });
-  await setDay(dayOf(D.date));
+  await setDay(dayOf(D.date)); T4.ready = 1;
 }
 async function passGrid(date) {
   if (!T4.cache.has(date)) T4.cache.set(date, getBin(`${BW.base}twin/${date}.u8.gz`));
@@ -1444,6 +1444,7 @@ async function setDay(k) {
   const key = nu.map(p => p.date).join() || "none"; if (key === T4.cur) return; T4.cur = key;
   const grids = await Promise.all(nu.map(p => passGrid(p.date))); if (T4.day !== k) return;
   const n = GR * GC, ci = BW.cellIdx, wet = new Uint8Array(n), tw = grids.length ? 1 : 0;
+  const TWS = CINE && T4.ready ? +(window.__cineTween ?? 2.5) : 0, old = TWS > 0 ? Float32Array.from(level) : null;   // cine: tween from what is on screen now
   for (let j = 0; j < n; j++) { let v = 0; for (const g of grids) { v = g[ci[j]]; if (v) break; } perm[j] = v === 2 || (!tw && T4.perm0[j]) ? 1 : 0;
     level[j] = v >= 3 ? ground[j] + (v - 3) * .05 : perm[j] ? ground[j] : -999; wet[j] = v >= 3 ? 1 : 0; }
   const reach = Math.ceil(300 / RES); if (reach >= 1) {                            // carry the level 300 m into villages: nearest wet cell's level (chamfer, 2 passes)
@@ -1452,10 +1453,37 @@ async function setDay(k) {
     for (let r = 0; r < GR; r++) for (let c = 0; c < GC; c++) { const j = r * GC + c; if (c) relax(j, j - 1, 1); if (r) { relax(j, j - GC, 1); if (c) relax(j, j - GC - 1, 1.414); if (c < GC - 1) relax(j, j - GC + 1, 1.414); } }
     for (let r = GR - 1; r >= 0; r--) for (let c = GC - 1; c >= 0; c--) { const j = r * GC + c; if (c < GC - 1) relax(j, j + 1, 1); if (r < GR - 1) { relax(j, j + GC, 1); if (c < GC - 1) relax(j, j + GC + 1, 1.414); if (c) relax(j, j + GC - 1, 1.414); } }
     for (let j = 0; j < n; j++) if (!wet[j] && dist[j] * RES <= 300 && src[j] > -999) level[j] = src[j]; }
+  if (old) { startTw(old, TWS); return; }
   update(); renderer.shadowMap.needsUpdate = true;
 }
+// cine only (display): the water rises / falls between radar days instead of snapping. Each cell eases from the old level to the new over
+// window.__cineTween s of frame time (deterministic with &fixed). New water starts 0.3 m under the ground, so deep cells break the surface
+// first and the edge creeps out over the shallow ones; drying cells sink back under the ground and are cleared at the end.
+function startTw(old, T) {
+  const n = GR * GC, A = new Float32Array(n), B = Float32Array.from(level), END = Float32Array.from(level);
+  for (let j = 0; j < n; j++) { const a = old[j], b = level[j]; A[j] = a > -900 ? a : b > -900 ? Math.min(b, ground[j]) - .3 : -999; if (b <= -900 && a > -900) B[j] = Math.min(a, ground[j]) - .3; }
+  T4.tw = { A, B, END, t: 0, T }; stepTw(0);
+}
+function stepTw(dt) {
+  const w = T4.tw; if (!w) return; w.t += dt; const f = Math.min(1, w.t / w.T), e = f * f * (3 - 2 * f), { A, B } = w;
+  for (let j = 0, n = A.length; j < n; j++) level[j] = A[j] <= -900 && B[j] <= -900 ? -999 : A[j] + (B[j] - A[j]) * e;
+  if (f >= 1) { level.set(w.END); T4.tw = null; update(); renderer.shadowMap.needsUpdate = true; } else updW();
+}
+function updW() {   // light per-frame path while the water moves: water vertices + building wet lines and colours only (stats, roads, labels at the end)
+  const V = U.uV.value, wp = waterGeo.attributes.position, wd = waterGeo.attributes.aDepth;
+  for (let r = 0; r < GR; r++) for (let c = 0; c < GC; c++) {
+    const vi = r * GC + c, gi = (GR - 1 - r) * GC + c, wl = level[gi] + delta, d = perm[gi] ? Math.max(wl - ground[gi], 1) : wl - ground[gi];
+    wp.setY(vi, d > 0 ? (wl - Z0) * V + 0.15 : (ground[gi] - Z0) * V - 0.5); wd.setX(vi, Math.max(d, 0)); }
+  wp.needsUpdate = wd.needsUpdate = true; waterGeo.computeVertexNormals();
+  const info = bmesh.geometry.attributes.aInfo, imp = bmesh.geometry.attributes.aImp, ia = info.array, im = imp.array, c = new THREE.Color();
+  blds.forEach((b, i) => { const wl = sample(level, b.cx, b.cy) + delta, d = Math.max(0, wl - b.base); b.depth = d; c.setHex(CLASSES[klass(d, b.h)].col); const [s, n] = ranges[i], v = d > 0.05 ? wl : -999;
+    for (let j = s; j < s + n; j++) { ia[j * 4 + 3] = v; im[j * 3] = c.r; im[j * 3 + 1] = c.g; im[j * 3 + 2] = c.b; } });
+  info.needsUpdate = imp.needsUpdate = true;
+}
 function step4D(dt) { if (!T4.on || !T4.play) return; T4.acc += dt; if (T4.acc > (TOUR.on ? 1.1 : .45)) { T4.acc = 0; if (T4.day >= T4.nd - 1) { T4.play = false; $("tlPlay").innerHTML = "&#9654;"; } else setDay(T4.day + 1); } }
-if (BW) { T4.perm0 = Uint8Array.from(perm); init4D(); } window.__day = k => setDay(k); window.__t4 = () => ({ on: T4.on, day: T4.day, cur: T4.cur, onset: T4.onset, warn: T4.warn });
+if (BW) { T4.perm0 = Uint8Array.from(perm); T4.init = init4D(); }
+window.__preload4D = async () => { await T4.init; if (!T4.on) return 0; await Promise.all(T4.passes.map(p => passGrid(p.date))); return T4.passes.length; };   // then setDay resolves at once (frame-stepped renders)
+window.__day = k => setDay(k); window.__t4 = () => ({ on: T4.on, day: T4.day, cur: T4.cur, onset: T4.onset, warn: T4.warn });
 
 // ================= scenic drone tour (display): a cinematic flight over the places the data says matter most =================
 // Stops are picked from this window's data, never by hand: the blocks with most flooded buildings (MODEL depth), the densest built-up
@@ -1624,19 +1652,27 @@ buildObst(); buildFloat();
 let AGT = null;
 const depthAt = (x, y) => { const l = sample(level, x, y); return l < -900 ? -1 : l + delta - sample(ground, x, y); };
 const HFC = c => /^(motorway|trunk)/.test(c) ? "trunk" : /^(primary|secondary|tertiary)/.test(c) ? c.replace(/_.*/, "") : /^(residential|living_street)/.test(c) ? "residential" : /^track/.test(c) ? "track" : "other";
-function buildTraffic() {
+let TFOC = null;   // cine focus {x, y, R, mult}: set only by window.__cineFocus
+function buildTraffic(F = TFOC) {
   if (AGT) { scene.remove(AGT.group); AGT.group.traverse(o => { o.geometry?.dispose(); }); AGT = null; }
   if (!PPL || !roadPaths.length) return;
   const V = U.uV.value, H = PPL.grid[0] * PPL.res;
-  const A = buildAgents({ layers: { roads: roadPaths.map(r => ({ c: HFC(r.c), p: r.p, w: r.w, b: 0 })) },
+  // cine focus (DISPLAY, illustrative agents, not data): only roads near the camera, budget = this circle's share of window population x mult
+  const near = r => { for (let k = 0; k < r.p.length; k += 2) if (Math.hypot(r.p[k] - F.x, r.p[k + 1] - F.y) < F.R) return true; return false; };
+  let fs = 1; if (F) { const g = PPL.pop, nx = PPL.grid[1], ny = PPL.grid[0]; let a = 0, t = 0;
+    for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const v = g[j * nx + i] || 0; t += v; if (Math.hypot((i + .5) * PPL.res - F.x, H - (j + .5) * PPL.res - F.y) < F.R) a += v; }
+    fs = Math.max(.02, a / Math.max(1, t)) * F.mult; }
+  const RP = F ? roadPaths.filter(near) : roadPaths; if (!RP.length) return;
+  const A = buildAgents({ layers: { roads: RP.map(r => ({ c: HFC(r.c), p: r.p, w: r.w, b: 0 })) },
     zAt: (x, y) => (sample(ground, x, y) - Z0) * V + 0.38 - 0.95, pop: new Float32Array(PPL.pop), nx: PPL.grid[1], ny: PPL.grid[0], res: PPL.res, H,
-    veh: PPL.veh, vahan: PPL.vahan, popTotal: PPL.pop_district, U: { uNight: U.uNight, uTime: U.uTime }, scale: PPL.pop_window / PPL.pop_district * (BW ? Math.min(1, 81e6 / (BW.ex * BW.ey)) : 1) * Q().traffic, detail: 1 });   // big windows: traffic capped at a 9 km window's worth (display)
+    veh: PPL.veh, vahan: PPL.vahan, popTotal: PPL.pop_district, U: { uNight: U.uNight, uTime: U.uTime }, scale: PPL.pop_window / PPL.pop_district * (F ? fs : (BW ? Math.min(1, 81e6 / (BW.ex * BW.ey)) : 1) * Q().traffic), detail: 1 });   // big windows: traffic capped at a 9 km window's worth (display)
   if (!A) return;
-  A.state.ex = 1; A.state.wet = (x, y) => Math.max(0, depthAt(x, y)); A.state.traffic = A.state.people = $("tTraffic").checked;
+  A.state.ex = 1; A.state.wet = (x, y) => Math.max(0, depthAt(x, y)); if (CINE) Object.assign(A.state, { cine: 1, vx: () => U.uV.value, T: () => U.uTime.value }); A.state.traffic = A.state.people = $("tTraffic").checked;   // cine: wade + sink into water (agents.js)
   A.group.position.z = SIZE_Y; A.group.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; } });
   scene.add(A.group); AGT = A;
 }
-window.__rebuildTraffic = buildTraffic;
+window.__rebuildTraffic = () => buildTraffic();
+window.__cineFocus = (x, y, R = 1500, mult = 4) => { if (!CINE) return null; TFOC = { x, y, R, mult }; buildTraffic(); return AGT && { nVeh: AGT.nVeh, nPpl: AGT.nPpl }; };
 window.__AGT = () => AGT;
 window.__wade = () => { const o = { moving: 0, wading: 0, stoppedAtEdge: 0, stalled: 0 }; for (const k in AGT.pools) for (const a of AGT.pools[k]) { if (a.stall) o.stalled++; else if (a.wait > 0 || (a.wa > 0 && a.v < .3)) o.stoppedAtEdge++; else if (a.wh > .02) o.wading++; else o.moving++; } return o; };
 window.__ag = () => AGT && { nVeh: AGT.nVeh, nPpl: AGT.nPpl, counts: AGT.counts };
@@ -1858,19 +1894,26 @@ renderer.domElement.addEventListener("webglcontextlost", ev => { ev.preventDefau
   try { const ks = [3, 6, 9, 15], k = BW ? (BW.km || 30) : 3, sm = ks.filter(x => x < k).pop(); if (sm) localStorage.setItem("s25big_km", sm); else localStorage.setItem("s25q", "low"); } catch (e) {}
   document.body.insertAdjacentHTML("beforeend", `<div style="position:fixed;inset:0;z-index:99;background:#1b1f24ee;color:#ddd;font:16px system-ui;display:grid;place-items:center">This computer ran out of graphics memory. Reloading with a lighter view...</div>`);
   setTimeout(() => { const u = new URLSearchParams(location.search); if (u.get("big")) u.set("s", "auto"); location.search = u.toString(); }, 1500); });
-setTod("morning", true);
+setTod(CINE ? "golden" : "morning", true); if (CINE) $("todSeg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.v === "golden"));
 $("todSeg").querySelectorAll("button").forEach(b => b.onclick = () => { $("todSeg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); setTod(b.dataset.v); });
 let TT = 0;
+// cine: clean frame for footage: every DOM panel / overlay / CSS2D label and the GloFAS beacons hidden, the 3D world stays (__cineClean(false) restores)
+window.__cineClean = (on = true) => {
+  for (const el of document.body.children) { if (el === renderer.domElement || el.tagName === "SCRIPT" || /^cine/i.test(el.id) || el.classList.contains("cine")) continue;
+    if (on) { if (!("cineD" in el.dataset)) el.dataset.cineD = el.style.display; el.style.display = "none"; } else if ("cineD" in el.dataset) { el.style.display = el.dataset.cineD; delete el.dataset.cineD; } }
+  labelR.domElement.style.display = on ? "none" : ""; if (omG) omG.visible = !on; document.body.classList.toggle("cineClean", on);
+  if (!$("cineCleanCss")) document.head.insertAdjacentHTML("beforeend", `<style id="cineCleanCss">body.cineClean :is(#tl4, #info, #side, #drone, #viewBar, #about, #tip, #hovCard, #tourBars, #tourCap, #tourHint, .panel, .lbl) { display: none !important; }</style>`); };
 if (CINE) {   // cinema layers get the scene internals through one object (getters: these values change at runtime)
   window.__cineAPI = { THREE, scene, camera, controls, renderer, U, sample, depthAt, roofAt, RES, GR, GC, SIZE_X, SIZE_Y, Z0, BW, D,
     get ground() { return ground; }, get level() { return level; }, get perm() { return perm; }, get delta() { return delta; },
     get blds() { return blds; }, get roadPaths() { return roadPaths; }, get AGT() { return AGT; }, get T4() { return T4; },
     get time() { return TT; }, setDay: k => setDay(k), update: () => update(), rebuildTraffic: () => buildTraffic(), setTod: (k, i) => setTod(k, i),
     steps: CINE_STEPS, FIXED };
+  if (!qs.has("ui")) window.__cineClean();
   for (const m of ["./js/cine_life.js", "./js/cine_cam.js"]) { try { const mod = await import(m); await mod.init?.(window.__cineAPI); } catch (e) { console.error("cine module", m, e); } }
 }
 function frame() {
-  const raw = FIXED ? 1 / 30 : clock.getDelta(), dt = Math.min(raw, .1); TT += dt; if (!FIXED) stepPerf(raw); lodTick(); step4D(dt); U.uTime.value = TT; if (TOUR.on) stepTour(dt); else if (!window.__cineCamOn) { drone(dt); controls.update(); } stepTod(dt); stepWeather(dt); stepFloat(dt, TT); stepTraffic(dt); stepTrains(dt);
+  const raw = FIXED ? 1 / 30 : clock.getDelta(), dt = Math.min(raw, .1); TT += dt; if (!FIXED) stepPerf(raw); lodTick(); step4D(dt); if (T4.tw) stepTw(dt); U.uTime.value = TT; if (TOUR.on) stepTour(dt); else if (!window.__cineCamOn) { drone(dt); controls.update(); } stepTod(dt); stepWeather(dt); stepFloat(dt, TT); stepTraffic(dt); stepTrains(dt);
   for (const f of CINE_STEPS) f(dt, TT);
   sunSprite.position.copy(camera.position).addScaledVector(sunDir, 9000); if (!window.__cineCamOn) droneShake(TT);
   if (Q().post) composer.render(); else renderer.render(scene, camera);   // low tier: no post passes
