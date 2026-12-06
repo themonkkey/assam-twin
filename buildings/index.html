@@ -219,6 +219,7 @@ import { trainTypes, RAKES } from "./js/trains.js";
 
 const qs = new URLSearchParams(location.search);
 const CINE = qs.has("cine"), FIXED = qs.has("fixed"), CINE_STEPS = [];   // cinema mode (display only: teaser footage); fixed = frame-stepped render via window.__frame(n)
+if (CINE && FIXED) { let s = 0x2f6e2b1 ^ (+qs.get("seed") || 0); Math.random = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }   // cine + fixed only: seeded random (mulberry32), so traffic, people and weather repeat run to run
 // ---- device profile (display only, the data never changes): GPU, memory, cores and phone/desktop pick a quality tier for this
 // computer; a live governor (stepPerf) steps down when frames drop and back up when there is headroom. ?q=low|medium|high|ultra forces one.
 const TIERS = [

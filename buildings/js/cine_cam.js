@@ -137,6 +137,9 @@ export async function init(api) {
       const hd = pickDir(x, y, { sun: "back", ...o }, h => (api.depthAt(x - Math.cos(h) * 200, y - Math.sin(h) * 200) > .2 ? .3 : 0)), cx = Math.cos(hd), cy = Math.sin(hd);
       return { ease: o.ease ?? "out", roll: 2, shake: .2, keys: [0, .25, .55, 1].map(f => { const d = d0 + (d1 - d0) * f, [px, py] = inWin(x - cx * d, y - cy * d); return { p: sc(px, py, Math.max(T + h0 + (h1 - h0) * f * f, floorAt(px, py, 10))), t: sc(x + cx * 80 * f, y + cy * 80 * f, T + 1) }; }) }; },
     track(x, y, o) { let get = o.get; const dist = o.dist ?? 55, h = o.h ?? 22, a0 = o.a0 ?? (-sunH() / D2R + 150), a1 = o.a1 ?? a0 + 40;   // follow a moving thing (default: nearest rescue boat)
+      if (!get && window.__lifeBoats && typeof o.kind !== 'number') { const B = window.__lifeBoats(), want = o.kind ?? 'rescue'; let bi = -1, bd = 1e18;   // default: nearest life-layer rescue boat (cine_life.js)
+        B.forEach((f, i) => { if (f[0] === want) { const d = Math.hypot(f[1] - x, f[2] - y); if (d < bd) { bd = d; bi = i; } } });
+        if (bi >= 0) get = () => { const f = window.__lifeBoats()[bi]; return f ? sc(f[1], f[2], surf(f[1], f[2]) + 1) : sc(x, y, surf(x, y)); }; }
       if (!get && window.__flo) { const F = window.__flo(); let bi = -1, bd = 1e18; F.forEach((f, i) => { if ((o.kind ?? 0) === f[0]) { const d = Math.hypot(f[1] - x, f[2] - y); if (d < bd) { bd = d; bi = i; } } });
         if (bi >= 0) get = () => { const f = window.__flo()[bi]; return sc(f[1], f[2], surf(f[1], f[2]) + 1); }; }
       if (!get) get = () => sc(x, y, surf(x, y));
