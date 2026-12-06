@@ -130,6 +130,17 @@
 #viewBar button { white-space: nowrap; background: var(--panel); color: inherit; border: 1px solid rgba(255,255,255,.14); border-radius: 8px; padding: 6px 11px; font: 600 12px system-ui, sans-serif; cursor: pointer; backdrop-filter: blur(8px); opacity: .85; }
 #viewBar button:hover { opacity: 1; }
 #qSel { background: var(--panel); color: inherit; border: 1px solid rgba(255,255,255,.14); border-radius: 8px; padding: 5px 8px; font: 600 12px system-ui; }
+body.tour .panel, body.tour #tip, body.tour #drone { display: none !important; }
+body.tour #viewBar { opacity: .5; } body.tour #viewBar:hover { opacity: 1; }
+#tourBars::before, #tourBars::after { content: ""; position: fixed; left: 0; right: 0; height: 0; background: #000; z-index: 3; transition: height .9s ease; pointer-events: none; }
+#tourBars::before { top: 0; } #tourBars::after { bottom: 0; }
+body.tour #tourBars::before, body.tour #tourBars::after { height: 8vh; }
+#tourCap { position: fixed; left: 50%; bottom: calc(8vh + 18px); transform: translateX(-50%); z-index: 4; max-width: min(860px, 90vw); text-align: center; color: #fff;
+  font: 600 17px/1.35 system-ui; text-shadow: 0 1px 6px #000c; opacity: 0; transition: opacity .8s; pointer-events: none; }
+#tourCap small { display: block; font-weight: 400; font-size: 13px; opacity: .85; margin-top: 3px; }
+body.tour #tourCap.on { opacity: 1; }
+#tourHint { position: fixed; top: calc(8vh + 10px); right: 16px; z-index: 4; color: #fffa; font: 12px system-ui; display: none; }
+body.tour #tourHint { display: block; }
 #bigBar { display: flex; gap: 4px; } #bigBar select { background: var(--panel); color: inherit; border: 1px solid rgba(255,255,255,.14); border-radius: 8px; padding: 5px 8px; font: 600 12px system-ui; }
 body.hideui .panel, body.hideui #tip { display: none !important; }
 body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; }
@@ -182,7 +193,7 @@ body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; 
     <div class="pb"><div class="stats" id="stats"></div><div id="omkar"></div><div id="ildas"></div></div></div>
 </div>
 <div id="drone" class="panel"><b>Drone</b> <span id="alt"></span><br>W A S D move · Q / E down / up · arrows turn / tilt · Shift fast · click map first</div>
-<div id="viewBar"><button id="hideBtn" title="Hide all panels (H)">&#9711; Hide panels</button><button id="fsBtn" title="Full screen (F)">&#10530; Full screen</button><button id="mapBtn" title="All of Assam: every window on the state map" onclick="location.href='assam.html'">&#9638; Assam map</button></div>
+<div id="viewBar"><button id="hideBtn" title="Hide all panels (H)">&#9711; Hide panels</button><button id="tourBtn" title="Scenic drone tour of this area (T)">&#127909; Scenic tour</button><button id="fsBtn" title="Full screen (F)">&#10530; Full screen</button><button id="mapBtn" title="All of Assam: every window on the state map" onclick="location.href='assam.html'">&#9638; Assam map</button></div>
 <div id="about" class="panel"></div>
 <div id="tip"></div>
 <script type="module">
@@ -201,10 +212,10 @@ const qs = new URLSearchParams(location.search);
 // ---- device profile (display only, the data never changes): GPU, memory, cores and phone/desktop pick a quality tier for this
 // computer; a live governor (stepPerf) steps down when frames drop and back up when there is headroom. ?q=low|medium|high|ultra forces one.
 const TIERS = [
-  { name: "low",    km: 3,  maxKm: 6,  near: 2500,  grid: 250, tex: 1024, shadow: 0,    bloom: 0, rain: 6000,  prMin: .5, prMax: 1,    traffic: .3 },
-  { name: "medium", km: 6,  maxKm: 15, near: 6000,  grid: 400, tex: 2048, shadow: 1024, bloom: 0, rain: 18000, prMin: .6, prMax: 1.25, traffic: .6 },
-  { name: "high",   km: 9,  maxKm: 0,  near: 12000, grid: 600, tex: 4096, shadow: 2048, bloom: 1, rain: 48000, prMin: .7, prMax: 2,    traffic: 1 },
-  { name: "ultra",  km: 15, maxKm: 0,  near: 16000, grid: 600, tex: 4096, shadow: 4096, bloom: 1, rain: 48000, prMin: .7, prMax: 2,    traffic: 1 }];
+  { name: "low",    km: 3,  maxKm: 6,  near: 2500,  grid: 250, tex: 1024, shadow: 0,    bloom: 0, rain: 6000,  prMin: .35, prMax: .8, traffic: .3, trees: 0, post: 0 },
+  { name: "medium", km: 6,  maxKm: 15, near: 6000,  grid: 400, tex: 2048, shadow: 1024, bloom: 0, rain: 18000, prMin: .5, prMax: 1.25, traffic: .6, trees: 1, post: 1 },
+  { name: "high",   km: 9,  maxKm: 0,  near: 12000, grid: 600, tex: 4096, shadow: 2048, bloom: 1, rain: 48000, prMin: .6, prMax: 2,    traffic: 1, trees: 1, post: 1 },
+  { name: "ultra",  km: 15, maxKm: 0,  near: 16000, grid: 600, tex: 4096, shadow: 4096, bloom: 1, rain: 48000, prMin: .6, prMax: 2,    traffic: 1, trees: 1, post: 1 }];
 const DEV = (() => {
   const c = document.createElement("canvas"), gl = c.getContext("webgl2");
   if (!gl) return { tier: -1, gpu: "no WebGL2" };
@@ -248,7 +259,7 @@ async function loadBig(slug) {
   const cx = take(Float32Array, n), cy = take(Float32Array, n), h16 = take(Uint16Array, n), src = take(Uint8Array, n), typ = take(Uint8Array, n), ext = take(Uint8Array, n), nv = take(Uint8Array, n), dcm = take(Uint16Array, n);
   const V = new Int16Array(B8.buffer.slice(o)), voff = new Uint32Array(n + 1); for (let k = 0; k < n; k++) voff[k + 1] = voff[k] + nv[k] * 2;
   const f16 = v => { const s_ = v >> 15 ? -1 : 1, e = (v >> 10) & 31, m = v & 1023; return e ? s_ * Math.pow(2, e - 15) * (1 + m / 1024) : s_ * Math.pow(2, -14) * m / 1024; };
-  const WX = nx * res, WY = ny * res, sizeQ = qs.get("s"), auto = !sizeQ || sizeQ === "auto", km = auto ? autoKm() : +sizeQ;
+  const WX = nx * res, WY = ny * res, sizeQ = (() => { const v = qs.get("s"), mx = TIERS[DEV.tier].maxKm; return v && v !== "auto" && mx && !qs.get("force") && (+v === 0 || +v > mx) ? String(mx) : v; })(), auto = !sizeQ || sizeQ === "auto", km = auto ? autoKm() : +sizeQ;
   let c = (qs.get("c") || "").split(",").map(Number);
   if (c.length !== 2 || !isFinite(c[0])) {                                   // default: the 3 km block with most buildings in > 0.3 m of water
     const k = 3000, gx = Math.ceil(WX / k), gy = Math.ceil(WY / k), H_ = new Float32Array(gx * gy); let best = 0;
@@ -357,7 +368,7 @@ const labelR = new CSS2DRenderer(); labelR.setSize(innerWidth, innerHeight);
 Object.assign(labelR.domElement.style, { position: "absolute", top: "0", left: "0", pointerEvents: "none", zIndex: "1" }); document.body.insertBefore(labelR.domElement, renderer.domElement.nextSibling);
 const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xb9cbd9, 2500, 8000);
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 2, BW ? Math.max(20000, 2.5 * Math.max(BW.ex, BW.ey)) : 20000);
-const fogK = () => BW ? Math.max(1, Math.min(Math.max(BW.ex, BW.ey) / 3000, camera.position.distanceTo(controls.target) / 900)) : 1;   // big windows: haze recedes as the camera climbs (display)
+const fogK = () => BW || TOUR.on ? Math.max(1, Math.min(Math.max(BW ? Math.max(BW.ex, BW.ey) / 3000 : 1, TOUR.on ? 2.5 : 1), camera.position.distanceTo(controls.target) / 900)) : 1;   // big windows: haze recedes as the camera climbs (display)
 const controls = new OrbitControls(camera, renderer.domElement); controls.maxPolarAngle = Math.PI * .47; controls.enableDamping = true;
 const hemi = new THREE.HemisphereLight(0xdfe9f3, 0x4a4237, 1.2); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff3e0, 2.4); sun.position.set(SIZE_X / 2 - 1400, 1800, SIZE_Y / 2 + 900); sun.castShadow = true;
@@ -580,9 +591,9 @@ let lodT = 0;
 window.__lod = () => ({ LOD, lodC, near: blds.filter(b => b.near).length, rebuilds: lodN, calls: renderer.info.render.calls, tris: renderer.info.render.triangles, labels: labels?.length });
 let lodN = 0;
 window.__scene = () => scene;
-window.__rt = (n = 10) => { const gl = renderer.getContext(), px = new Uint8Array(4), sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); composer.render(); sync(); const t = performance.now(); for (let i = 0; i < n; i++) { controls.update(); composer.render(); labelR.render(scene, camera); sync(); } const ms = (performance.now() - t) / n; return { ms, calls: renderer.info.render.calls, frame: renderer.info.render.frame, pr: renderer.getPixelRatio() }; };
+window.__rt = (n = 10) => { const gl = renderer.getContext(), px = new Uint8Array(4), sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); (Q().post ? composer.render() : renderer.render(scene, camera)); sync(); const t = performance.now(); for (let i = 0; i < n; i++) { controls.update(); (Q().post ? composer.render() : renderer.render(scene, camera)); labelR.render(scene, camera); sync(); } const ms = (performance.now() - t) / n; return { ms, calls: renderer.info.render.calls, frame: renderer.info.render.frame, pr: renderer.getPixelRatio() }; };
 function lodTick() {                                                          // move the detail zone when the view centre leaves it
-  if (!LOD || !lodC || performance.now() - lodT < 600) return; lodT = performance.now();
+  if (!LOD || !lodC || TOUR.on || performance.now() - lodT < 600) return; lodT = performance.now();
   const x = controls.target.x, y = SIZE_Y - controls.target.z;
   if (Math.hypot(x - lodC[0], y - lodC[1]) < NEAR_R * .5) return;
   lodN++; pickNear(x, y); buildBuildings(); update(); renderer.shadowMap.needsUpdate = true;
@@ -1359,6 +1370,81 @@ function drone(dt) {                                                   // displa
   const wl = sample(level, camera.position.x, SIZE_Y - camera.position.z) + delta, wet = wl - sample(ground, camera.position.x, SIZE_Y - camera.position.z) > .05;
   const h = camera.position.y / V + Z0 - wl; U.uDrone.value.set(camera.position.x, camera.position.z, wet ? Math.max(0, 1 - h / 45) : 0, 0);
 }
+// ================= scenic drone tour (display): a cinematic flight over the places the data says matter most =================
+// Stops are picked from this window's data, never by hand: the blocks with most flooded buildings (MODEL depth), the densest built-up
+// areas, the biggest stretch of river / permanent water (Sentinel-1), facilities in water (OSM), and a wide view first and last.
+// Each stop: the drone flies there on a raised arc, then circles it slowly; a caption says what is in the frame. Any key or click ends it.
+const TOUR = { on: false, stops: [], i: 0, ph: "fly", t: 0, T: 1, from: null, a0: 0 };
+document.body.insertAdjacentHTML("beforeend", `<div id="tourBars"></div><div id="tourCap"></div><div id="tourHint">Scenic tour · any key or click to take the controls</div>`);
+function tourStops() {
+  const k = Math.max(250, Math.min(SIZE_X, SIZE_Y) / 12), gx = Math.ceil(SIZE_X / k), gy = Math.ceil(SIZE_Y / k), n = gx * gy;
+  const N = new Float32Array(n), W = new Float32Array(n), Dp = new Float32Array(n), Pm = new Float32Array(n), SX = new Float32Array(n), SY = new Float32Array(n);
+  const cell = (x, y) => Math.min(gy - 1, Math.max(0, Math.floor(y / k))) * gx + Math.min(gx - 1, Math.max(0, Math.floor(x / k)));
+  for (const b of blds) { const c = cell(b.cx, b.cy); N[c]++; SX[c] += b.cx; SY[c] += b.cy; if (b.depth > .05) W[c]++; if (b.depth > .5) Dp[c]++; }
+  for (let r = 0; r < GR; r++) for (let q = 0; q < GC; q++) if (perm[r * GC + q]) Pm[cell((q + .5) * RES, (r + .5) * RES)]++;
+  const out = [], gap = Math.max(900, Math.min(SIZE_X, SIZE_Y) / 3.2), far = (x, y) => out.every(o => Math.hypot(o.x - x, o.y - y) > gap);
+  const best = (score, m, make) => { const top = Math.max(...score), ix = [...score.keys()].filter(i => score[i] > 0 && score[i] >= top * .3).sort((a, b) => score[b] - score[a]); let c = 0;
+    for (const i of ix) { if (c >= m) break; const x = N[i] ? SX[i] / N[i] : (i % gx + .5) * k, y = N[i] ? SY[i] / N[i] : (Math.floor(i / gx) + .5) * k; if (!far(x, y)) continue; out.push({ x, y, ...make(i) }); c++; } };
+  const big = Math.max(SIZE_X, SIZE_Y) > 5000, date = D.date;
+  best(W.map((w, i) => w + 3 * Dp[i]), big ? 4 : 2, i => ({ kind: "flood", cap: `Flooded houses: ${W[i]} buildings with water, ${Dp[i]} in more than 0.5 m`, sub: `MODEL depth, Sentinel-1 radar ${date}` }));
+  best(N, big ? 2 : 1, i => ({ kind: "town", cap: `Busiest built-up area: ${N[i].toLocaleString("en-IN")} buildings, ${Math.round(100 * W[i] / N[i])}% with water`, sub: "Footprints: OpenStreetMap + Microsoft + Google" }));
+  best(Pm, 1, i => ({ kind: "river", cap: "River and permanent water", sub: "Sentinel-1 radar water mask" }));
+  if (C?.osm?.pois) { const wet = C.osm.pois.filter(p => !MINOR.has(p.c)).map(p => [p, sample(level, p.x, p.y) + delta - sample(ground, p.x, p.y)]).filter(([, d]) => d > .3).sort((a, b) => b[1] - a[1]);
+    for (const [p, d] of wet.slice(0, 2)) if (far(p.x, p.y)) out.push({ x: p.x, y: p.y, kind: "poi", cap: `${p.n || POIS[p.c]?.[2] || p.c} in water: ${d.toFixed(1)} m`, sub: "OpenStreetMap place · MODEL depth" }); }
+  const near = (x, y) => { const v = (C?.villages || []).map(v => [Math.hypot(v.x - x, v.y - y), v]).sort((a, b) => a[0] - b[0])[0]; return v && v[0] < 1500 ? (v[1].n || "").replace(/\s*\((MB|CT)\)/, "") : null; };
+  for (const o of out) { const v = near(o.x, o.y); if (v) o.sub = `near ${v} · ${o.sub}`; }
+  const ord = [], left = out.slice(); let cx = SIZE_X / 2, cy = SIZE_Y / 2;           // nearest-next order from the centre
+  while (left.length) { left.sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy)); const o = left.shift(); ord.push(o); cx = o.x; cy = o.y; }
+  const wet = blds.filter(b => b.depth > .05).length, ov = { x: SIZE_X / 2, y: SIZE_Y / 2, kind: "over", cap: `${D.name}: ${(SIZE_X / 1000).toFixed(0)} x ${(SIZE_Y / 1000).toFixed(0)} km, ${blds.length.toLocaleString("en-IN")} buildings, ${wet.toLocaleString("en-IN")} with water`, sub: `MODEL flood on ${date} · Sentinel-1 radar, FABDEM ground` };
+  return [ov, ...ord, { ...ov }];
+}
+const shot = s => { const big = s.kind === "over", R = big ? Math.max(SIZE_X, SIZE_Y) * .42 : s.kind === "river" ? 700 : s.kind === "town" ? 520 : 380, H = big ? Math.max(SIZE_X, SIZE_Y) * .22 : R * .45;
+  return { R, H, spin: big ? .5 : .9, dur: big ? 12 : s.kind === "poi" ? 8 : 10 }; };
+const camAt = (s, a) => { const { R, H } = shot(s), V = U.uV.value, gz = (sample(ground, s.x, s.y) - Z0) * V;
+  return new THREE.Vector3(s.x + Math.cos(a) * R, gz + H * Math.max(V, 1) * .5 + H * .5, SIZE_Y - s.y + Math.sin(a) * R); };
+const lookAt = s => new THREE.Vector3(s.x, (sample(ground, s.x, s.y) - Z0) * U.uV.value, SIZE_Y - s.y);
+function tourCaption(s) { const el = $("tourCap"); el.classList.remove("on"); setTimeout(() => { el.innerHTML = `${s.cap}<small>${s.sub}</small>`; el.classList.add("on"); }, 500); }
+function tourLeg(i) {                                                         // fly from where the camera is to stop i
+  const s = TOUR.stops[i]; TOUR.i = i; TOUR.ph = "fly"; TOUR.t = 0;
+  TOUR.a0 = Math.atan2(camera.position.z - (SIZE_Y - s.y), camera.position.x - s.x);   // arrive on the near side: no swing round the target
+  const P1 = camAt(s, TOUR.a0), P0 = camera.position.clone(), L0 = controls.target.clone(), L1 = lookAt(s), d = P0.distanceTo(P1);
+  const M = P0.clone().lerp(P1, .5); M.y = Math.max(P0.y, P1.y) + Math.min(d * .1, 900);
+  TOUR.from = { P0, P1, M, L0, L1 }; TOUR.T = Math.min(14, Math.max(4.5, d / 260));
+  if (LOD && Math.hypot(s.x - lodC[0], s.y - lodC[1]) > NEAR_R * .5) { pickNear(s.x, s.y); buildBuildings(); update(); renderer.shadowMap.needsUpdate = true; }
+  tourCaption(s);
+}
+function startTour() {
+  TOUR.stops = tourStops(); TOUR.on = true; document.body.classList.add("tour"); $("tourBtn").innerHTML = "&#9632; Stop tour"; vel.set(0, 0, 0); keys.clear(); tourLeg(0);
+}
+function stopTour() {
+  if (!TOUR.on) return; TOUR.on = false; document.body.classList.remove("tour"); $("tourCap").classList.remove("on"); $("tourBtn").innerHTML = "&#127909; Scenic tour";
+  controls.update(); if (LOD) { lodT = 0; lodTick(); }
+}
+const ease = t => t * t * t * (t * (t * 6 - 15) + 10);
+function stepTour(dt) {
+  const s = TOUR.stops[TOUR.i], V = U.uV.value; TOUR.t += dt;
+  if (TOUR.ph === "fly") {
+    const { P0, P1, M, L0, L1 } = TOUR.from, u = ease(Math.min(1, TOUR.t / TOUR.T)), a = 1 - u;
+    camera.position.set(a * a * P0.x + 2 * a * u * M.x + u * u * P1.x, a * a * P0.y + 2 * a * u * M.y + u * u * P1.y, a * a * P0.z + 2 * a * u * M.z + u * u * P1.z);
+    controls.target.copy(L0).lerp(L1, ease(Math.min(1, TOUR.t / TOUR.T * 1.25)));
+    if (TOUR.t >= TOUR.T) { TOUR.ph = "orbit"; TOUR.t = 0; }
+  } else {
+    const { spin, dur } = shot(s), ang = TOUR.a0 + spin * Math.min(TOUR.t, dur) / dur * (s.kind === "over" ? 1 : -1);
+    camera.position.copy(camAt(s, ang)); controls.target.copy(lookAt(s));
+    if (TOUR.t >= dur) tourLeg((TOUR.i + 1) % TOUR.stops.length);
+  }
+  const gy = (sample(ground, camera.position.x, SIZE_Y - camera.position.z) - Z0) * V + 40 * V; if (camera.position.y < gy) camera.position.y = gy;
+  camera.lookAt(controls.target);
+  const alt = camera.position.y / V + Z0 - sample(ground, camera.position.x, SIZE_Y - camera.position.z); $("alt").textContent = `${Math.round(alt)} m above ground · ${Math.round(PERF.fps)} fps · tour`;
+}
+$("tourBtn").onclick = e => { e.stopPropagation(); TOUR.on ? stopTour() : startTour(); };
+addEventListener("keydown", e => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.metaKey || e.ctrlKey) return;
+  if (e.key === "t" || e.key === "T") { TOUR.on ? stopTour() : startTour(); return; }
+  if (TOUR.on && !["h", "H", "f", "F", "Shift"].includes(e.key)) stopTour(); }, true);
+renderer.domElement.addEventListener("pointerdown", () => stopTour());
+renderer.domElement.addEventListener("wheel", () => stopTour(), { passive: true });
+window.__tour = () => ({ on: TOUR.on, i: TOUR.i, ph: TOUR.ph, stops: TOUR.stops.map(s => [s.kind, Math.round(s.x), Math.round(s.y), s.cap]) });
+window.__startTour = startTour;
 function droneShake(t) { camera.rotateZ(DR.bank + Math.sin(t * 1.3) * .0025 + Math.sin(t * 3.1) * .0012 + DR.bump * Math.sin(t * 38) * .02); camera.rotateX(-DR.pitch + Math.sin(t * 1.7) * .0015); }
 { // start close to the flooded houses (or the densest block if nothing is wet)
   const w = blds.filter(b => b.depth > 0.3), f = w.length ? w : blds, sub = f.length > 1500 ? f.filter((_, i) => i % Math.ceil(f.length / 1500) === 0) : f;
@@ -1664,15 +1750,16 @@ function applyQ(first) {
     renderer.shadowMap.enabled = q.shadow > 0; if (q.shadow) sun.shadow.mapSize.set(q.shadow, q.shadow); sun.shadow.map?.dispose(); sun.shadow.map = null;
     scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => m.needsUpdate = true); }); renderer.shadowMap.needsUpdate = true; }
   bloom.enabled = !!q.bloom; RAIN.geometry.setDrawRange(0, q.rain * 6);
+  if (!q.trees && $("tTrees").checked) { $("tTrees").checked = false; if (treeG) treeG.visible = false; renderer.shadowMap.needsUpdate = true; }
   PERF.min = q.prMin; PERF.max = Math.min(devicePixelRatio, q.prMax); if (PERF.pr > PERF.max || PERF.pr < PERF.min) setPR(Math.min(PERF.max, Math.max(PERF.min, PERF.pr)));
   if (LOD && NEAR_MAX !== q.near) { NEAR_MAX = q.near; if (!first && lodC) { pickNear(lodC[0], lodC[1]); buildBuildings(); update(); renderer.shadowMap.needsUpdate = true; } }
-  const el = $("qSel"); if (el) el.options[0].textContent = `Quality: auto (${TIERS[QL].name})`;
+  const el = $("qSel"); if (el) el.options[0].textContent = `&#9881; auto: ${TIERS[QL].name}`;
 }
 window.__perf = PERF;
 applyQ(true);
 { // quality picker: Auto follows this computer and the live frame rate; a fixed choice is remembered on this browser
   const sel = document.createElement("select"); sel.id = "qSel"; sel.title = `Detected: ${DEV.gpu}, ${DEV.mem} GB, ${DEV.cores} cores -> ${TIERS[DEV.detected].name}`;
-  sel.innerHTML = `<option value="">Quality: auto (${TIERS[QL].name})</option>` + TIERS.map(t => `<option value="${t.name}" ${!DEV.auto && TIERS[DEV.tier] === t ? "selected" : ""}>Quality: ${t.name}</option>`).join("");
+  sel.innerHTML = `<option value="">&#9881; auto: ${TIERS[QL].name}</option>` + TIERS.map(t => `<option value="${t.name}" ${!DEV.auto && TIERS[DEV.tier] === t ? "selected" : ""}>&#9881; ${t.name}</option>`).join("");
   sel.onchange = () => { try { sel.value ? localStorage.setItem("s25q", sel.value) : localStorage.removeItem("s25q"); localStorage.removeItem("s25big_km"); } catch (e) {} const u = new URLSearchParams(location.search); u.delete("q"); if (u.get("big")) u.set("s", "auto"); location.search = u.toString(); };
   $("viewBar").appendChild(sel);
 }
@@ -1684,9 +1771,9 @@ renderer.domElement.addEventListener("webglcontextlost", ev => { ev.preventDefau
 setTod("morning", true);
 $("todSeg").querySelectorAll("button").forEach(b => b.onclick = () => { $("todSeg").querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); setTod(b.dataset.v); });
 renderer.setAnimationLoop(() => {
-  const raw = clock.getDelta(), dt = Math.min(raw, .1); stepPerf(raw); lodTick(); U.uTime.value = clock.elapsedTime; drone(dt); controls.update(); stepTod(dt); stepWeather(dt); stepFloat(dt, clock.elapsedTime); stepTraffic(dt); stepTrains(dt);
+  const raw = clock.getDelta(), dt = Math.min(raw, .1); stepPerf(raw); lodTick(); U.uTime.value = clock.elapsedTime; if (TOUR.on) stepTour(dt); else { drone(dt); controls.update(); } stepTod(dt); stepWeather(dt); stepFloat(dt, clock.elapsedTime); stepTraffic(dt); stepTrains(dt);
   sunSprite.position.copy(camera.position).addScaledVector(sunDir, 9000); droneShake(clock.elapsedTime);
-  composer.render();
+  if (Q().post) composer.render(); else renderer.render(scene, camera);   // low tier: no post passes
   const on = $("tLab").checked;                                                // names: hide small ones when the camera is far away
   if (++DC.f % 6 === 0 || DC.dirty) { DC.dirty = false;                         // declutter every 6 frames: priority = bigger reach first, then nearer
     const cand = [];
