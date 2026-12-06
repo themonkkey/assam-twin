@@ -295,14 +295,29 @@ async function loadBig(slug) {
     if (cur.length >= 4) runs.push(cur); return runs; };
   const roads = [], rail = []; for (const r of RD.roads) for (const pp of clip(r.p)) roads.push({ c: r.c, w: r.w || 4, b: r.b || 0, n: r.n, p: pp });
   for (const r of RD.rail || []) for (const pp of clip(r.p)) rail.push({ n: r.n, b: r.b || 0, p: pp });
-  const img = await new Promise((ok, no) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => ok(im); im.onerror = no; im.src = B + "tex.jpg"; });   // crop the district image
-  const tw = img.width / WX, th = img.height / WY, cv = document.createElement("canvas"); cv.width = Math.min(Q().tex, DEV.mts, Math.round(EXX * tw * 2)); cv.height = Math.round(cv.width * EXY / EXX);
-  cv.getContext("2d").drawImage(img, ox * tw, (WY - oy - EXY) * th, EXX * tw, EXY * th, 0, 0, cv.width, cv.height);
+  // ground image: Sentinel-2 10 m tiles (src/sim25d_bigtex.py) stitched for this window; whole district or huge windows use the 40 m
+  // overview; packages without tiles fall back to the 33 m district mosaic (tex.jpg)
+  const loadImg = u => new Promise((ok, no) => { const im = new Image(); im.crossOrigin = "anonymous"; im.onload = () => ok(im); im.onerror = no; im.src = u; });
+  const S2 = await getJ(B + "s2/index.json").catch(() => null); let texSrc = M.texture_source;
+  const cv = document.createElement("canvas"), cx2 = cv.getContext("2d");
+  if (S2) {
+    const r10 = S2.res, px0 = ox / r10, px1 = (ox + EXX) / r10, py0 = (S2.ny * r10 - (oy + EXY)) / r10, py1 = (S2.ny * r10 - oy) / r10;
+    const c0t = Math.max(0, Math.floor(px0 / S2.tile)), c1t = Math.min(S2.cols - 1, Math.floor((px1 - 1) / S2.tile)), r0t = Math.max(0, Math.floor(py0 / S2.tile)), r1t = Math.min(S2.rows - 1, Math.floor((py1 - 1) / S2.tile));
+    const nT = (c1t - c0t + 1) * (r1t - r0t + 1), useOv = nT > (Q().tex >= 4096 ? 30 : Q().tex >= 2048 ? 9 : 4);
+    cv.width = Math.min(Q().tex, DEV.mts, Math.max(512, Math.round((px1 - px0) * (useOv ? .25 : 1) * (px1 - px0 < 1200 ? 2 : 1)))); cv.height = Math.round(cv.width * EXY / EXX);
+    const sc = cv.width / (px1 - px0);
+    if (useOv) { const ov = await loadImg(B + "s2/ov.jpg"), f = S2.ov_res / r10; cx2.drawImage(ov, px0 / f, py0 / f, (px1 - px0) / f, (py1 - py0) / f, 0, 0, cv.width, cv.height); }
+    else { const jobs = []; for (let r = r0t; r <= r1t; r++) for (let c = c0t; c <= c1t; c++) jobs.push(loadImg(`${B}s2/t_${r}_${c}.jpg`).then(im => cx2.drawImage(im, (c * S2.tile - px0) * sc, (r * S2.tile - py0) * sc, S2.tile * sc, S2.tile * sc)));
+      await Promise.all(jobs); }
+    texSrc = `Sentinel-2 L2A true colour, 10 m (${S2.scenes.map(x => x.date).filter((v, k, a) => a.indexOf(v) === k).join(", ")}; clearest dry-season scenes)` + (useOv ? ", shown at 40 m for this window size" : "");
+  } else {
+    const img = await loadImg(B + "tex.jpg"), tw = img.width / WX, th = img.height / WY; cv.width = Math.min(Q().tex, DEV.mts, Math.round(EXX * tw * 2)); cv.height = Math.round(cv.width * EXY / EXX);
+    cx2.drawImage(img, ox * tw, (WY - oy - EXY) * th, EXX * tw, EXY * th, 0, 0, cv.width, cv.height); }
   const texUrl = URL.createObjectURL(await new Promise(ok => cv.toBlob(ok, "image/jpeg", .9)));
   const kxd = 111320 * Math.cos(M.latc * Math.PI / 180), popWin = popW.reduce((a, b) => a + b, 0);
   const D_ = { slug, name: M.name, date: M.date, label: "MODEL", res: R, origin_m: [ox, oy], grid_shape: [GR, GC], ground, water_level: level, perm_water: permA, no_radar: noR,
     lonlat_sw: [M.bbox[0] + ox / kxd, M.bbox[1] + oy / 110574], buildings: bl, roads, rail, sources: M.sources, texture: "district image", textureUrl: texUrl,
-    texture_source: M.texture_source };
+    texture_source: texSrc };
   const PPL_ = { res: R, grid: [GR, GC], pop: Array.from(popW), pop_window: Math.round(popWin), pop_district: M.pop_district, vahan: M.vahan, veh: M.veh };
   const OM_ = await getJ(`data/${M.om}`).catch(() => null), IL_ = await getJ(`data/${M.il}`).catch(() => null);
   return { D: D_, PPL: PPL_, OM: OM_, IL: IL_, BW: { slug, km, auto, S: S_, x0: ox, y0: oy, ex: EXX, ey: EXY, WX, WY, f, n: bl.length, nAll: n, file: `big:${slug}`, cellIdx, nx, ny, twin: M.twin || [], base: B } };
