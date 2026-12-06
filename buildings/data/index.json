@@ -417,6 +417,14 @@
    "label": "Tamulpur: busiest town block (3 km)"
   },
   {
+   "file": "tinsukia_2022-06-30_village",
+   "slug": "tinsukia",
+   "district": "Tinsukia",
+   "date": "2022-06-30",
+   "kind": "village",
+   "label": "Tinsukia: flooded village block (3 km)"
+  },
+  {
    "file": "udalguri_2022-06-16_village",
    "slug": "udalguri",
    "district": "Udalguri",
