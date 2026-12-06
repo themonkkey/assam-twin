@@ -193,6 +193,14 @@
    "label": "Dibrugarh: busiest town block (3 km)"
   },
   {
+   "file": "goalpara_2022-06-21_village",
+   "slug": "goalpara",
+   "district": "Goalpara",
+   "date": "2022-06-21",
+   "kind": "village",
+   "label": "Goalpara: flooded village block (3 km)"
+  },
+  {
    "file": "hailakandi_2022-06-28_village",
    "slug": "hailakandi",
    "district": "Hailakandi",
@@ -255,6 +263,22 @@
    "date": "2022-06-30",
    "kind": "town",
    "label": "Kamrup Metropolitan: busiest town block (3 km)"
+  },
+  {
+   "file": "karbi-anglong-west_2022-06-18_village",
+   "slug": "karbi-anglong-west",
+   "district": "Karbi Anglong West",
+   "date": "2022-06-18",
+   "kind": "village",
+   "label": "Karbi Anglong West: flooded village block (3 km)"
+  },
+  {
+   "file": "karbi-anglong-west_2022-06-18_town",
+   "slug": "karbi-anglong-west",
+   "district": "Karbi Anglong West",
+   "date": "2022-06-18",
+   "kind": "town",
+   "label": "Karbi Anglong West: busiest town block (3 km)"
   },
   {
    "file": "karimganj_2022-06-28_village",
@@ -423,6 +447,14 @@
    "date": "2022-06-30",
    "kind": "village",
    "label": "Tinsukia: flooded village block (3 km)"
+  },
+  {
+   "file": "tinsukia_2022-06-30_town",
+   "slug": "tinsukia",
+   "district": "Tinsukia",
+   "date": "2022-06-30",
+   "kind": "town",
+   "label": "Tinsukia: busiest town block (3 km)"
   },
   {
    "file": "udalguri_2022-06-16_village",

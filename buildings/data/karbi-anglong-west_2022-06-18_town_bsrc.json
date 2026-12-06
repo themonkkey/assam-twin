@@ -1,0 +1,25 @@
+{
+ "tag": "karbi-anglong-west_2022-06-18_town",
+ "final": {
+  "total": 2546,
+  "osm": 69,
+  "microsoft": 0,
+  "google": 2477
+ },
+ "raw": {
+  "google_all": 4647,
+  "google_conf": 2630,
+  "google_conf_min": 0.75,
+  "microsoft": 0
+ },
+ "district": {
+  "osm": 9007,
+  "ml_raw": 39796,
+  "ml_added": 7509,
+  "gob_raw": 364803,
+  "gob_gap_fill_added": 72514,
+  "on_open_water_dropped": 28,
+  "total": 89030
+ },
+ "rule": "OSM kept as is; Microsoft dropped when its centre is inside an OSM building; Google (confidence >= 0.75, > 6 m2) kept only where it touches no OSM/Microsoft footprint and, in its 500 m cell, OSM + Microsoft hold < 35% of Google's count; then centres on open water dropped."
+}
