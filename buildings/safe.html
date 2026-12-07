@@ -104,12 +104,28 @@
   @media (max-width: 640px) { #about { padding: 20px 16px; border-radius: 22px; } .th { display: none; } .card .ch { grid-template-columns: 74px 1fr 18px; } .card .src { grid-column: 2; grid-row: 2; } .card .cb { padding-left: 0; } #about .hero { flex-direction: column; align-items: flex-start; } }
   #about { display: block !important; position: static !important; transform: none !important; width: auto !important; max-height: none !important; overflow: visible !important; margin-top: 30px; }
   #about.on > * { animation: none; }
+  #ntl { margin-top: 34px; } #ntl h2 { font-size: 22px; margin: 0 0 6px; }
+  .evtabs { display: flex; gap: 8px; margin: 14px 0 4px; flex-wrap: wrap; } .evtabs button { font: inherit; font-size: 12.5px; padding: 7px 14px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18); background: transparent; color: inherit; cursor: pointer; }
+  .evtabs button.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+  .cmp { display: grid; gap: 10px; margin: 16px 0; } .cmp .row { display: grid; grid-template-columns: minmax(180px, 330px) 1fr 150px; gap: 12px; align-items: center; font-size: 13px; }
+  .cmp .trk { position: relative; height: 16px; background: rgba(255,255,255,.06); border-radius: 8px; } .cmp .trk i { position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: rgba(255,255,255,.35); }
+  .cmp .trk b { position: absolute; top: 2px; height: 12px; border-radius: 6px; } .cmp .v { font-variant-numeric: tabular-nums; } .cmp small { color: var(--muted); display: block; font-size: 11px; }
+  .note { color: var(--muted); font-size: 12px; line-height: 1.6; max-width: 900px; }
+  @media (max-width: 640px) { .cmp .row { grid-template-columns: 1fr; } }
 </style></head><body><main>
 <h1>Safe spots across Assam <span class="lab">MODEL</span></h1>
 <p class="sub">For each district, on its flood day: where people can stay dry through the season's worst radar-seen water + 1 m, and how long they walk to get there.
 Safe spots are open high ground and schools, colleges, halls and offices that pass the safe test. Click a district to see it in 3D.</p>
 <div class="tiles" id="tiles"></div>
 <div class="wrap"><table><thead><tr id="hd"></tr></thead><tbody id="tb"></tbody></table></div>
+<section id="ntl"><h2>Checked against night lights <span class="lab">MEASURED + MODEL</span></h2>
+<p class="sub">Did the lights stay on at safe spots during the 2022 floods? NASA Black Marble daily night lights from two satellites (Suomi-NPP and NOAA-20, cloud-free nights only),
+compared with the month before each flood. Sentinel-1 radar, which sees through cloud, marks the settlements that actually flooded. If the safe-spot map is right, places below the worst water and
+radar-flooded places should go darker than safe ground and dry places in the same district.</p>
+<div class="evtabs" id="evTabs"></div><div class="tiles" id="ntlTiles"></div>
+<div class="cmp" id="ntlCmp"></div>
+<div class="wrap"><table><thead><tr id="nhd"></tr></thead><tbody id="ntb"></tbody></table></div>
+<p class="note" id="ntlNote"></p></section>
 <div id="about" class="on"><div class="hero"><div><h2>How a safe spot is chosen</h2><p class="lead">Every number on this page is one of three kinds:
 <span class="pill p-data">MEASURED</span> from satellite / public map &middot; <span class="pill p-model">MODEL</span> calculated from measured &middot; <span class="pill p-assume">ASSUMED</span> fills a gap, no data</p></div></div>
 <div id="sxBox"></div></div>
@@ -139,4 +155,39 @@ function draw() { rows.sort((a, b) => (typeof a[key] === "string" ? a[key].local
     `<td>${r.sh}</td><td style="color:var(--ok)">${r.shOk}</td><td>${r.shR}</td><td>${f(r.shCap)}</td><td style="text-align:left">${r.top ? `${r.top.name.replace(/</g, "&lt;").slice(0, 38)} <span style="color:var(--muted)">· ~${f(r.top.demand)} nearest</span>` : "–"}</td></tr>`).join("");
   document.querySelectorAll("th").forEach(th => th.onclick = () => { const k = th.dataset.k; dir = k === key ? -dir : -1; key = k; draw(); }); }
 draw();
+const NE = await getJ(BIGBASE + "ntl_events.json");
+if (NE) { const EV = Object.entries(NE.events); let cur = EV.length - 1;
+  const med = a => { const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length ? (b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2) : null; };
+  const PAIRS = [["radar_flooded_settled", "radar_dry_settled", "Radar-flooded vs dry settlements", "MEASURED flood"], ["below_worst_water", "safe_ground", "Below the worst water vs safe ground", "MODEL safe spots"],
+                 ["below_worst_water", "other_dry", "Below the worst water vs other dry land", "MODEL safe spots"], ["safe_school_hall", "safe_ground", "Safe schools &amp; halls vs safe ground", "MODEL safe spots"]];
+  function ntl() { const [ev, e] = EV[cur], D = e.districts, sat = e.satellites || {};
+    document.getElementById("evTabs").innerHTML = EV.map(([k, x], i) => `<button data-i="${i}" class="${i === cur ? "on" : ""}">${x.label} &middot; onset ${x.onset}</button>`).join("");
+    document.querySelectorAll("#evTabs button").forEach(b => b.onclick = () => { cur = +b.dataset.i; ntl(); });
+    const S_ = k => D.reduce((a, d) => a + (d[k] || 0), 0);
+    document.getElementById("ntlTiles").innerHTML = [
+      [D.length, "districts checked"], [Math.round((sat.snpp_fresh || 0) * 100) + "% &rarr; " + Math.round((sat.either_fresh_on_both_days || 0) * 100) + "%", "of Assam seen clear on a night: one satellite &rarr; two"],
+      [f(S_("radar_flooded_people")), "people in radar-seen flood water"], [f(S_("impact_km2")) + " km&sup2;", "lights fell &ge; 50% (upper bound)"], [f(S_("impact_people")), "people in those places (upper bound)"]
+    ].map(([b, t]) => `<div class="tile"><b>${b}</b><span>${t}</span></div>`).join("");
+    document.getElementById("ntlCmp").innerHTML = PAIRS.map(([a, b, l, kind]) => { const dd = [], w = [];
+      D.forEach(d => { const A = d.groups[a], B = d.groups[b]; if (A && B && A.n >= 10 && B.n >= 10) { dd.push(A.drop_med - B.drop_med); w.push(A.n); } });
+      if (!dd.length) return "";
+      const wm = dd.reduce((s, x, i) => s + x * w[i], 0) / w.reduce((s, x) => s + x, 0), up = dd.filter(x => x > 0).length, x = Math.max(-30, Math.min(30, wm)) / 30 * 50;
+      const col = wm > 2 ? "var(--bad)" : wm < -2 ? "var(--ok)" : "var(--muted)";
+      return `<div class="row"><div>${l}<small>${kind} &middot; ${dd.length} districts</small></div><div class="trk"><i></i><b style="left:${Math.min(50, 50 + x)}%;width:${Math.abs(x)}%;background:${col}"></b></div>` +
+             `<div class="v"><b style="color:${col}">${Math.abs(wm).toFixed(1)} pts</b> ${wm >= 0 ? "darker" : "brighter"}<small>first group darker in ${up} of ${dd.length}</small></div></div>`; }).join("") +
+      `<div class="row"><div></div><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted)"><span>&larr; first group kept its lights better</span><span>first group went darker &rarr;</span></div><div></div></div>`;
+    const C = [["name", "District"], ["rf", "Radar-flooded drop"], ["rd", "Radar-dry drop"], ["bw", "Below worst water drop"], ["sg", "Safe ground drop"], ["sh", "Safe schools/halls drop"], ["km", "Lights &ge;50% down, km&sup2;"], ["rec", "Days to recover"]];
+    const g = (d, k) => d.groups[k] && d.groups[k].n >= 5 ? d.groups[k].drop_med : null, pc = v => v == null ? "–" : Math.round(v) + "%";
+    const R = D.map(d => ({ name: d.name, slug: d.slug, rf: g(d, "radar_flooded_settled"), rd: g(d, "radar_dry_settled"), bw: g(d, "below_worst_water"), sg: g(d, "safe_ground"), sh: g(d, "safe_school_hall"), km: d.impact_km2, rec: d.all.rec_med }))
+               .sort((a, b) => (b.km || 0) - (a.km || 0));
+    document.getElementById("nhd").innerHTML = C.map(([, l]) => `<th>${l}</th>`).join("");
+    document.getElementById("ntb").innerHTML = R.map(r => `<tr><td><a href="index.html?big=${r.slug}&s=0&safe=1">${r.name}</a></td>` +
+      `<td style="color:${r.rf != null && r.rd != null && r.rf > r.rd ? "var(--bad)" : "inherit"}">${pc(r.rf)}</td><td>${pc(r.rd)}</td><td style="color:${r.bw != null && r.sg != null && r.bw > r.sg ? "var(--bad)" : "inherit"}">${pc(r.bw)}</td>` +
+      `<td>${pc(r.sg)}</td><td style="color:var(--ok)">${pc(r.sh)}</td><td>${f(r.km || 0)}</td><td>${r.rec == null ? "–" : r.rec}</td></tr>`).join("");
+    document.getElementById("ntlNote").innerHTML = `Drop = fall in light from the month before the flood to the darkest 9-day stretch in the 30 days after onset (median of the district's ~460 m pixels).
+      Days to recover = days from that low back to 90% of normal light. The whole state dims a little in the monsoon (haze, thin cloud), so raw drops and the &ldquo;lights fell &ge; 50%&rdquo; area overstate outages:
+      read the comparisons, not the raw numbers. Inverters and generators keep some lights on, so real outages can be missed. Safe schools and halls sit mostly in towns with steadier power, so their small drop is not proof by itself.
+      ${ev === "2022a" ? "<b>This wave:</b> radar passes start on 1 June, after most of this wave, and the comparisons show no clear signal." : ""}
+      Pixels with no clear night after onset get no verdict. Not yet checked: ${["Dibrugarh", "Kamrup"].join(", ")} (safe-spot model still running). Sources: NASA Black Marble VNP46A2 + VJ146A2 (LAADS DAAC), ESA Sentinel-1 via Microsoft Planetary Computer.`; }
+  ntl(); }
 </script></body></html>
