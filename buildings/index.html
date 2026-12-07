@@ -144,7 +144,7 @@ body.tour #tourHint { display: block; }
 #tl4 { position: fixed; left: 352px; right: 300px; bottom: 64px; z-index: 5; background: rgba(20,24,30,.82); backdrop-filter: blur(6px);
   border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 8px 12px 6px; color: #e8eaed; font: 12px system-ui; }
 .safeL { font: 600 11px system-ui; color: #0d2b1b; background: #7dffb0; border-radius: 10px; padding: 3px 8px; white-space: nowrap; box-shadow: 0 2px 8px #0006; transform: translateY(-6px); }
-.safeL small { font-weight: 500; opacity: .8; } .safeL.cut { background: #ff6b6b; color: #2b0d0d; } .safeL.cut:has(small) {} .safeL.cut::before { content: "\26A0  "; } .safeL.ok::before { content: "\2714  "; } .safeL.sh { background: #3dff9a; } .safeL.sh::before { content: "\1F3EB  "; } .safeL.shx { background: #ffd0d0; color: #3b0d0d; } .safeL.shx::before { content: "\2716  "; } .safeL.shb { background: #ffcf8a; color: #3b2400; } .safeL.shb::before { content: "\26F5  "; }
+.safeL small { font-weight: 500; opacity: .8; } .powL { font: 600 11px system-ui; color: #2b1600; background: #ffc061; border-radius: 6px; padding: 3px 7px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.4); } .powL.dk { background: #ff7a7a; } .powL.ok { background: #8fd6ff; } .powL small { font-weight: 500; opacity: .8; } .safeL.cut { background: #ff6b6b; color: #2b0d0d; } .safeL.cut:has(small) {} .safeL.cut::before { content: "\26A0  "; } .safeL.ok::before { content: "\2714  "; } .safeL.sh { background: #3dff9a; } .safeL.sh::before { content: "\1F3EB  "; } .safeL.shx { background: #ffd0d0; color: #3b0d0d; } .safeL.shx::before { content: "\2716  "; } .safeL.shb { background: #ffcf8a; color: #3b2400; } .safeL.shb::before { content: "\26F5  "; }
 #tl4 .row { display: flex; align-items: center; gap: 10px; } #tl4 button { background: #ff8a3d; color: #111; border: 0; border-radius: 50%; width: 30px; height: 30px; font-size: 13px; cursor: pointer; flex: none; }
 #tl4 .day { font: 700 18px system-ui; min-width: 108px; letter-spacing: .2px; } #tl4 .bw { font: 600 12px system-ui; color: #ffb27a; white-space: nowrap; flex: none; } #tl4 .st { opacity: .85; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #tl4 .trk { position: relative; height: 46px; margin-top: 4px; cursor: pointer; } #tl4 svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -193,7 +193,7 @@ body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; 
   <input id="vert" type="range" min="1" max="5" step="0.5" value="2">
   <div class="seg tod" id="todSeg"><button data-v="dawn">Dawn</button><button data-v="morning" class="on">Morning</button><button data-v="noon">Noon</button><button data-v="afternoon">Afternoon</button><button data-v="golden">Golden</button></div>
   <div class="seg" id="groundSeg"><button data-v="sat" class="on">Ground: satellite</button><button data-v="lc">Land cover</button></div>
-  <div class="tog"><label><input type="checkbox" id="tTrees" checked> Trees</label><label><input type="checkbox" id="tLab" checked> Names</label><label><input type="checkbox" id="tVil" checked> Villages</label><label title="Rain that day from ILDAS"><input type="checkbox" id="tRain"> Rain <span id="rainInfo" style="opacity:.7"></span></label><label><input type="checkbox" id="tSnd" checked> Sound</label><label><input type="checkbox" id="tFloat" checked> Boats</label><label><input type="checkbox" id="tTraffic" checked> Traffic</label><label title="MODEL: high ground that stays dry above the worst water seen this season + a margin, and walk time to it"><input type="checkbox" id="tSafe"> Safe spots <select id="safeM" style="font-size:11px"><option value="0.5">+0.5 m</option><option value="1" selected>+1 m</option><option value="2">+2 m</option></select></label></div>
+  <div class="tog"><label><input type="checkbox" id="tTrees" checked> Trees</label><label><input type="checkbox" id="tLab" checked> Names</label><label><input type="checkbox" id="tVil" checked> Villages</label><label title="Rain that day from ILDAS"><input type="checkbox" id="tRain"> Rain <span id="rainInfo" style="opacity:.7"></span></label><label><input type="checkbox" id="tSnd" checked> Sound</label><label><input type="checkbox" id="tFloat" checked> Boats</label><label><input type="checkbox" id="tTraffic" checked> Traffic</label><label title="MODEL: high ground that stays dry above the worst water seen this season + a margin, and walk time to it"><input type="checkbox" id="tSafe"> Safe spots <select id="safeM" style="font-size:11px"><option value="0.5">+0.5 m</option><option value="1" selected>+1 m</option><option value="2">+2 m</option></select></label><label title="Power cuts: MODEL risk from today's water (equation fitted on June 2022 night lights), or the MEASURED June 2022 night-light drop"><input type="checkbox" id="tPow"> Power <select id="powM" style="font-size:11px"><option value="risk" selected>risk (MODEL)</option><option value="seen">lights 2022 (MEASURED)</option></select></label></div>
   <div class="seg" id="vilSeg" style="display:none"><button data-v="census" class="on">Villages: Census 2011</button><button data-v="soi">Survey of India</button></div>
   <button id="aboutBtn">&#9432; How this map is made: what is measured, modelled, assumed</button>
   </div>
@@ -729,6 +729,7 @@ function buildRoads() {
         if (inOn) out.push([xa, ya, xb, yb]); t += step; acc += step; } } return out; }; roadSegs = []; lampPos = []; roadStat = { tag: 0, lanes: 0, default: 0, surf: 0, n: 0 };
   if (!edgeGrid) buildEdgeGrid(); fitStat = { km: 0, kmNarrowed: 0 }; roadPaths = [];   // agent paths: context windows; cine also big windows (DISPLAY agents)
   const src = C ? C.osm.roads.slice().sort((a, b) => roadWidth(a)[0] - roadWidth(b)[0]) : (D.roads || []);
+  const LITE = Q().name === "batch";   // batch runs (safe-spot model): no road joints / verges, they are display only and run out of memory on whole districts
   src.forEach((r, k) => {
     const [w, how] = C ? roadWidth(r) : [Math.max(3, r.w || 4), "default"]; roadStat[how]++; roadStat.n++;
     const sc = C ? roadColor(r) : null; if (sc !== null) roadStat.surf++;
@@ -740,7 +741,7 @@ function buildRoads() {
     for (const [x, y, L] of mids) { roadSegs.push({ x, y, L, base, major, i0, n: 6 }); i0 += 6; }
     // round joints at each OSM vertex so bends have no gaps (same colour logic as the road)
     const V = U.uV.value;
-    if (!F) for (let i = 2; i < r.p.length - 2; i += 2) {
+    if (!F && !LITE) for (let i = 2; i < r.p.length - 2; i += 2) {
       const x = r.p[i], y = r.p[i + 1], z = (sample(ground, x, y) - Z0) * V + yo, j0 = pos.length / 3;
       for (let t = 0; t < 10; t++) { const a0 = t / 10 * 6.2832, a1 = (t + 1) / 10 * 6.2832;
         pos.push(x, z, SIZE_Y - y, x + Math.cos(a1) * w / 2, z, SIZE_Y - y - Math.sin(a1) * w / 2, x + Math.cos(a0) * w / 2, z, SIZE_Y - y - Math.sin(a0) * w / 2); }
@@ -752,7 +753,7 @@ function buildRoads() {
     if (C && paved && w >= 7 && !(F && F.narrowed)) for (const sd of [-1, 1]) for (const v of ribbon(offL(RP, sd * (w / 2 - .35)), .12, yo + .06).pos) white.push(v);
     if (C && kutcha && w >= 2.5 && !r.b) for (const sd of [-1, 1]) for (const v of ribbon(offL(RP, sd * .8), .45, yo + .04).pos) ruts.push(v);
     // verge: a darker earth strip 0.7 m each side of paved roads (display; edges read better from above)
-    if (w >= 3.5 && !r.b) for (const v of ribbon(F.p, F.w.map(x => x + 1.4), yo - 0.12).pos) verge.push(v);
+    if (w >= 3.5 && !r.b && !LITE) for (const v of ribbon(F.p, F.w.map(x => x + 1.4), yo - 0.12).pos) verge.push(v);
     // bridge (OSM bridge=yes): parapet walls 0.9 m high along both edges
     if (r.b) for (const sd of [-1, 1]) { const P = r.p;
       for (let i = 0; i < P.length - 2; i += 2) { const dx = P[i + 2] - P[i], dy = P[i + 3] - P[i + 1], L = Math.hypot(dx, dy) || 1, ox = -dy / L * w / 2 * sd, oy = dx / L * w / 2 * sd;
@@ -1033,7 +1034,7 @@ function update() {
   for (const l of labels) if (l.poi) { const p = l.poi, d = Math.max(0, sample(level, p.x, p.y) + delta - sample(ground, p.x, p.y)); l.el.classList.toggle("wet", d > 0.05);
     l.el.title = `${(POIS[p.c] || [, , p.c])[2]} (OpenStreetMap) · water ${d.toFixed(2)} m (MODEL)`; if (d > 0.05) wetF.push([p, d]); }
   const nF = labels.filter(l => l.poi && !MINOR.has(l.poi.c)).length;
-  window.__safeTick?.(); const wet = blds.length - cnt[0], band = [0, 0, 0, 0, 0]; if ($("tlB")) $("tlB").textContent = `${wet.toLocaleString("en-IN")} buildings with water`;
+  window.__safeTick?.(); window.__powTick?.(); const wet = blds.length - cnt[0], band = [0, 0, 0, 0, 0]; if ($("tlB")) $("tlB").textContent = `${wet.toLocaleString("en-IN")} buildings with water`;
   for (let i = 0; i < GR * GC; i++) { if (perm[i]) continue; const d = level[i] + delta - ground[i]; if (d > 0.05) band[d < .5 ? 0 : d < 1 ? 1 : d < 2 ? 2 : d < 3 ? 3 : 4] += RES * RES / 1e6; }
   $("stats").innerHTML = `<span class="h">Flood depth (MODEL, 30 m)</span>` + DBANDS.map((b, i) => `<span>&nbsp;&nbsp;${b[0]}</span><b>${band[i].toFixed(2)} km&sup2;</b>`).join("") +
     `<span>&nbsp;&nbsp;River / permanent water</span><b>${(perm.reduce((a, b) => a + b, 0) * RES * RES / 1e6).toFixed(2)} km&sup2;</b>` +
@@ -1044,7 +1045,7 @@ function update() {
     (C ? `<span class="h">Facilities (OSM)</span><span>Mapped here</span><b>${C.osm.pois.length}</b><span>With water</span><b>${wetF.length}</b>` +
       wetF.sort((a, b) => b[1] - a[1]).slice(0, 6).map(([p, d]) => `<span>&nbsp;&nbsp;${p.n || POIS[p.c]?.[2] || p.c}</span><b>${d.toFixed(1)} m</b>`).join("") : "") +
     (C?.trees ? `<span class="h">Trees (Meta 1 m canopy)</span><span>Crowns</span><b>${C.trees.n.toLocaleString("en-IN")}</b><span>Canopy &ge; 3 m</span><b>${Math.round(C.trees.canopy_share * 100)}%</b>` : "") +
-    (window.__safeHTML?.() || "") + (C?.lc ? `<span class="h">Land cover ${C.lc.year} (MODEL)</span>` + [1, 2, 3, 5, 6].map(k => `<span>&nbsp;&nbsp;${C.lc.classes[k]}</span><b>${Math.round(C.lc.share[C.lc.classes[k]] * 100)}%</b>`).join("") : "");
+    (window.__safeHTML?.() || "") + (window.__powHTML?.() || "") + (C?.lc ? `<span class="h">Land cover ${C.lc.year} (MODEL)</span>` + [1, 2, 3, 5, 6].map(k => `<span>&nbsp;&nbsp;${C.lc.classes[k]}</span><b>${Math.round(C.lc.share[C.lc.classes[k]] * 100)}%</b>`).join("") : "");
 }
 const DBANDS = [["< 0.5 m", "#9ed9f2"], ["0.5 - 1 m", "#59a8e0"], ["1 - 2 m", "#296bbf"], ["2 - 3 m", "#1f3894"], ["> 3 m", "#40126b"]];
 function buildAll() { buildTerrain(); buildBuildings(); buildRoads(); buildTrees(); buildLabels(); update(); renderer.shadowMap.needsUpdate = true; window.__rebuildTraffic?.(); }
@@ -1635,7 +1636,63 @@ window.__safeSh = async () => ({ sw: D.lonlat_sw, latc: D.latc, X: SIZE_X, Y: SI
     sh: S.SH.map(h => [Math.round(h.x), Math.round(h.y), h.ok ? 1 : 0, h.reach ? 1 : 0, h.cat]) }; };
 window.__safeHTML = safeHTML; window.__safeTick = () => { if (SAFE.on && !SAFE.busy) setTimeout(safeRun, 0); };   // update() runs before this block exists: reach it through window
 window.__safeOn = (m = 1) => { $("safeM").value = String(m); $("tSafe").checked = true; SAFE.on = true; return safeRun(true); };
-if (qs.has("safe")) setTimeout(() => window.__safeOn(+qs.get("safe") || 1), 2500);   // index.html?big=<slug>&s=0&safe=1 opens with safe spots on
+if (qs.has("safe")) setTimeout(() => window.__safeOn(+qs.get("safe") || 1), 2500);
+// ---------------- Power layer: night lights (src/ntl_safe.py, src/ntl_regress.py, src/ntl_ship.py -> data/big/<slug>/ntl.json)
+// risk (MODEL): per ~460 m night-light pixel, today's water -> extra chance that the lights fall by half, from the equation fitted on the
+//   June 2022 wave across 33 districts (district fixed effects). seen (MEASURED): that pixel's June 2022 light drop minus the district's
+//   dry-place drop (monsoon dimming), with days to recover.
+const POW = { on: false, J: undefined, g: null, key: "", st: null };
+async function powData() {
+  if (POW.J !== undefined) return POW.J; POW.J = BIG && D.lonlat_sw ? await getJ(`${BIGBASE}${BIG}/ntl.json`).catch(() => null) : null;
+  if (POW.J) { const dec = b => Int8Array.from(atob(b), c => c.charCodeAt(0) << 24 >> 24); POW.J.dropA = dec(POW.J.drop); POW.J.recA = dec(POW.J.rec); }
+  return POW.J; }
+function powClear() { if (!POW.g) return; scene.remove(POW.g); POW.g.traverse(o => { if (o.element) o.element.remove(); o.geometry?.dispose(); }); POW.g = null; }
+async function powRun(force) {
+  if (!POW.on) return; const J = await powData(), mode = $("powM").value, key = `${mode}|${T4.cur}|${delta}`; if (!force && key === POW.key) return; POW.key = key; powClear();
+  if (!J) { POW.st = { none: 1 }; update(); return; }
+  const [lo0, la0] = D.lonlat_sw, kx = 111320 * Math.cos((D.latc || la0) * Math.PI / 180), E = J.eq, P_ = PPL && PPL.pop && PPL.pop.length === GR * GC ? PPL.pop : null;
+  const inD = BW && BW.mask ? Uint8Array.from(BW.cellIdx, i => BW.mask[i]) : null, N = J.H * J.W, pop = new Float32Array(N), fl = new Float32Array(N), dp = new Float32Array(N);
+  for (let j = 0; j < GR * GC; j++) { if (inD && !inD[j]) continue; const r = (j / GC) | 0, c = j % GC, pp = P_ ? P_[(GR - 1 - r) * GC + c] : 0; if (!(pp > 0)) continue;
+    const lon = lo0 + (c + .5) * RES / kx, lat = la0 + (r + .5) * RES / 110574, pc = Math.floor((lon - J.lon_w) / J.deg), pr = Math.floor((J.lat_n - lat) / J.deg);
+    if (pc < 0 || pr < 0 || pc >= J.W || pr >= J.H) continue; const k = pr * J.W + pc, d = perm[j] ? 0 : level[j] + delta - ground[j]; pop[k] += pp; if (d > .05) { fl[k] += pp; dp[k] += pp * d; } }
+  const B = []; let pAll = 0, pRisk = 0, pDark = 0, pKept = 0;
+  for (let k = 0; k < N; k++) { if (pop[k] < 50) continue; const fs = fl[k] / pop[k], de = fl[k] ? dp[k] / fl[k] : 0;
+    if (mode === "risk") { const rk = 100 * (E.out_per_fshare * fs + E.out_per_depth_m * de); if (fs < .02) continue; pAll += pop[k]; if (rk >= 5) pRisk += pop[k];
+      B.push({ k, v: rk, pop: pop[k], fs, de }); }
+    else { const dr = J.dropA[k]; if (dr === -128) continue; const ex = dr - (J.dry_drop ?? 0); pAll += pop[k]; if (ex >= 10) pDark += pop[k]; if (ex <= -10) pKept += pop[k];
+      B.push({ k, v: ex, dr, rec: J.recA[k], pop: pop[k], fs }); } }
+  POW.st = { mode, pAll, pRisk, pDark, pKept, n: B.length };
+  const V = U.uV.value, zAt = (x, y) => (sample(ground, x, y) - Z0) * V, g = POW.g = new THREE.Group(), w = J.deg * kx, h = J.deg * 110574;
+  const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
+  const im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .5, depthWrite: false }), Math.max(1, B.length));
+  const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(w * .94, 1, h * .94), col = new THREE.Color();
+  const cLo = new THREE.Color(0xffe08a), cHi = new THREE.Color(0xff3b1f), cOk = new THREE.Color(0x58b8ff), cMid = new THREE.Color(0x9a9a9a);
+  B.forEach((b, i) => { const pr = (b.k / J.W) | 0, pc = b.k % J.W, x = (J.lon_w + (pc + .5) * J.deg - lo0) * kx, y = (J.lat_n - (pr + .5) * J.deg - la0) * 110574;
+    b.x = x; b.y = y; _p.set(x, zAt(x, y) + 3, SIZE_Y - y); im.setMatrixAt(i, _m.compose(_p, _q, _s));
+    im.setColorAt(i, mode === "risk" ? col.copy(cLo).lerp(cHi, Math.min(1, b.v / 10)) : b.v >= 0 ? col.copy(cMid).lerp(cHi, Math.min(1, b.v / 40)) : col.copy(cMid).lerp(cOk, Math.min(1, -b.v / 40))); });
+  im.count = B.length; im.renderOrder = 4; im.frustumCulled = false; g.add(im);
+  const lab = (cls, html, x, y) => { const el = document.createElement("div"); el.className = "powL " + cls; el.innerHTML = html; const o = new CSS2DObject(el); o.position.set(x, zAt(x, y) + 30, SIZE_Y - y); g.add(o); };
+  const f = v => Math.round(v).toLocaleString("en-IN");
+  if (mode === "risk") B.slice().sort((a, b) => b.v * b.pop - a.v * a.pop).slice(0, 8).forEach(b => lab(b.v >= 8 ? "dk" : "", `Power-cut risk +${b.v.toFixed(1)} pts <small>· ${f(b.pop)} people · ${Math.round(b.fs * 100)}% in water${b.de ? ` · ${b.de.toFixed(1)} m` : ""}</small>`, b.x, b.y));
+  else { B.slice().sort((a, b) => b.v * b.pop - a.v * a.pop).slice(0, 6).forEach(b => lab("dk", `Lights &minus;${b.dr}% <small>· district dry places &minus;${Math.round(J.dry_drop)}% · ${b.rec >= 0 ? `back in ${b.rec} days` : "not back by 13 Aug"} · ${f(b.pop)} people</small>`, b.x, b.y));
+    B.filter(b => b.v <= -15).sort((a, b) => b.pop - a.pop).slice(0, 3).forEach(b => lab("ok", `Lights held <small>· &minus;${Math.max(0, b.dr)}% vs &minus;${Math.round(J.dry_drop)}% · ${f(b.pop)} people</small>`, b.x, b.y)); }
+  scene.add(g); update(); }
+function powHTML() { if (!POW.on || !POW.st) return ""; const s = POW.st, f = v => Math.round(v).toLocaleString("en-IN"), J = POW.J;
+  if (s.none) return `<span class="h">Power cuts</span><span>No night-light data for this view</span><b>-</b>`;
+  const E = J.eq;
+  if (s.mode === "risk") return `<span class="h">Power-cut risk from today's water (MODEL)</span><span>People in ~460 m blocks with water</span><b>${f(s.n ? s.pAll : 0)}</b>` +
+    `<span>&nbsp;&nbsp;in blocks with risk &ge; +5 pts</span><b style="color:#ff7a5a">${f(s.pRisk)}</b>` +
+    `<span title="Fitted on ${E.pixels.toLocaleString("en-IN")} pixels in ${E.districts} districts, June 2022 wave, district fixed effects">Equation: chance lights fall by half</span><b>+${(E.out_per_fshare * 100).toFixed(1)} pts per 100% people in water, +${(E.out_per_depth_m * 100).toFixed(1)} per m</b>` +
+    `<span>&nbsp;&nbsp;light drop</span><b>+${E.drop_per_fshare.toFixed(1)} pts per 100% (95%: ${E.ci_fshare[0].toFixed(1)} to ${E.ci_fshare[1].toFixed(1)})</b>`;
+  return `<span class="h">Night lights, ${J.label} (MEASURED)</span><span>District dry places dimmed (monsoon, cloud)</span><b>&minus;${Math.round(J.dry_drop ?? 0)}%</b>` +
+    `<span>&nbsp;&nbsp;people where lights fell &ge; 10 pts more</span><b style="color:#ff7a5a">${f(s.pDark)}</b><span>&nbsp;&nbsp;people where lights held &ge; 10 pts better</span><b style="color:#8fd6ff">${f(s.pKept)}</b>` +
+    `<span>Source</span><b style="font-weight:500">NASA Black Marble, 2 satellites, cloud-free nights</b>`; }
+$("tPow").onchange = e => { POW.on = e.target.checked; if (POW.on) powRun(true); else { powClear(); POW.st = null; update(); } };
+$("powM").onchange = () => POW.on && powRun(true);
+window.__powHTML = powHTML; window.__powTick = () => { if (POW.on) setTimeout(() => powRun(false), 0); };
+window.__powOn = (m = "risk") => { $("powM").value = m; $("tPow").checked = true; POW.on = true; return powRun(true); }; window.__pow = () => POW.st;
+if (qs.has("power")) setTimeout(() => window.__powOn(qs.get("power") || "risk"), 2600);
+   // index.html?big=<slug>&s=0&safe=1 opens with safe spots on
 
 // ================= scenic drone tour (display): a cinematic flight over the places the data says matter most =================
 // Stops are picked from this window's data, never by hand: the blocks with most flooded buildings (MODEL depth), the densest built-up
