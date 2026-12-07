@@ -143,6 +143,8 @@ body.tour #tourCap.on { opacity: 1; }
 body.tour #tourHint { display: block; }
 #tl4 { position: fixed; left: 352px; right: 300px; bottom: 64px; z-index: 5; background: rgba(20,24,30,.82); backdrop-filter: blur(6px);
   border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 8px 12px 6px; color: #e8eaed; font: 12px system-ui; }
+.safeL { font: 600 11px system-ui; color: #0d2b1b; background: #7dffb0; border-radius: 10px; padding: 3px 8px; white-space: nowrap; box-shadow: 0 2px 8px #0006; transform: translateY(-6px); }
+.safeL small { font-weight: 500; opacity: .8; } .safeL.cut { background: #ff6b6b; color: #2b0d0d; } .safeL.cut:has(small) {} .safeL.cut::before { content: "\26A0  "; } .safeL.ok::before { content: "\2714  "; }
 #tl4 .row { display: flex; align-items: center; gap: 10px; } #tl4 button { background: #ff8a3d; color: #111; border: 0; border-radius: 50%; width: 30px; height: 30px; font-size: 13px; cursor: pointer; flex: none; }
 #tl4 .day { font: 700 18px system-ui; min-width: 108px; letter-spacing: .2px; } #tl4 .bw { font: 600 12px system-ui; color: #ffb27a; white-space: nowrap; flex: none; } #tl4 .st { opacity: .85; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #tl4 .trk { position: relative; height: 46px; margin-top: 4px; cursor: pointer; } #tl4 svg { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -191,7 +193,7 @@ body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; 
   <input id="vert" type="range" min="1" max="5" step="0.5" value="2">
   <div class="seg tod" id="todSeg"><button data-v="dawn">Dawn</button><button data-v="morning" class="on">Morning</button><button data-v="noon">Noon</button><button data-v="afternoon">Afternoon</button><button data-v="golden">Golden</button></div>
   <div class="seg" id="groundSeg"><button data-v="sat" class="on">Ground: satellite</button><button data-v="lc">Land cover</button></div>
-  <div class="tog"><label><input type="checkbox" id="tTrees" checked> Trees</label><label><input type="checkbox" id="tLab" checked> Names</label><label><input type="checkbox" id="tVil" checked> Villages</label><label title="Rain that day from ILDAS"><input type="checkbox" id="tRain"> Rain <span id="rainInfo" style="opacity:.7"></span></label><label><input type="checkbox" id="tSnd" checked> Sound</label><label><input type="checkbox" id="tFloat" checked> Boats</label><label><input type="checkbox" id="tTraffic" checked> Traffic</label></div>
+  <div class="tog"><label><input type="checkbox" id="tTrees" checked> Trees</label><label><input type="checkbox" id="tLab" checked> Names</label><label><input type="checkbox" id="tVil" checked> Villages</label><label title="Rain that day from ILDAS"><input type="checkbox" id="tRain"> Rain <span id="rainInfo" style="opacity:.7"></span></label><label><input type="checkbox" id="tSnd" checked> Sound</label><label><input type="checkbox" id="tFloat" checked> Boats</label><label><input type="checkbox" id="tTraffic" checked> Traffic</label><label title="MODEL: high ground that stays dry above the worst water seen this season + a margin, and walk time to it"><input type="checkbox" id="tSafe"> Safe spots <select id="safeM" style="font-size:11px"><option value="0.5">+0.5 m</option><option value="1" selected>+1 m</option><option value="2">+2 m</option></select></label></div>
   <div class="seg" id="vilSeg" style="display:none"><button data-v="census" class="on">Villages: Census 2011</button><button data-v="soi">Survey of India</button></div>
   <button id="aboutBtn">&#9432; How this map is made: what is measured, modelled, assumed</button>
   </div>
@@ -216,6 +218,7 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { buildAgents, agentMaterial } from "./js/agents.js";
 import { trainTypes, RAKES } from "./js/trains.js";
+import { computeSafe, routes as safeRoutes, cutClusters, chamfer } from "./js/safe.js";
 
 const qs = new URLSearchParams(location.search);
 const CINE = qs.has("cine"), FIXED = qs.has("fixed"), CINE_STEPS = [], SHORE = true;   // SHORE: soft water edge for every view (display)   // cinema mode (display only: teaser footage); fixed = frame-stepped render via window.__frame(n)
@@ -1027,7 +1030,7 @@ function update() {
   for (const l of labels) if (l.poi) { const p = l.poi, d = Math.max(0, sample(level, p.x, p.y) + delta - sample(ground, p.x, p.y)); l.el.classList.toggle("wet", d > 0.05);
     l.el.title = `${(POIS[p.c] || [, , p.c])[2]} (OpenStreetMap) · water ${d.toFixed(2)} m (MODEL)`; if (d > 0.05) wetF.push([p, d]); }
   const nF = labels.filter(l => l.poi && !MINOR.has(l.poi.c)).length;
-  const wet = blds.length - cnt[0], band = [0, 0, 0, 0, 0]; if ($("tlB")) $("tlB").textContent = `${wet.toLocaleString("en-IN")} buildings with water`;
+  window.__safeTick?.(); const wet = blds.length - cnt[0], band = [0, 0, 0, 0, 0]; if ($("tlB")) $("tlB").textContent = `${wet.toLocaleString("en-IN")} buildings with water`;
   for (let i = 0; i < GR * GC; i++) { if (perm[i]) continue; const d = level[i] + delta - ground[i]; if (d > 0.05) band[d < .5 ? 0 : d < 1 ? 1 : d < 2 ? 2 : d < 3 ? 3 : 4] += RES * RES / 1e6; }
   $("stats").innerHTML = `<span class="h">Flood depth (MODEL, 30 m)</span>` + DBANDS.map((b, i) => `<span>&nbsp;&nbsp;${b[0]}</span><b>${band[i].toFixed(2)} km&sup2;</b>`).join("") +
     `<span>&nbsp;&nbsp;River / permanent water</span><b>${(perm.reduce((a, b) => a + b, 0) * RES * RES / 1e6).toFixed(2)} km&sup2;</b>` +
@@ -1038,7 +1041,7 @@ function update() {
     (C ? `<span class="h">Facilities (OSM)</span><span>Mapped here</span><b>${C.osm.pois.length}</b><span>With water</span><b>${wetF.length}</b>` +
       wetF.sort((a, b) => b[1] - a[1]).slice(0, 6).map(([p, d]) => `<span>&nbsp;&nbsp;${p.n || POIS[p.c]?.[2] || p.c}</span><b>${d.toFixed(1)} m</b>`).join("") : "") +
     (C?.trees ? `<span class="h">Trees (Meta 1 m canopy)</span><span>Crowns</span><b>${C.trees.n.toLocaleString("en-IN")}</b><span>Canopy &ge; 3 m</span><b>${Math.round(C.trees.canopy_share * 100)}%</b>` : "") +
-    (C?.lc ? `<span class="h">Land cover ${C.lc.year} (MODEL)</span>` + [1, 2, 3, 5, 6].map(k => `<span>&nbsp;&nbsp;${C.lc.classes[k]}</span><b>${Math.round(C.lc.share[C.lc.classes[k]] * 100)}%</b>`).join("") : "");
+    (window.__safeHTML?.() || "") + (C?.lc ? `<span class="h">Land cover ${C.lc.year} (MODEL)</span>` + [1, 2, 3, 5, 6].map(k => `<span>&nbsp;&nbsp;${C.lc.classes[k]}</span><b>${Math.round(C.lc.share[C.lc.classes[k]] * 100)}%</b>`).join("") : "");
 }
 const DBANDS = [["< 0.5 m", "#9ed9f2"], ["0.5 - 1 m", "#59a8e0"], ["1 - 2 m", "#296bbf"], ["2 - 3 m", "#1f3894"], ["> 3 m", "#40126b"]];
 function buildAll() { buildTerrain(); buildBuildings(); buildRoads(); buildTrees(); buildLabels(); update(); renderer.shadowMap.needsUpdate = true; window.__rebuildTraffic?.(); }
@@ -1126,6 +1129,7 @@ ${card("assume", "&#9639;", "Building height: estimated", "Median of measured si
 ${card("model", "&#8597;", "Water at the building", "Depth grid at the footprint centre", "Water level minus the ground at the building's centre.")}
 ${card("assume", "&#8960;", "% of a 3 m storey", "Depth &divide; 3 m", "Not a count of real floors. Floor assumed at ground level: raised homes (chang ghar, plinths) have no data, so they get too much water.")}
 ${card("model", "&#9650;", "Water above roof height", "Depth &ge; building height", "Only as good as the height: trust it where the height is measured.")}
+${card("model", "&#10004;", "Safe spots", "FABDEM ground + worst radar water of the season + margin; slope &le; 4&deg;; walk time by Tobler hiking speed through the chosen day's water (blocked above 50 cm); MoHFW 2025 people; OSM roads cross rivers", "A planning aid, not an evacuation order. Our forecast (GloFAS) says when, not where: safe means dry even if water rises the margin above the worst seen. Embankments, culverts and bridges narrower than 30 m are missed; capacity = half the area at 3.5 m&sup2; a person (Sphere).")}
 </div>
 
 <h3>Everything else on the map</h3>
@@ -1530,6 +1534,66 @@ function step4D(dt) { if (!T4.on || !T4.play) return; T4.acc += dt; if (T4.acc >
 if (BW) { T4.perm0 = Uint8Array.from(perm); T4.init = init4D(); }
 window.__preload4D = async () => { await T4.init; if (!T4.on) return 0; await Promise.all(T4.passes.map(p => passGrid(p.date))); return T4.passes.length; };   // then setDay resolves at once (frame-stepped renders)
 window.__day = k => setDay(k); window.__t4 = () => ({ on: T4.on, day: T4.day, cur: T4.cur, onset: T4.onset, warn: T4.warn });
+
+// ================= safe spots (MODEL, js/safe.js): high ground above the season's worst water + margin, and walk time to it on the chosen day =================
+const SAFE = { on: false, key: "", S: null, g: null, peak: null, busy: false, base: {} };
+async function safePeak() {                                  // worst water of the season: per-cell max over all radar passes, carried 300 m into villages
+  if (SAFE.peak) return SAFE.peak; const n = GR * GC, pk = new Float32Array(n).fill(-999), wet = new Uint8Array(n);
+  if (BW && T4.on) { await T4.init; const grids = await Promise.all(T4.passes.map(p => passGrid(p.date))), ci = BW.cellIdx;
+    for (const g of grids) for (let j = 0; j < n; j++) { const v = g[ci[j]]; const l = v >= 3 ? ground[j] + (v - 3) * .05 : v === 2 ? ground[j] : -999; if (l > pk[j]) pk[j] = l; if (v >= 3) wet[j] = 1; }
+    for (let j = 0; j < n; j++) if (T4.perm0[j] && pk[j] < ground[j]) pk[j] = ground[j];
+    const { dist, src } = chamfer(GR, GC, wet, pk); for (let j = 0; j < n; j++) if (!wet[j] && dist[j] * RES <= 300 && src[j] > pk[j]) pk[j] = src[j]; }
+  else for (let j = 0; j < n; j++) pk[j] = level[j] > -900 ? level[j] + Math.max(0, delta) : perm[j] ? ground[j] : -999;
+  return SAFE.peak = pk;
+}
+async function safeRun(force) {
+  if (!SAFE.on || SAFE.busy || T4.tw) return; const m = +$("safeM").value, key = `${T4.cur}|${m}|${delta}`; if (!force && key === SAFE.key) return;
+  SAFE.busy = true; try {
+    const peak = await safePeak(), now = new Float32Array(level); for (let j = 0; j < now.length; j++) if (now[j] > -900) now[j] += delta;
+    const road = new Uint8Array(GR * GC), put = (x, y, v) => { const c = Math.floor(x / RES), r = Math.floor(y / RES); if (c >= 0 && r >= 0 && c < GC && r < GR) road[r * GC + c] = Math.max(road[r * GC + c], v); };
+    for (const rd of (C ? C.osm.roads : D.roads) || []) { const P = rd.p, v = rd.b ? 2 : 1; if (!P) continue; const flat = typeof P[0] === "number", L = flat ? P.length / 2 : P.length;   // OSM roads rasterised every 10 m (2 = mapped bridge)
+      for (let i = 0; i + 1 < L; i++) { const [x0, y0] = flat ? [P[2 * i], P[2 * i + 1]] : P[i], [x1, y1] = flat ? [P[2 * i + 2], P[2 * i + 3]] : P[i + 1], k = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 10));
+        for (let t = 0; t <= k; t++) put(x0 + (x1 - x0) * t / k, y0 + (y1 - y0) * t / k, v); } }
+    const P_ = PPL && PPL.pop && PPL.pop.length === GR * GC ? PPL.pop : null;
+    if (!SAFE.base[m]) { const n0 = new Float32Array(GR * GC); for (let j = 0; j < n0.length; j++) n0[j] = (T4.perm0 || perm)[j] ? ground[j] : -999;   // baseline: rivers only (who has no walking route even in the dry season)
+      const B0 = computeSafe({ GR, GC, RES, ground, peak, now: n0, perm: T4.perm0 || perm, pop: null, road, margin: m }); SAFE.base[m] = B0.T.map(t => t === Infinity ? 1 : 0); }
+    const S = computeSafe({ GR, GC, RES, ground, peak, now, perm, pop: P_, road, margin: m, cut0: SAFE.base[m] });
+    S.routes = safeRoutes(S, GR, GC, RES, P_); S.cut = cutClusters(S, GR, GC, RES); SAFE.S = S; SAFE.key = key; safeDraw(); update();
+  } finally { SAFE.busy = false; }
+}
+function safeClear() { if (!SAFE.g) return; scene.remove(SAFE.g); SAFE.g.traverse(o => { if (o.element) o.element.remove(); o.geometry?.dispose(); }); SAFE.g = null; }
+function safeDraw() {
+  safeClear(); const S = SAFE.S; if (!S || !SAFE.on) return; const V = U.uV.value, zAt = (x, y) => (sample(ground, x, y) - Z0) * V, g = SAFE.g = new THREE.Group();
+  const nC = Math.min(250000, S.P.reduce((a, p) => a + p.n, 0));                       // safe ground: green tiles, brighter = higher above the worst water
+  const tile = new THREE.PlaneGeometry(RES, RES); tile.rotateX(-Math.PI / 2);
+  const tm = new THREE.InstancedMesh(tile, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .42, depthWrite: false }), Math.max(1, nC)); let k = 0;
+  const _m = new THREE.Matrix4(), col = new THREE.Color(), lo = new THREE.Color(0x2fbf71), hi = new THREE.Color(0xa8ffcf);
+  for (const p of S.P) for (const j of p.cells) { if (k >= nC) break; const x = (j % GC + .5) * RES, y = (((j / GC) | 0) + .5) * RES;
+    _m.makeTranslation(x, zAt(x, y) + .8, SIZE_Y - y); tm.setMatrixAt(k, _m); tm.setColorAt(k++, col.copy(lo).lerp(hi, Math.min(1, (S.F[j] - 1) / 4))); }
+  tm.count = k; tm.renderOrder = 3; tm.frustumCulled = false; g.add(tm);
+  const pts = [];                                                                     // walking routes from the biggest village cells
+  for (const rt of S.routes) for (let i = 0; i + 1 < rt.path.length; i++) { const a = rt.path[i], b = rt.path[i + 1];
+    for (const c of [a, b]) { const x = (c % GC + .5) * RES, y = (((c / GC) | 0) + .5) * RES; pts.push(x, zAt(x, y) + 2.5, SIZE_Y - y); } }
+  if (pts.length) { const q = [], W = 3.5;                                            // routes as 7 m wide flat ribbons (a 1 px line vanishes from a drone)
+    for (let i = 0; i < pts.length; i += 6) { const ax = pts[i], ay = pts[i + 1], az = pts[i + 2], bx = pts[i + 3], by = pts[i + 4], bz = pts[i + 5], L = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / L * W, nz = (bx - ax) / L * W;
+      q.push(ax + nx, ay, az + nz, ax - nx, ay, az - nz, bx + nx, by, bz + nz, ax - nx, ay, az - nz, bx - nx, by, bz - nz, bx + nx, by, bz + nz); }
+    const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(q, 3));
+    const ln = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ color: 0x7dffb0, transparent: true, opacity: .9, side: THREE.DoubleSide, depthWrite: false })); ln.renderOrder = 9; g.add(ln); }
+  const lab = (cls, html, x, y, lift) => { const el = document.createElement("div"); el.className = "safeL " + cls; el.innerHTML = html; const o = new CSS2DObject(el); o.position.set(x, zAt(x, y) + lift, SIZE_Y - y); g.add(o); };
+  S.P.filter(p => p.demand > 0).sort((a, b) => b.demand - a.demand).slice(0, 12).forEach(p => lab(p.demand > p.cap ? "ok over" : "ok",
+    `Safe ground <small>· ${p.fb.toFixed(1)} m above worst water · fits ~${p.cap.toLocaleString("en-IN")} · ~${Math.round(p.demand).toLocaleString("en-IN")} nearest</small>`, p.x, p.y, 18));
+  for (const c of S.cut.slice(0, 10)) lab("cut", c.isl ? `River island <small>· ~${Math.round(c.pop).toLocaleString("en-IN")} people · boat only, even in the dry season</small>` : `Cut off by the flood <small>· ~${Math.round(c.pop).toLocaleString("en-IN")} people · boat needed</small>`, c.x, c.y, 14);
+  scene.add(g);
+}
+function safeHTML() { const S = SAFE.S; if (!SAFE.on || !S) return ""; const st = S.st, f = v => Math.round(v).toLocaleString("en-IN"), P_ = st.pop || 1;
+  return `<span class="h">Safe spots (MODEL, +${$("safeM").value} m)</span><span>Safe patches</span><b>${st.patches}</b><span>&nbsp;&nbsp;room for</span><b>${f(st.cap)}</b>` +
+    `<span>People in view</span><b>${f(st.pop)}</b><span>&nbsp;&nbsp;walk &le; 15 min</span><b>${Math.round(st.in15 / P_ * 100)}%</b><span>&nbsp;&nbsp;15-30 min</span><b>${Math.round(st.in30 / P_ * 100)}%</b>` +
+    `<span>&nbsp;&nbsp;30-60 min</span><b>${Math.round(st.in60 / P_ * 100)}%</b><span>&nbsp;&nbsp;&gt; 60 min</span><b>${Math.round(st.over60 / P_ * 100)}%</b><span>&nbsp;&nbsp;cut off by the flood</span><b style="color:#ff6b6b">${f(st.cutFlood)}</b><span>&nbsp;&nbsp;river islands (boat only)</span><b style="color:#ffb27a">${f(st.island)}</b>`; }
+$("tSafe").onchange = e => { SAFE.on = e.target.checked; if (SAFE.on) safeRun(true); else { safeClear(); update(); } };
+$("safeM").onchange = () => SAFE.on && safeRun(true);
+window.__safe = () => SAFE.S && { st: SAFE.S.st, top: SAFE.S.P.slice().sort((a, b) => b.demand - a.demand).slice(0, 5).map(p => ({ x: Math.round(p.x), y: Math.round(p.y), cap: p.cap, demand: Math.round(p.demand), fb: +p.fb.toFixed(2) })), cut: SAFE.S.cut.slice(0, 5) };
+window.__safeHTML = safeHTML; window.__safeTick = () => { if (SAFE.on && !SAFE.busy) setTimeout(safeRun, 0); };   // update() runs before this block exists: reach it through window
+window.__safeOn = (m = 1) => { $("safeM").value = String(m); $("tSafe").checked = true; SAFE.on = true; return safeRun(true); };
 
 // ================= scenic drone tour (display): a cinematic flight over the places the data says matter most =================
 // Stops are picked from this window's data, never by hand: the blocks with most flooded buildings (MODEL depth), the densest built-up
