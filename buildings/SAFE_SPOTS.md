@@ -31,20 +31,19 @@ These are schools, colleges, community and prayer halls (including namghars), an
 
 Each candidate is snapped to the building footprint that contains it, or to the nearest footprint within 40 m. That footprint gives the height and area.
 
-A building counts as safe if A or B holds, AND C holds:
-- **A. Dry site:** F at the building ≥ margin.
-- **B. Upper floor:** the building has 2 or more floors (height ≥ 6 m), and its first upper floor (3 m) is at least margin above the worst water depth at the site.
-- **C. Reachable on foot today:** the water at the site is ≤ 0.5 m, and the site is not in permanent water.
+A building counts as safe only if both hold:
+- **A. Dry site:** F at the building ≥ margin. The site stays out of the worst water, so people can walk in and out, and food, water and medicine can reach them.
+- **B. Reachable on foot today:** the walk-time search reaches the site on the chosen day.
 
-If A or B holds but C fails, the building is shown as "safe building, boat access only".
-If neither A nor B holds, it is shown as "not safe", with the reason (for example, the worst water depth at the site, or the freeboard that falls short of the margin).
+A building standing in the worst water is **not** a safe spot, even if it has an upper floor. People on that floor would be trapped and could not move out.
 
-Room = usable floors × footprint × 0.7 ÷ 3.5 m².
-- Usable floors are all floors for a dry site, or the floors above the ground floor for an upper-floor site.
-- The 0.7 is the share of a floor that is rooms, not walls and stairs.
+If A holds but B fails, the building is shown as "safe building, boat access only" and no one is routed to it.
+If A fails, it is shown as "not safe", with the reason (in the worst water, or the freeboard short of the margin).
+
+Room = floors × footprint × 0.7 ÷ 3.5 m². The 0.7 is the share of a floor that is rooms, not walls and stairs.
 
 Assumptions:
-- Floors = height ÷ 3 m, rounded down (ASSUMED).
+- Floors = height ÷ 3 m, rounded down (ASSUMED); used for room only.
 - Footprint = 200 m² when no footprint is matched, or the match is under 60 m² (ASSUMED).
 
 ## Walking to safety

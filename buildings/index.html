@@ -219,6 +219,8 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { buildAgents, agentMaterial } from "./js/agents.js";
 import { trainTypes, RAKES } from "./js/trains.js";
 import { computeSafe, routes as safeRoutes, cutClusters, chamfer } from "./js/safe.js";
+import { safeExplainHTML, mountSafeExplain, SAFE_EXPLAIN_CSS } from "./js/safe_explain.js";
+document.head.insertAdjacentHTML("beforeend", `<style>${SAFE_EXPLAIN_CSS}</style>`);
 
 const qs = new URLSearchParams(location.search);
 const CINE = qs.has("cine"), FIXED = qs.has("fixed"), CINE_STEPS = [], SHORE = true;   // SHORE: soft water edge for every view (display)   // cinema mode (display only: teaser footage); fixed = frame-stepped render via window.__frame(n)
@@ -229,7 +231,8 @@ const TIERS = [
   { name: "low",    km: 3,  maxKm: 6,  near: 2500,  grid: 250, tex: 1024, shadow: 0,    bloom: 0, rain: 6000,  prMin: .35, prMax: .8, traffic: .3, trees: 0, post: 0 },
   { name: "medium", km: 6,  maxKm: 15, near: 6000,  grid: 400, tex: 2048, shadow: 1024, bloom: 0, rain: 18000, prMin: .5, prMax: 1.25, traffic: .6, trees: 1, post: 1 },
   { name: "high",   km: 9,  maxKm: 0,  near: 12000, grid: 600, tex: 4096, shadow: 2048, bloom: 1, rain: 48000, prMin: .6, prMax: 2,    traffic: 1, trees: 1, post: 1 },
-  { name: "ultra",  km: 15, maxKm: 0,  near: 16000, grid: 600, tex: 4096, shadow: 4096, bloom: 1, rain: 48000, prMin: .6, prMax: 2,    traffic: 1, trees: 1, post: 1 }];
+  { name: "ultra",  km: 15, maxKm: 0,  near: 16000, grid: 600, tex: 4096, shadow: 4096, bloom: 1, rain: 48000, prMin: .6, prMax: 2,    traffic: 1, trees: 1, post: 1 },
+  { name: "batch",  km: 9,  maxKm: 0,  near: 3000,  grid: 600, tex: 1024, shadow: 0,    bloom: 0, rain: 0,     prMin: .35, prMax: .5, traffic: 0, trees: 0, post: 0 }];   // ?q=batch: same model grid as high, no extras (all-district safe-spot runs)
 const DEV = (() => {
   const c = document.createElement("canvas"), gl = c.getContext("webgl2");
   if (!gl) return { tier: -1, gpu: "no WebGL2" };
@@ -268,7 +271,7 @@ function autoKm() {
   const mx = TIERS[DEV.tier].maxKm; return mx ? Math.min(km, mx) : km; }
 async function loadBig(slug) {
   const B = `${BIGBASE}${slug}/`, M = await getJ(B + "meta.json"), { nx, ny, res } = M, NC = nx * ny;
-  const [G8, P8, B8, RD] = await Promise.all([getBin(B + "grids.bin.gz"), getBin(B + "pop.bin.gz"), getBin(B + "bld.bin.gz"), getJ(B + "roads.json")]);
+  const [G8, P8, B8, RD, MK] = await Promise.all([getBin(B + "grids.bin.gz"), getBin(B + "pop.bin.gz"), getBin(B + "bld.bin.gz"), getJ(B + "roads.json"), getBin(B + "mask.bin.gz").catch(() => null)]);   // mask: 1 = inside the district
   const g16 = new Uint16Array(G8.buffer, 0, NC), w16 = new Uint16Array(G8.buffer, NC * 2, NC), fl = new Uint8Array(G8.buffer, NC * 4, NC), pop = new Uint16Array(P8.buffer, 0, NC);
   const n = new Uint32Array(B8.buffer, 0, 1)[0]; let o = 4; const take = (T, k) => { const a = new T(B8.buffer.slice(o, o + k * T.BYTES_PER_ELEMENT)); o += k * T.BYTES_PER_ELEMENT; return a; };
   const cx = take(Float32Array, n), cy = take(Float32Array, n), h16 = take(Uint16Array, n), src = take(Uint8Array, n), typ = take(Uint8Array, n), ext = take(Uint8Array, n), nv = take(Uint8Array, n), dcm = take(Uint16Array, n);
@@ -325,7 +328,7 @@ async function loadBig(slug) {
     texture_source: texSrc };
   const PPL_ = { res: R, grid: [GR, GC], pop: Array.from(popW), pop_window: Math.round(popWin), pop_district: M.pop_district, vahan: M.vahan, veh: M.veh };
   const OM_ = await getJ(`data/${M.om}`).catch(() => null), IL_ = await getJ(`data/${M.il}`).catch(() => null);
-  return { D: D_, PPL: PPL_, OM: OM_, IL: IL_, BW: { slug, km, auto, S: S_, x0: ox, y0: oy, ex: EXX, ey: EXY, WX, WY, f, n: bl.length, nAll: n, file: `big:${slug}`, cellIdx, nx, ny, twin: M.twin || [], base: B } };
+  return { D: D_, PPL: PPL_, OM: OM_, IL: IL_, BW: { slug, km, auto, S: S_, x0: ox, y0: oy, ex: EXX, ey: EXY, WX, WY, f, n: bl.length, nAll: n, file: `big:${slug}`, cellIdx, nx, ny, twin: M.twin || [], base: B, mask: MK } };
 }
 const BIG = qs.get("big") && BIGI[qs.get("big")] ? qs.get("big") : null;
 let FILE, D, OM, SOI = null, BS = null, IL, PPL, C = null, BW = null;
@@ -1129,9 +1132,9 @@ ${card("assume", "&#9639;", "Building height: estimated", "Median of measured si
 ${card("model", "&#8597;", "Water at the building", "Depth grid at the footprint centre", "Water level minus the ground at the building's centre.")}
 ${card("assume", "&#8960;", "% of a 3 m storey", "Depth &divide; 3 m", "Not a count of real floors. Floor assumed at ground level: raised homes (chang ghar, plinths) have no data, so they get too much water.")}
 ${card("model", "&#9650;", "Water above roof height", "Depth &ge; building height", "Only as good as the height: trust it where the height is measured.")}
-${card("model", "&#10004;", "Safe spots", "FABDEM ground + worst radar water of the season + margin; slope &le; 4&deg;; walk time by Tobler hiking speed through the chosen day's water (blocked above 50 cm); MoHFW 2025 people; OSM roads cross rivers", "A planning aid, not an evacuation order. Our forecast (GloFAS) says when, not where: safe means dry even if water rises the margin above the worst seen. Embankments, culverts and bridges narrower than 30 m are missed; capacity = half the area at 3.5 m&sup2; a person (Sphere).")}
-${card("model", "&#127979;", "Schools and halls as safe spots", "Overture Maps places (schools, colleges, community / prayer halls, govt offices; CDLA-Permissive-2.0) matched to the nearest building footprint (height + area)", "A building counts only if its ground is the margin above the worst water, or it has an upper floor (h &ge; 6 m, floor at 3 m) the margin above it, and it can be reached on foot today. Room = usable floors &times; footprint &times; 0.7 / 3.5 m&sup2;. Floors = height / 3 m, rounded down (ASSUMED); 200 m&sup2; when no footprint matched (ASSUMED). Not an official relief-camp list: ASDMA camps are not published with locations.")}
 </div>
+
+${safeExplainHTML(card)}
 
 <h3>Everything else on the map</h3>
 <div class="grid well"><div class="th"><span>Kind</span><span>What</span><span>Source</span><span></span></div>
@@ -1157,6 +1160,7 @@ ${card("assume", "&#9998;", "Look", "Display only", "Drawing choices, not data: 
   [...A.children].forEach((c, i) => c.style.setProperty("--i", Math.min(i, 12)));
   A.querySelector(".x").onclick = () => A.classList.remove("on");
   A.querySelectorAll(".card").forEach(c => c.onclick = () => c.classList.toggle("open"));
+  mountSafeExplain(A);
   A.querySelectorAll(".chips button").forEach(b => b.onclick = () => { A.querySelectorAll(".chips button").forEach(x => x.classList.toggle("on", x === b));
     A.querySelectorAll(".card").forEach((c, i) => { const show = b.dataset.f === "all" || c.dataset.k === b.dataset.f; c.style.display = show ? "" : "none";
       c.classList.remove("pop"); if (show) { void c.offsetWidth; c.style.animationDelay = (i % 8) * 30 + "ms"; c.classList.add("pop"); } }); });
@@ -1576,7 +1580,8 @@ async function safeRun(force) {
     const P_ = PPL && PPL.pop && PPL.pop.length === GR * GC ? PPL.pop : null;
     if (!SAFE.base[m]) { const n0 = new Float32Array(GR * GC); for (let j = 0; j < n0.length; j++) n0[j] = (T4.perm0 || perm)[j] ? ground[j] : -999;   // baseline: rivers only (who has no walking route even in the dry season)
       const B0 = computeSafe({ GR, GC, RES, ground, peak, now: n0, perm: T4.perm0 || perm, pop: null, road, margin: m }); SAFE.base[m] = B0.T.map(t => t === Infinity ? 1 : 0); }
-    const S = computeSafe({ GR, GC, RES, ground, peak, now, perm, pop: P_, road, margin: m, cut0: SAFE.base[m], sh: await safeShelters() });
+    const inD = BW && BW.mask ? Uint8Array.from(BW.cellIdx, i => BW.mask[i]) : null;   // district cells: the stats count only people / shelters inside the district
+    const S = computeSafe({ GR, GC, RES, ground, peak, now, perm, pop: P_, road, margin: m, cut0: SAFE.base[m], sh: await safeShelters(), inD });
     S.routes = safeRoutes(S, GR, GC, RES, P_); S.cut = cutClusters(S, GR, GC, RES); SAFE.S = S; SAFE.key = key; safeDraw(); update();
   } finally { SAFE.busy = false; }
 }
@@ -1608,23 +1613,24 @@ function safeDraw() {
     pm.renderOrder = 8; pm.frustumCulled = false; g.add(pm);
     const nm = h => (h.name.length > 34 ? h.name.slice(0, 33) + "…" : h.name).replace(/</g, "&lt;");
     S.SH.filter(h => h.ok && h.reach).sort((a, b) => b.demand - a.demand).slice(0, 10).forEach(h => lab("sh",
-      `${nm(h)} <small>· ${h.mode === "dry" ? `${h.fb.toFixed(1)} m above worst water` : `upper floor safe (${h.wd.toFixed(1)} m worst water)`} · fits ~${h.cap.toLocaleString("en-IN")}${h.area ? "" : " (size ASSUMED)"} · ~${Math.round(h.demand).toLocaleString("en-IN")} nearest</small>`, h.x, h.y, 44));
+      `${nm(h)} <small>· ${h.fb.toFixed(1)} m above worst water · fits ~${h.cap.toLocaleString("en-IN")}${h.area ? "" : " (size ASSUMED)"} · ~${Math.round(h.demand).toLocaleString("en-IN")} nearest</small>`, h.x, h.y, 44));
     S.SH.filter(h => !h.ok).sort((a, b) => b.wd - a.wd).slice(0, 5).forEach(h => lab("shx", `${nm(h)} <small>· not safe: ${h.why}</small>`, h.x, h.y, 40));
     S.SH.filter(h => h.ok && !h.reach).slice(0, 4).forEach(h => lab("shb", `${nm(h)} <small>· safe building, ${h.why}</small>`, h.x, h.y, 40)); }
   for (const c of S.cut.slice(0, 10)) lab("cut", c.isl ? `River island <small>· ~${Math.round(c.pop).toLocaleString("en-IN")} people · boat only, even in the dry season</small>` : `Cut off by the flood <small>· ~${Math.round(c.pop).toLocaleString("en-IN")} people · boat needed</small>`, c.x, c.y, 14);
   scene.add(g);
 }
 function safeHTML() { const S = SAFE.S; if (!SAFE.on || !S) return ""; const st = S.st, f = v => Math.round(v).toLocaleString("en-IN"), P_ = st.pop || 1;
-  return `<span class="h">Safe spots (MODEL, +${$("safeM").value} m)</span><span>Safe patches</span><b>${st.patches}</b><span>&nbsp;&nbsp;room for</span><b>${f(st.cap)}</b>` +
+  return `<span class="h">Safe spots (MODEL, +${$("safeM").value} m) &middot; <a href="safe.html" style="color:#7fd3ff">all Assam</a></span><span>Safe patches</span><b>${st.patches}</b><span>&nbsp;&nbsp;room for</span><b>${f(st.cap)}</b>` +
     `<span>People in view</span><b>${f(st.pop)}</b><span>&nbsp;&nbsp;walk &le; 15 min</span><b>${Math.round(st.in15 / P_ * 100)}%</b><span>&nbsp;&nbsp;15-30 min</span><b>${Math.round(st.in30 / P_ * 100)}%</b>` +
     `<span>&nbsp;&nbsp;30-60 min</span><b>${Math.round(st.in60 / P_ * 100)}%</b><span>&nbsp;&nbsp;&gt; 60 min</span><b>${Math.round(st.over60 / P_ * 100)}%</b><span>&nbsp;&nbsp;cut off by the flood</span><b style="color:#ff6b6b">${f(st.cutFlood)}</b><span>&nbsp;&nbsp;river islands (boat only)</span><b style="color:#ffb27a">${f(st.island)}</b>` +
-    (st.sh ? `<span>Schools / halls checked</span><b>${st.sh}</b><span>&nbsp;&nbsp;pass the safe test</span><b style="color:#3dff9a">${st.shOk}</b><span>&nbsp;&nbsp;&nbsp;&nbsp;of them upper floor only</span><b>${st.shUpper}</b>` +
+    (st.sh ? `<span>Schools / halls checked</span><b>${st.sh}</b><span>&nbsp;&nbsp;pass the safe test</span><b style="color:#3dff9a">${st.shOk}</b>` +
       `<span>&nbsp;&nbsp;reachable on foot today</span><b>${st.shReach}</b><span>&nbsp;&nbsp;room inside them</span><b>${f(st.shCap)}</b><span>&nbsp;&nbsp;people nearest one</span><b>${f(st.shDemand)}</b>` : ""); }
 $("tSafe").onchange = e => { SAFE.on = e.target.checked; if (SAFE.on) safeRun(true); else { safeClear(); update(); } };
 $("safeM").onchange = () => SAFE.on && safeRun(true);
 window.__safe = () => SAFE.S && { st: SAFE.S.st, top: SAFE.S.P.slice().sort((a, b) => b.demand - a.demand).slice(0, 5).map(p => ({ x: Math.round(p.x), y: Math.round(p.y), cap: p.cap, demand: Math.round(p.demand), fb: +p.fb.toFixed(2) })), cut: SAFE.S.cut.slice(0, 5), sh: SAFE.S.SH.map(h => ({ x: Math.round(h.x), y: Math.round(h.y), src: h.src, name: h.name, cat: h.cat, ok: h.ok, mode: h.mode, reach: h.reach, cap: h.cap, wd: +h.wd.toFixed(2), fb: +h.fb.toFixed(2), fl: h.fl, area: Math.round(h.area), why: h.why, demand: Math.round(h.demand || 0) })) };
 window.__safeSh = async () => ({ sw: D.lonlat_sw, latc: D.latc, X: SIZE_X, Y: SIZE_Y, n: (await safeShelters()).length }); window.__safeHTML = safeHTML; window.__safeTick = () => { if (SAFE.on && !SAFE.busy) setTimeout(safeRun, 0); };   // update() runs before this block exists: reach it through window
 window.__safeOn = (m = 1) => { $("safeM").value = String(m); $("tSafe").checked = true; SAFE.on = true; return safeRun(true); };
+if (qs.has("safe")) setTimeout(() => window.__safeOn(+qs.get("safe") || 1), 2500);   // index.html?big=<slug>&s=0&safe=1 opens with safe spots on
 
 // ================= scenic drone tour (display): a cinematic flight over the places the data says matter most =================
 // Stops are picked from this window's data, never by hand: the blocks with most flooded buildings (MODEL depth), the densest built-up

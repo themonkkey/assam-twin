@@ -281,6 +281,22 @@
    "label": "Jorhat: busiest town block (3 km)"
   },
   {
+   "file": "kamrup_2022-06-18_village",
+   "slug": "kamrup",
+   "district": "Kamrup",
+   "date": "2022-06-18",
+   "kind": "village",
+   "label": "Kamrup: flooded village block (3 km)"
+  },
+  {
+   "file": "kamrup_2022-06-18_town",
+   "slug": "kamrup",
+   "district": "Kamrup",
+   "date": "2022-06-18",
+   "kind": "town",
+   "label": "Kamrup: busiest town block (3 km)"
+  },
+  {
    "file": "kamrup-metropolitan_2022-06-30_village",
    "slug": "kamrup-metropolitan",
    "district": "Kamrup Metropolitan",
@@ -295,6 +311,22 @@
    "date": "2022-06-30",
    "kind": "town",
    "label": "Kamrup Metropolitan: busiest town block (3 km)"
+  },
+  {
+   "file": "karbi-anglong-east_2022-06-23_village",
+   "slug": "karbi-anglong-east",
+   "district": "Karbi Anglong East",
+   "date": "2022-06-23",
+   "kind": "village",
+   "label": "Karbi Anglong East: flooded village block (3 km)"
+  },
+  {
+   "file": "karbi-anglong-east_2022-06-23_town",
+   "slug": "karbi-anglong-east",
+   "district": "Karbi Anglong East",
+   "date": "2022-06-23",
+   "kind": "town",
+   "label": "Karbi Anglong East: busiest town block (3 km)"
   },
   {
    "file": "karbi-anglong-west_2022-06-18_village",

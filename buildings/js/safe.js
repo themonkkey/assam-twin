@@ -20,7 +20,7 @@ export function chamfer(GR, GC, seed, val) {          // nearest-seed distance (
 }
 
 export function computeSafe(o) {
-  const { GR, GC, RES, ground, peak, now, perm, pop, road, cut0 = null, margin = 1, slopeMax = 4, bankBuf = 60, minCells = 3, sh = [] } = o, n = GR * GC;
+  const { GR, GC, RES, ground, peak, now, perm, pop, road, cut0 = null, margin = 1, slopeMax = 4, bankBuf = 60, minCells = 3, sh = [], inD = null } = o, n = GR * GC;
   const t0 = performance.now();
   // 1. freeboard above the nearest worst-case water
   const wet = new Uint8Array(n); for (let j = 0; j < n; j++) wet[j] = peak[j] > -900 && (perm[j] || peak[j] > ground[j] + .05) ? 1 : 0;
@@ -49,17 +49,16 @@ export function computeSafe(o) {
   const T = new Float32Array(n).fill(Infinity), via = new Int32Array(n).fill(-1), par = new Int32Array(n).fill(-1);
   const wade = new Float32Array(n); for (let j = 0; j < n; j++) { const d = now[j] > -900 ? now[j] - ground[j] : 0;   // roads cross rivers and ponds (bridges, causeways, embankments: not visible at 30 m)
     wade[j] = perm[j] && now[j] > -900 && d <= .05 ? (road && road[j] ? 1 : 0) : d > .5 ? 0 : d > .3 ? .25 : d > .1 ? .5 : 1; }
-  // 2b. shelters (schools, colleges, halls, offices): SAFE if (a) the site ground is >= margin above the worst water, or (b) the building
-  //     has an upper floor (h >= 6 m) whose floor (3 m) is >= margin above the worst water at the site; AND on the chosen day the site
-  //     can be reached on foot (site water <= 0.5 m). Room = usable floors x footprint x 0.7 (rooms, not walls / stairs) / 3.5 m2 per person
+  // 2b. shelters (schools, colleges, halls, offices): SAFE only if the site ground is >= margin above the worst water (a dry site people can
+  //     walk in and out of, and supplies can reach), AND on the chosen day it can be reached on foot. An upper floor in flood water does
+  //     NOT count: people there are trapped. Room = floors x footprint x 0.7 (rooms, not walls / stairs) / 3.5 m2 per person
   const SH = [];
   for (const s of sh) { const c = Math.floor(s.x / RES), r = Math.floor(s.y / RES); if (c < 0 || r < 0 || c >= GC || r >= GR) continue; const j = r * GC + c;
     const fl = Math.max(1, Math.floor((s.h || 0) / 3)), area = s.area || 200, wd = Math.max(0, -F[j]), dNow = now[j] > -900 ? Math.max(0, now[j] - ground[j]) : 0;
     let mode = "", use = 0, why = "";
     if (perm[j] && wd > 0) why = "sits in river / permanent water";
     else if (F[j] >= margin) { mode = "dry"; use = fl; }
-    else if (fl >= 2 && 3 - wd >= margin) { mode = "upper"; use = fl - 1; }
-    else why = F[j] >= 0 ? `ground only ${F[j].toFixed(1)} m above the worst water (needs ${margin} m), single storey` : fl >= 2 ? `worst water ${wd.toFixed(1)} m deep at the site, upper floor not ${margin} m clear` : `worst water ${wd.toFixed(1)} m deep at the site, single storey`;
+    else why = F[j] >= 0 ? `ground only ${F[j].toFixed(1)} m above the worst water (needs ${margin} m)` : `in the worst water (${wd.toFixed(1)} m deep): people would be trapped`;
     const reach = !why && wade[j] > 0, cap = mode ? Math.floor(use * area * .7 / 3.5) : 0;
     SH.push({ ...s, cell: j, fl, wd, dNow, mode, why: why || (!reach ? `water ${dNow.toFixed(1)} m around it today: boat access only` : ""), ok: !!mode, reach, cap, fb: F[j] }); }
   const H = new Float64Array(n * 2 + 8), HI = new Int32Array(n * 2 + 8); let hn = 0;        // binary heap (time, cell), lazy deletion
@@ -77,12 +76,13 @@ export function computeSafe(o) {
     const { src } = chamfer(GR, GC, land, id);   // nearest land cell for every cell
     for (let j = 0; j < n; j++) { const r = (j / GC) | 0, c = j % GC, pp = pop[(GR - 1 - r) * GC + c]; if (pp > 0) popL[perm[j] && src[j] >= 0 ? src[j] : j] += pp; } }
   const st = { pop: 0, in15: 0, in30: 0, in60: 0, over60: 0, cut: 0, cutDeep: 0, island: 0, cutFlood: 0, patches: P.length, cap: 0, shCap: 0, shDemand: 0, ms: 0 }, cutCells = [];
-  for (let j = 0; j < n; j++) { const pp = popL[j]; if (!(pp > 0)) continue; st.pop += pp;
+  for (let j = 0; j < n; j++) { const pp = popL[j]; if (!(pp > 0)) continue; if (inD && !inD[j]) { if (T[j] < Infinity) P[via[j]].demand += pp; continue; } st.pop += pp;   // outside the district: still uses the spots, not counted
     const t = T[j]; if (t === Infinity) { const isl = cut0 ? cut0[j] : 0; st.cut += pp; if (isl) st.island += pp; else st.cutFlood += pp; if (!wade[j]) st.cutDeep += pp; cutCells.push([j, pp, isl]); continue; }   // island = no walking route even with only the rivers (char / chapori)
     P[via[j]].demand += pp; if (t <= 15) st.in15 += pp; else if (t <= 30) st.in30 += pp; else if (t <= 60) st.in60 += pp; else st.over60 += pp; }
   for (const p of P) { st.cap += p.cap; if (p.kind === "shelter") { p.sh.demand = p.demand; st.shCap += p.cap; st.shDemand += p.demand; } }
-  st.patches = P.filter(p => p.kind !== "shelter").length; st.sh = SH.length; st.shOk = SH.filter(h => h.ok).length; st.shReach = SH.filter(h => h.ok && h.reach).length;
-  st.shUpper = SH.filter(h => h.mode === "upper").length; st.ms = Math.round(performance.now() - t0);
+  const SD = inD ? SH.filter(h => inD[h.cell]) : SH; st.shCap = 0; st.shDemand = 0; for (const h of SD) if (h.ok && h.reach) { st.shCap += h.cap; st.shDemand += h.demand || 0; }
+  st.patches = P.filter(p => p.kind !== "shelter").length; st.sh = SD.length; st.shOk = SD.filter(h => h.ok).length; st.shReach = SD.filter(h => h.ok && h.reach).length;
+  st.ms = Math.round(performance.now() - t0);
   return { P, T, via, par, pid, F, slope, wade, cutCells, st, popL, SH };
 }
 
