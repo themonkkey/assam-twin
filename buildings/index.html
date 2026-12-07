@@ -144,7 +144,7 @@ body.tour #tourHint { display: block; }
 #tl4 { position: fixed; left: 352px; right: 300px; bottom: 64px; z-index: 5; background: rgba(20,24,30,.82); backdrop-filter: blur(6px);
   border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 8px 12px 6px; color: #e8eaed; font: 12px system-ui; }
 #tl4 .row { display: flex; align-items: center; gap: 10px; } #tl4 button { background: #ff8a3d; color: #111; border: 0; border-radius: 50%; width: 30px; height: 30px; font-size: 13px; cursor: pointer; flex: none; }
-#tl4 .day { font: 700 15px system-ui; min-width: 92px; } #tl4 .st { opacity: .85; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#tl4 .day { font: 700 18px system-ui; min-width: 108px; letter-spacing: .2px; } #tl4 .bw { font: 600 12px system-ui; color: #ffb27a; white-space: nowrap; flex: none; } #tl4 .st { opacity: .85; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #tl4 .trk { position: relative; height: 46px; margin-top: 4px; cursor: pointer; } #tl4 svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 #tl4 .lg { display: flex; gap: 12px; opacity: .7; font-size: 11px; margin-top: 2px; } #tl4 .lg i { display: inline-block; width: 10px; height: 3px; vertical-align: middle; margin-right: 4px; }
 @media (max-width: 1100px) { #tl4 { left: 8px; right: 8px; } }
@@ -218,7 +218,7 @@ import { buildAgents, agentMaterial } from "./js/agents.js";
 import { trainTypes, RAKES } from "./js/trains.js";
 
 const qs = new URLSearchParams(location.search);
-const CINE = qs.has("cine"), FIXED = qs.has("fixed"), CINE_STEPS = [];   // cinema mode (display only: teaser footage); fixed = frame-stepped render via window.__frame(n)
+const CINE = qs.has("cine"), FIXED = qs.has("fixed"), CINE_STEPS = [], SHORE = true;   // SHORE: soft water edge for every view (display)   // cinema mode (display only: teaser footage); fixed = frame-stepped render via window.__frame(n)
 if (CINE && FIXED) { let s = 0x2f6e2b1 ^ (+qs.get("seed") || 0); Math.random = () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }   // cine + fixed only: seeded random (mulberry32), so traffic, people and weather repeat run to run
 // ---- device profile (display only, the data never changes): GPU, memory, cores and phone/desktop pick a quality tier for this
 // computer; a live governor (stepPerf) steps down when frames drop and back up when there is headroom. ?q=low|medium|high|ultra forces one.
@@ -462,11 +462,11 @@ const FX = new Float32Array(GR * GC), FY = new Float32Array(GR * GC);
 const waterMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.0, transparent: true, depthWrite: false });
 waterMat.onBeforeCompile = s => {
   Object.assign(s.uniforms, U);
-  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aDepth; attribute vec2 aFlow; varying float vDepth; varying vec3 vW; varying vec2 vFlow;" + (CINE ? " attribute float aGnd; varying float vGnd;" : ""))
-    .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvDepth = aDepth; vFlow = aFlow; vW = (modelMatrix * vec4(transformed, 1.0)).xyz;" + (CINE ? " vGnd = aGnd;" : ""));
+  s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nattribute float aDepth; attribute vec2 aFlow; varying float vDepth; varying vec3 vW; varying vec2 vFlow;" + (SHORE ? " attribute float aGnd; varying float vGnd;" : ""))
+    .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\nvDepth = aDepth; vFlow = aFlow; vW = (modelMatrix * vec4(transformed, 1.0)).xyz;" + (SHORE ? " vGnd = aGnd;" : ""));
   s.fragmentShader = s.fragmentShader.replace("#include <common>", `#include <common>
 uniform float uTime, uNight, uDepthMap; uniform vec3 uSky; varying float vDepth; varying vec3 vW; varying vec2 vFlow;
-uniform sampler2D uObs; uniform vec2 uSize; uniform vec4 uDrone;${CINE ? " uniform float uV; varying float vGnd;" : ""}
+uniform sampler2D uObs; uniform vec2 uSize; uniform vec4 uDrone;${SHORE ? " uniform float uV; varying float vGnd;" : ""}
 ${NOISE}
 ${CLOUD}
 float fh(vec2 q) { return vnoise(q * .55) * .6 + vnoise(q * 1.9) * .4; }
@@ -477,7 +477,7 @@ vec3 shallow = ${CINE ? "vec3(0.13, 0.10, 0.065), deep = vec3(0.06, 0.045, 0.03)
 vec3 wc = mix(shallow, deep, dd);
 float fr = pow(1.0 - clamp(normalize(cameraPosition - vW).y, 0.0, 1.0), 5.0);
 diffuseColor.rgb = mix(wc, uSky, fr * ${CINE ? "0.22" : "0.35"});
-diffuseColor.a = ${CINE ? "smoothstep(0.0, .15, (vW.y - vGnd) / uV - .1 + (vnoise(vW.xz * .04) - .5) * .2)" : "smoothstep(0.0, 0.06, vDepth)"} * mix(0.86, 0.97, dd);   // cine: fade on the true water-over-ground depth, ragged shoreline
+diffuseColor.a = ${SHORE ? "smoothstep(0.0, .15, (vW.y - vGnd) / uV - .1 + (vnoise(vW.xz * .04) - .5) * .2)" : "smoothstep(0.0, 0.06, vDepth)"} * mix(0.86, 0.97, dd);   // cine: fade on the true water-over-ground depth, ragged shoreline
 // flow map: two noise layers slide along the flow, cross-faded so they never stretch
 vec2 fl = vFlow; float spd = length(fl); vec2 fdir = fl / max(spd, 1e-4);
 float ph0 = fract(uTime * .16), ph1 = fract(uTime * .16 + .5), fw = abs(1.0 - 2.0 * ph0);
@@ -516,7 +516,7 @@ normal = normalize((viewMatrix * vec4(nW, 0.0)).xyz);`)
 };
 // cine only (display): the water sheet is carried flat 2 cells past the radar edge (highest neighbouring wet level) so the terrain clips it
 // along the ground contour instead of a 30 m cell staircase; the shader fades it on the true water-over-ground depth (aGnd = ground height)
-const WG = CINE ? new Float32Array(GR * GC) : null, SHM = CINE ? new Uint8Array(GR * GC) : null; if (CINE) waterGeo.setAttribute("aGnd", new THREE.BufferAttribute(WG, 1));
+const WG = SHORE ? new Float32Array(GR * GC) : null, SHM = SHORE ? new Uint8Array(GR * GC) : null; if (SHORE) waterGeo.setAttribute("aGnd", new THREE.BufferAttribute(WG, 1));
 function cineShore() { const Y = waterGeo.attributes.position.array, V = U.uV.value;
   for (let r = 0; r < GR; r++) for (let c = 0; c < GC; c++) { const vi = r * GC + c, gi = (GR - 1 - r) * GC + c; WG[vi] = (ground[gi] - Z0) * V; SHM[vi] = perm[gi] || level[gi] + delta - ground[gi] > 0 ? 1 : 0; }
   for (let p = 1; p <= 2; p++) for (let r = 0; r < GR; r++) for (let c = 0; c < GC; c++) { const vi = r * GC + c; if (SHM[vi]) continue; let m = -1e9;
@@ -1003,7 +1003,7 @@ function update() {
     const vi = r * GC + c, gi = (GR - 1 - r) * GC + c, wl = level[gi] + delta, d = perm[gi] ? Math.max(wl - ground[gi], 1) : wl - ground[gi];
     wp.setY(vi, d > 0 ? (wl - Z0) * V + 0.15 : (ground[gi] - Z0) * V - 0.5); wd.setX(vi, Math.max(d, 0));
   }
-  if (CINE) cineShore(); wp.needsUpdate = wd.needsUpdate = true; waterGeo.computeVertexNormals();
+  if (SHORE) cineShore(); wp.needsUpdate = wd.needsUpdate = true; waterGeo.computeVertexNormals();
   const info = bmesh.geometry.attributes.aInfo, imp = bmesh.geometry.attributes.aImp, cnt = CLASSES.map(() => 0), c = new THREE.Color();
   blds.forEach((b, i) => {
     const wl = sample(level, b.cx, b.cy) + delta, d = Math.max(0, wl - b.base); b.depth = d; const k = klass(d, b.h); cnt[k]++;
@@ -1027,7 +1027,7 @@ function update() {
   for (const l of labels) if (l.poi) { const p = l.poi, d = Math.max(0, sample(level, p.x, p.y) + delta - sample(ground, p.x, p.y)); l.el.classList.toggle("wet", d > 0.05);
     l.el.title = `${(POIS[p.c] || [, , p.c])[2]} (OpenStreetMap) · water ${d.toFixed(2)} m (MODEL)`; if (d > 0.05) wetF.push([p, d]); }
   const nF = labels.filter(l => l.poi && !MINOR.has(l.poi.c)).length;
-  const wet = blds.length - cnt[0], band = [0, 0, 0, 0, 0];
+  const wet = blds.length - cnt[0], band = [0, 0, 0, 0, 0]; if ($("tlB")) $("tlB").textContent = `${wet.toLocaleString("en-IN")} buildings with water`;
   for (let i = 0; i < GR * GC; i++) { if (perm[i]) continue; const d = level[i] + delta - ground[i]; if (d > 0.05) band[d < .5 ? 0 : d < 1 ? 1 : d < 2 ? 2 : d < 3 ? 3 : 4] += RES * RES / 1e6; }
   $("stats").innerHTML = `<span class="h">Flood depth (MODEL, 30 m)</span>` + DBANDS.map((b, i) => `<span>&nbsp;&nbsp;${b[0]}</span><b>${band[i].toFixed(2)} km&sup2;</b>`).join("") +
     `<span>&nbsp;&nbsp;River / permanent water</span><b>${(perm.reduce((a, b) => a + b, 0) * RES * RES / 1e6).toFixed(2)} km&sup2;</b>` +
@@ -1435,15 +1435,18 @@ async function init4D() {
   const ser = ILD?.districts?.[BW.slug] || [], L = LEAD?.lead?.[BW.slug]?.[0];
   const onset = ser.findIndex(v => v >= 100), warn = onset >= 0 && L != null && L >= 1 ? onset - Math.min(L, 14) : -1;
   Object.assign(T4, { on: true, nd, iso, dayOf, ser, onset, warn, L, passes: BW.twin.map(t => ({ ...t, k: dayOf(t.date) })) });
+  T4.rain = IL?.days ? Array.from({ length: nd }, (_, k) => { const i = IL.days.indexOf(iso(k)); if (i < 0) return null; let w = 0, t = 0;   // daily rain, ILDAS forcing (MODEL), window-share weighted
+    for (const c of IL.cells) { const v = c.series.rain?.[i]; if (v == null) continue; const s_ = c.window_share_of_cell || 1; w += s_; t += v * s_; } return w ? t / w : null; }) : null;
   const W = 1000, H = 46, X = k => k / (nd - 1) * W, mx = Math.max(150, ...ser);
   const curve = ser.length ? `<path d="M${ser.map((v, k) => `${X(k).toFixed(1)},${(H - 4 - v / mx * (H - 10)).toFixed(1)}`).join("L")}" fill="none" stroke="#7fc4ff" stroke-width="2" vector-effect="non-scaling-stroke"/>` : "";
   const months = [["May", 0], ["Jun", 31], ["Jul", 61], ["Aug", 92], ["Sep", 123]].filter(([, k]) => k < nd).map(([m, k]) => `<line x1="${X(k)}" x2="${X(k)}" y1="0" y2="${H}" stroke="#ffffff22"/><text x="${X(k) + 4}" y="11" fill="#ffffff88" font-size="10">${m}</text>`).join("");
   const wr = warn >= 0 ? `<rect x="${X(warn)}" width="${X(onset) - X(warn)}" y="0" height="${H}" fill="#ff8a3d33"/><line x1="${X(warn)}" x2="${X(warn)}" y1="0" y2="${H}" stroke="#ff8a3d" stroke-width="2" vector-effect="non-scaling-stroke"/>` : "";
   const on = onset >= 0 ? `<line x1="${X(onset)}" x2="${X(onset)}" y1="0" y2="${H}" stroke="#ff5d5d" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>` : "";
   const ps = T4.passes.map(p => `<circle cx="${X(p.k)}" cy="${H - 5}" r="3.2" fill="#fff"/>`).join("");
-  document.body.insertAdjacentHTML("beforeend", `<div id="tl4"><div class="row"><button id="tlPlay" title="Play the monsoon (space)">&#9654;</button><span class="day" id="tlDay"></span><span class="st" id="tlSt"></span></div>
-    <div class="trk" id="tlTrk"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${months}${wr}${on}${curve}${ps}<line id="tlCur" x1="0" x2="0" y1="0" y2="${H}" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>
-    <div class="lg"><span><i style="background:#7fc4ff"></i>district flooded share, ILDAS daily (MODEL)</span><span><i style="background:#fff;height:6px;width:6px;border-radius:50%"></i>Sentinel-1 radar pass</span>${warn >= 0 ? `<span><i style="background:#ff8a3d"></i>forecast warning, ${Math.min(L, 14)} days ahead (GloFAS skill 2003-2022)</span>` : ""}${onset >= 0 ? `<span><i style="background:#ff5d5d"></i>flood onset (10%)</span>` : ""}</div></div>`);
+  const rb = T4.rain ? T4.rain.map((mm, k) => mm > 2.5 ? `<rect x="${(X(k) - 1.6).toFixed(1)}" width="3.2" y="0" height="${(Math.min(1, mm / 150) * (H - 16)).toFixed(1)}" fill="${mm >= 64.5 ? "#8fb7ff" : "#8fb7ff88"}"/>` : "").join("") : "";   // rain hangs from the top, flood rises from the bottom
+  document.body.insertAdjacentHTML("beforeend", `<div id="tl4"><div class="row"><button id="tlPlay" title="Play the monsoon (space)">&#9654;</button><span class="day" id="tlDay"></span><span class="st" id="tlSt"></span><span class="bw" id="tlB"></span></div>
+    <div class="trk" id="tlTrk"><svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none">${months}${wr}${on}${rb}${curve}${ps}<line id="tlCur" x1="0" x2="0" y1="0" y2="${H}" stroke="#fff" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>
+    <div class="lg">${rb ? `<span><i style="background:#8fb7ff;height:8px;width:3px"></i>daily rain (ILDAS forcing, MODEL)</span>` : ""}<span><i style="background:#7fc4ff"></i>district flooded share, ILDAS daily (MODEL)</span><span><i style="background:#fff;height:6px;width:6px;border-radius:50%"></i>Sentinel-1 radar pass</span>${warn >= 0 ? `<span><i style="background:#ff8a3d"></i>forecast warning, ${Math.min(L, 14)} days ahead (GloFAS skill 2003-2022)</span>` : ""}${onset >= 0 ? `<span><i style="background:#ff5d5d"></i>flood onset (10%)</span>` : ""}</div></div>`);
   const seek = e => { const r = $("tlTrk").getBoundingClientRect(); setDay(Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (nd - 1))); };
   let drag = false; $("tlTrk").addEventListener("pointerdown", e => { drag = true; T4.play = false; $("tlPlay").innerHTML = "&#9654;"; seek(e); });
   addEventListener("pointermove", e => drag && seek(e)); addEventListener("pointerup", () => drag = false);
@@ -1461,15 +1464,18 @@ async function setDay(k) {
   $("tlDay").textContent = fmt(day) + " 2022"; $("tlCur").setAttribute("x1", k / (T4.nd - 1) * 1000); $("tlCur").setAttribute("x2", k / (T4.nd - 1) * 1000);
   const sh = T4.ser[k], phase = T4.warn >= 0 && k >= T4.warn && k < T4.onset ? ` · <b style="color:#ff8a3d">warning window: flood in ${T4.onset - k} days</b>` : "";
   const st = (pv ? `radar ${fmt(pv.date)}${k - pv.k ? ` (${k - pv.k} days old)` : " (today)"}` : "before the first radar pass: rivers only") + (sh != null ? ` · district ${(sh / 10).toFixed(1)}% flooded (ILDAS)` : "") + phase;
-  $("tlSt").innerHTML = st; $("title").innerHTML = `${D.name}, ${day}<span class="tag">MODEL</span>`;
+  const mm = T4.rain?.[k], rc = mm != null ? IMD.find(c => mm < c[0]) : null;
+  try { if (rc && !WX.man) { WX.tgt = rc[2]; $("tRain").checked = rc[2] > 0; $("rainInfo").textContent = `· ${mm.toFixed(mm < 10 ? 1 : 0)} mm ${rc[1]}`; } } catch (e) {}   // the sky follows the day's rain unless the user set it
+  const rs = rc ? ` · rain <b style="color:#8fb7ff">${mm.toFixed(0)} mm</b>` : "";
+  $("tlSt").innerHTML = st.replace(/^([^·]*)/, `$1${rs} `); $("title").innerHTML = `${D.name}, ${day}<span class="tag">MODEL</span>`;
   // composite: each cell takes the newest pass (up to 12 days back) that actually saw it; some passes clip only a sliver of the district
   const use = T4.passes.filter(p => p.k <= k && k - p.k <= 12).reverse(); let cov = 0;
   const nu = []; for (const p of use) { nu.push(p); cov = 1 - (1 - cov) * (1 - p.seen); if (cov > .985) break; }
-  if (pv && nu.length > 1) $("tlSt").innerHTML = st.replace(/^radar [^·]*/, `radar ${fmt(pv.date)}${pv.seen < .9 ? ` (saw ${Math.round(pv.seen * 100)}%)` : ""}, filled from ${nu.slice(1).map(p => fmt(p.date)).join(", ")} `);
+  if (pv && nu.length > 1) $("tlSt").innerHTML = (st.replace(/^([^·]*)/, `$1${rs} `)).replace(/^radar [^·]*/, `radar ${fmt(pv.date)}${pv.seen < .9 ? ` (saw ${Math.round(pv.seen * 100)}%)` : ""}, filled from ${nu.slice(1).map(p => fmt(p.date)).join(", ")} `);
   const key = nu.map(p => p.date).join() || "none"; if (key === T4.cur) return; T4.cur = key;
   const grids = await Promise.all(nu.map(p => passGrid(p.date))); if (T4.day !== k) return;
   const n = GR * GC, ci = BW.cellIdx, wet = new Uint8Array(n), tw = grids.length ? 1 : 0;
-  const TWS = CINE && T4.ready ? +(window.__cineTween ?? 2.5) : 0, old = TWS > 0 ? Float32Array.from(level) : null;   // cine: tween from what is on screen now
+  const TWS = !T4.ready ? 0 : CINE ? +(window.__cineTween ?? 2.5) : T4.play ? (TOUR.on ? 1 : .42) : .9, old = TWS > 0 ? Float32Array.from(level) : null;   // cine: tween from what is on screen now
   for (let j = 0; j < n; j++) { let v = 0; for (const g of grids) { v = g[ci[j]]; if (v) break; } perm[j] = v === 2 || (!tw && T4.perm0[j]) ? 1 : 0;
     level[j] = v >= 3 ? ground[j] + (v - 3) * .05 : perm[j] ? ground[j] : -999; wet[j] = v >= 3 ? 1 : 0; }
   const reach = Math.ceil(300 / RES); if (reach >= 1) {                            // carry the level 300 m into villages: nearest wet cell's level (chamfer, 2 passes)
@@ -1507,14 +1513,14 @@ function stepTw(dt) {
   for (let j = 0, n = A.length; j < n; j++) { if (A[j] <= -900 && B[j] <= -900) { level[j] = -999; continue; }
     if (W[j] > 0) { const g = Math.min(1, Math.max(0, (f - W[j]) / (1 - W[j]))), k = g * (2 - g); level[j] = Math.max(A[j], B[j] - (1 - k) * Math.max(H, B[j] - A[j])); continue; }
     level[j] = A[j] + (B[j] - A[j]) * e; }
-  if (f >= 1) { level.set(w.END); T4.tw = null; update(); renderer.shadowMap.needsUpdate = true; } else updW();
+  if (f >= 1) { level.set(w.END); T4.tw = null; update(); renderer.shadowMap.needsUpdate = true; } else updW(blds.length < 40000 || (w.n = (w.n || 0) + 1) % 3 === 0);   // huge windows: buildings every 3rd frame, water every frame
 }
-function updW() {   // light per-frame path while the water moves: water vertices + building wet lines and colours only (stats, roads, labels at the end)
+function updW(withB = true) {   // light per-frame path while the water moves: water vertices + building wet lines and colours only (stats, roads, labels at the end)
   const V = U.uV.value, wp = waterGeo.attributes.position, wd = waterGeo.attributes.aDepth;
   for (let r = 0; r < GR; r++) for (let c = 0; c < GC; c++) {
     const vi = r * GC + c, gi = (GR - 1 - r) * GC + c, wl = level[gi] + delta, d = perm[gi] ? Math.max(wl - ground[gi], 1) : wl - ground[gi];
     wp.setY(vi, d > 0 ? (wl - Z0) * V + 0.15 : (ground[gi] - Z0) * V - 0.5); wd.setX(vi, Math.max(d, 0)); }
-  if (CINE) cineShore(); wp.needsUpdate = wd.needsUpdate = true; waterGeo.computeVertexNormals();
+  if (SHORE) cineShore(); wp.needsUpdate = wd.needsUpdate = true; waterGeo.computeVertexNormals(); if (!withB) return;
   const info = bmesh.geometry.attributes.aInfo, imp = bmesh.geometry.attributes.aImp, ia = info.array, im = imp.array, c = new THREE.Color();
   blds.forEach((b, i) => { const wl = sample(level, b.cx, b.cy) + delta, d = Math.max(0, wl - b.base); b.depth = d; c.setHex(CLASSES[klass(d, b.h)].col); const [s, n] = ranges[i], v = d > 0.05 ? wl : -999;
     for (let j = s; j < s + n; j++) { ia[j * 4 + 3] = v; im[j * 3] = c.r; im[j * 3 + 1] = c.g; im[j * 3 + 2] = c.b; } });
@@ -1870,7 +1876,7 @@ $("tSnd").onchange = e => { if (e.target.checked && WX.tgt > 0) startSound(); };
 const FL = { t: 8 + Math.random() * 10, f: 0 };
 const WX = { rain: 0, tgt: 0, wet: 0 };
 
-$("tRain").onchange = e => { WX.tgt = e.target.checked ? RMAX : 0; if (e.target.checked && SND.on()) startSound(); };
+$("tRain").onchange = e => { WX.man = 1; WX.tgt = e.target.checked ? RMAX : 0; if (e.target.checked && SND.on()) startSound(); };
 if (RAINMM != null && RAINMM >= 15.6) { $("tRain").checked = true; WX.tgt = RMAX; }   // moderate or heavier that day: start raining
 const _fog = new THREE.Color(), _wet = new THREE.Color(0x8b939a);
 function stepWeather(dt) {
