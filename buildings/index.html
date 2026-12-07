@@ -1664,13 +1664,13 @@ async function powRun(force) {
   POW.st = { mode, pAll, pRisk, pDark, pKept, n: B.length };
   const V = U.uV.value, zAt = (x, y) => (sample(ground, x, y) - Z0) * V, g = POW.g = new THREE.Group(), w = J.deg * kx, h = J.deg * 110574;
   const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
-  const im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .5, depthWrite: false }), Math.max(1, B.length));
+  const im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .5, depthWrite: false, depthTest: false }), Math.max(1, B.length));   // map overlay: drawn on top, no z-fighting with uneven ground
   const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(w * .94, 1, h * .94), col = new THREE.Color();
   const cLo = new THREE.Color(0xffe08a), cHi = new THREE.Color(0xff3b1f), cOk = new THREE.Color(0x58b8ff), cMid = new THREE.Color(0x9a9a9a);
   B.forEach((b, i) => { const pr = (b.k / J.W) | 0, pc = b.k % J.W, x = (J.lon_w + (pc + .5) * J.deg - lo0) * kx, y = (J.lat_n - (pr + .5) * J.deg - la0) * 110574;
     b.x = x; b.y = y; _p.set(x, zAt(x, y) + 3, SIZE_Y - y); im.setMatrixAt(i, _m.compose(_p, _q, _s));
     im.setColorAt(i, mode === "risk" ? col.copy(cLo).lerp(cHi, Math.min(1, b.v / 10)) : b.v >= 0 ? col.copy(cMid).lerp(cHi, Math.min(1, b.v / 40)) : col.copy(cMid).lerp(cOk, Math.min(1, -b.v / 40))); });
-  im.count = B.length; im.renderOrder = 4; im.frustumCulled = false; g.add(im);
+  im.count = B.length; im.renderOrder = 20; im.frustumCulled = false; g.add(im);
   const lab = (cls, html, x, y) => { const el = document.createElement("div"); el.className = "powL " + cls; el.innerHTML = html; const o = new CSS2DObject(el); o.position.set(x, zAt(x, y) + 30, SIZE_Y - y); g.add(o); };
   const f = v => Math.round(v).toLocaleString("en-IN");
   if (mode === "risk") B.slice().sort((a, b) => b.v * b.pop - a.v * a.pop).slice(0, 8).forEach(b => lab(b.v >= 8 ? "dk" : "", `Power-cut risk +${b.v.toFixed(1)} pts <small>· ${f(b.pop)} people · ${Math.round(b.fs * 100)}% in water${b.de ? ` · ${b.de.toFixed(1)} m` : ""}</small>`, b.x, b.y));
@@ -2129,6 +2129,8 @@ function frame() {
   const raw = FIXED ? 1 / 30 : clock.getDelta(), dt = Math.min(raw, .1); TT += dt; if (!FIXED) stepPerf(raw); lodTick(); step4D(dt); if (T4.tw) stepTw(dt); U.uTime.value = TT; if (TOUR.on) stepTour(dt); else if (!window.__cineCamOn) { drone(dt); controls.update(); } stepTod(dt); stepWeather(dt); stepFloat(dt, TT); stepTraffic(dt); stepTrains(dt);
   for (const f of CINE_STEPS) f(dt, TT);
   sunSprite.position.copy(camera.position).addScaledVector(sunDir, 9000); if (!window.__cineCamOn) droneShake(TT);
+  { const nr = Math.min(400, Math.max(2, camera.position.y * .04));   // near plane follows height: 2 m near the ground, up to 400 m from 10 km up (stops water / ground flicker on whole-district views)
+    if (Math.abs(nr - camera.near) / camera.near > .15) { camera.near = nr; camera.updateProjectionMatrix(); } }
   if (Q().post) composer.render(); else renderer.render(scene, camera);   // low tier: no post passes
   const on = $("tLab").checked;                                                // names: hide small ones when the camera is far away
   if (++DC.f % 6 === 0 || DC.dirty) { DC.dirty = false;                         // declutter every 6 frames: priority = bigger reach first, then nearer
