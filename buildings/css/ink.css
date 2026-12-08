@@ -1,6 +1,6 @@
 /* ink.css: one visual language for every sim page, loaded last so it wins.
    Black ground, one warm ink (237,234,228) stepped by opacity, Syncopate for wide display caps, Space Grotesk for text.
-   Square corners, hairlines, no shadows, no glow, no bounce. Colour belongs to the data (water, map ramps, layers), never to the chrome. */
+   Square corners, hairlines, no shadows, no glow, no bounce. Colour belongs to the data (water, map ramps, layers); the chrome gets one brass accent for active states. */
 @import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;700&family=Syncopate:wght@400;700&display=swap");
 
 :root {
@@ -207,3 +207,37 @@ input[type=range], input[type=checkbox] { accent-color: var(--ink); }
 .safeL:hover { background: rgba(22, 21, 19, .97) !important; } .safeL:hover .m { display: block; }
 .safeL::after { content: ""; position: absolute; left: -2px; top: 100%; height: 12px; border-left: 2px solid; border-left-color: inherit; opacity: .7; }
 .safeL.shx, .safeL.shb { font-size: 11px !important; opacity: .92; }
+
+/* ---------- brass: the one chrome colour. Active, chosen, live. Everything else stays ink on graphite ---------- */
+:root { --brass: #c9a76c; --brass-d: rgba(201, 167, 108, .14); --brass-l: rgba(201, 167, 108, .45); }
+#info .ph h1::before { content: ""; display: block; width: 28px; height: 1px; background: var(--brass); margin: 2px 0 12px; }
+#info .tag { color: var(--brass) !important; border: 1px solid var(--brass-l) !important; background: transparent !important; }
+/* active choice: brass hairline + brass type on a faint brass wash, not a cream block */
+.seg button.on, .btn.on { background: var(--brass-d) !important; color: var(--brass) !important; border-color: var(--brass-l) !important; box-shadow: none !important; position: relative; z-index: 1; }
+/* slider: hairline track, brass fill to the value, small brass square thumb */
+#info input[type=range] { -webkit-appearance: none; appearance: none; height: 18px; background: transparent; width: 100%; margin: 4px 0 2px; cursor: pointer; }
+#info input[type=range]::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(90deg, var(--brass) 0 var(--p, 33%), var(--i14) var(--p, 33%) 100%); }
+#info input[type=range]::-moz-range-track { height: 2px; background: var(--i14); } #info input[type=range]::-moz-range-progress { height: 2px; background: var(--brass); }
+#info input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; margin-top: -5px; background: var(--brass); border: 2px solid var(--bg); outline: 1px solid var(--brass-l); }
+#info input[type=range]::-moz-range-thumb { width: 10px; height: 10px; background: var(--brass); border: 2px solid var(--bg); border-radius: 0; }
+#info input[type=range]:hover::-webkit-slider-thumb { outline-color: var(--brass); }
+#info label span#dv { color: var(--brass) !important; font-variant-numeric: tabular-nums; }
+/* checkbox: square hairline box, brass when on */
+#info input[type=checkbox] { -webkit-appearance: none; appearance: none; width: 13px !important; height: 13px; margin: 0; border: 1px solid var(--i46); background: transparent; position: relative; cursor: pointer; flex: none; }
+#info input[type=checkbox]:checked { background: var(--brass); border-color: var(--brass); }
+#info input[type=checkbox]:checked::after { content: ""; position: absolute; left: 3.5px; top: 0.5px; width: 3px; height: 7px; border: solid var(--bg); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+#info label:has(input:checked) { color: var(--ink) !important; }
+/* quiet hovers pick up brass */
+#info select:hover, #info select:focus { border-color: var(--brass-l) !important; outline: none; }
+#info #back:hover { border-bottom-color: var(--brass); color: var(--brass); }
+#info #bigBar button:hover { color: var(--brass) !important; }
+#info details.disp[open] > summary, #info details.disp > summary:hover { color: var(--ink); }
+#info details.disp > summary::after { color: var(--brass) !important; }
+#aboutBtn:hover { border-color: var(--brass-l) !important; color: var(--brass) !important; }
+#viewBar button:hover { color: var(--brass) !important; }
+/* fit: three view buttons share the row evenly, compass keys narrower */
+#info .seg { display: flex !important; flex-wrap: nowrap; }
+#info .seg button { flex: 1 1 auto !important; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-left: 5px !important; padding-right: 5px !important; letter-spacing: .04em !important; }
+#info #todSeg { flex-wrap: wrap !important; }
+#info #bigBar button { width: 28px !important; }
+@media (max-width: 1300px) { #info #lookSeg button, #info #vilSeg button { font-size: 9px !important; letter-spacing: .02em !important; padding-left: 3px !important; padding-right: 3px !important; } }

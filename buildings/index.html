@@ -184,7 +184,7 @@ body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; 
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="css/ink.css?v=20">
+<link rel="stylesheet" href="css/ink.css?v=21">
 </head>
 <body>
 <div id="boot" role="status" aria-live="polite">
@@ -1354,6 +1354,8 @@ const openAbout = () => {
   }
 };
 $("aboutBtn").onclick = openAbout;
+// sliders: brass fill up to the value (CSS reads --p)
+document.querySelectorAll("#info input[type=range]").forEach(r => { const f = () => r.style.setProperty("--p", ((r.value - r.min) / (r.max - r.min) * 100) + "%"); r.addEventListener("input", f); f(); });
 // panels: click a header to collapse / expand; remembered per viewer (phone: legend + numbers start collapsed)
 document.querySelectorAll(".cp").forEach(p => { const k = "s25col_" + p.dataset.k; let v = null; try { v = localStorage.getItem(k); } catch (e) {}
   p.classList.toggle("collapsed", v ? v === "1" : ((matchMedia("(max-width: 720px)").matches && p.dataset.k !== "ctl") || (matchMedia("(max-width: 1279px)").matches && p.dataset.k === "leg") || (matchMedia("(max-width: 1100px)").matches && p.dataset.k === "num")));
