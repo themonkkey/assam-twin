@@ -1,19 +1,13 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Assam safe spots · all districts (MODEL)</title>
+<title>Safe spots · Assam flood twin</title>
 <style>
-  :root { --bg: #0f1216; --fg: #e8eaed; --muted: #9aa0a6; --line: #2c323a; --ok: #3dff9a; --bad: #ff6b6b; --isl: #ffb27a; }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 system-ui, sans-serif; }
-  main { max-width: 1180px; margin: 0 auto; padding: 28px 20px 60px; }
-  h1 { font-size: 24px; margin: 0 0 4px; } .lab { font-size: 11px; background: #ffb000; color: #000; border-radius: 4px; padding: 1px 6px; vertical-align: middle; }
-  p.sub { color: var(--muted); margin: 0 0 20px; max-width: 900px; }
-  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 22px; }
-  .tile { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; } .tile b { display: block; font-size: 22px; } .tile span { color: var(--muted); font-size: 12px; }
-  table { width: 100%; border-collapse: collapse; font-size: 13px; } th, td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
-  th { color: var(--muted); font-weight: 600; cursor: pointer; position: sticky; top: 0; background: var(--bg); } th:first-child, td:first-child { text-align: left; }
-  td a { color: #7fd3ff; text-decoration: none; } .bar { display: inline-block; height: 8px; background: var(--ok); border-radius: 2px; vertical-align: middle; margin-right: 6px; }
-  details { margin-top: 26px; color: var(--muted); max-width: 900px; } details b { color: var(--fg); }
+  body { margin: 0; font: 14px/1.55 "Space Grotesk", system-ui, sans-serif; }
+  main { max-width: 1240px; margin: 0 auto; padding: 56px 40px 96px; }
   .wrap { overflow-x: auto; }
+  .tiles { display: grid; } .tile b { display: block; }
+  table { width: 100%; border-collapse: collapse; } th, td { text-align: right; white-space: nowrap; } th:first-child, td:first-child { text-align: left; }
+  th { cursor: pointer; position: sticky; top: 0; } .bar { display: inline-block; margin-right: 8px; }
 /* clay style copied from index.html (How this map is made) */
   #about { --clay: #20252b; --clay-hi: rgba(255,255,255,.055); --clay-lo: rgba(0,0,0,.42); --ink: #ece6dc; --soft: #a39d93;
     --sage: #a3c99f; --sand: #e8c27c; --rose: #e9a093; --spring: cubic-bezier(.34,1.56,.64,1);
@@ -112,82 +106,224 @@
   .cmp .trk b { position: absolute; top: 2px; height: 12px; border-radius: 6px; } .cmp .v { font-variant-numeric: tabular-nums; } .cmp small { color: var(--muted); display: block; font-size: 11px; }
   .note { color: var(--muted); font-size: 12px; line-height: 1.6; max-width: 900px; }
   @media (max-width: 640px) { .cmp .row { grid-template-columns: 1fr; } }
-</style></head><body><main>
-<h1>Safe spots across Assam <span class="lab">MODEL</span></h1>
-<p class="sub">For each district, on its flood day: where people can stay dry through the season's worst radar-seen water + 1 m, and how long they walk to get there.
-Safe spots are open high ground and schools, colleges, halls and offices that pass the safe test. Click a district to see it in 3D.</p>
+  .mapw { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 16px; align-items: start; margin: 6px 0 24px; } @media (max-width: 820px) { .mapw { grid-template-columns: 1fr; } }
+  .mapw svg { width: 100%; height: auto; display: block; background: #12171d; border: 1px solid var(--line); border-radius: 10px; }
+  .mapw path { stroke: #0f1216; stroke-width: 500; cursor: pointer; transition: opacity .15s; } .mapw path:hover { stroke: #fff; stroke-width: 900; }
+  .mapw text { font: 600 8500px system-ui; fill: #e8eaed; paint-order: stroke; stroke: #0f1216; stroke-width: 2400px; pointer-events: none; text-anchor: middle; }
+  .seg2 { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 10px; } .seg2 button { font: inherit; font-size: 12.5px; padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.18); background: transparent; color: inherit; cursor: pointer; } .seg2 button.on { background: var(--fg); color: var(--bg); }
+  .mside h3 { font-size: 15px; margin: 2px 0 4px; } .mside p { color: var(--muted); font-size: 12.5px; margin: 0 0 10px; line-height: 1.5; } .ramp { height: 10px; border-radius: 3px; } .rl { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; margin-top: 3px; }
+  .mside ol { padding-left: 18px; margin: 10px 0 0; font-size: 13px; } .mside ol li { margin: 2px 0; } .mside ol b { float: right; font-variant-numeric: tabular-nums; }
+  #mtip { position: fixed; z-index: 20; pointer-events: none; display: none; background: #1c2128; border: 1px solid var(--line); border-radius: 6px; padding: 6px 9px; font-size: 12px; max-width: 280px; }
+  .ld { display: inline-block; height: 8px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+
+  /* ---- page layout in the ink language (css/ink.css holds the tokens) ---- */
+  :root { --ok: var(--ink); --bad: var(--ink); --isl: var(--i76); }
+  .kick { font: 500 11px/1.6 var(--text); letter-spacing: .16em; text-transform: uppercase; color: var(--i46); }
+  .mast { padding-bottom: 30px; border-bottom: 1px solid var(--line); }
+  .mast h1 { font: 700 clamp(34px, 5.2vw, 60px)/1 var(--disp); letter-spacing: .04em; text-transform: uppercase; margin: 16px 0 18px; }
+  p.sub { color: rgba(var(--ink-rgb), .74) !important; max-width: 740px; margin: 0 0 8px; font-size: 15px; line-height: 1.65; }
+  .rail { display: flex; flex-wrap: wrap; gap: 30px; margin-top: 26px; }
+  .rail a { border: 0; font: 500 11.5px var(--text); letter-spacing: .12em; text-transform: uppercase; color: var(--i46); } .rail a:hover { color: var(--ink); }
+  .rail a b { color: var(--ink); font-weight: 700; margin-right: 8px; }
+  .sec { padding: 64px 0 24px; border-bottom: 1px solid var(--line); }
+  .sechead { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 28px; align-items: end; margin-bottom: 30px; }
+  .idx { width: max-content; } .idx b { display: inline-block; border-top: 1px solid var(--i76); padding-top: 10px; font: 700 46px/1 var(--disp); }
+  .idx i { font: 400 15px var(--disp); font-style: normal; color: var(--i26); margin-left: 8px; }
+  .sechead h2 { font: 700 24px/1.2 var(--disp); letter-spacing: .05em; text-transform: uppercase; margin: 10px 0 0; }
+  .sechead .sub { margin-top: 10px; }
+  .tiles { gap: 0 !important; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)) !important; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 0 0 34px !important; }
+  .tile { border: 0 !important; border-left: 1px solid var(--line) !important; border-radius: 0 !important; padding: 18px 20px 20px !important; display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 12px; }
+  .tile:first-child { border-left: 0 !important; padding-left: 0 !important; }
+  .tile span { font: 400 13px/1.45 var(--text) !important; letter-spacing: 0; text-transform: none; color: rgba(var(--ink-rgb), .7) !important; }
+  .tile b { font: 600 32px/1.05 var(--text) !important; letter-spacing: -.01em; color: var(--ink) !important; font-variant-numeric: tabular-nums; } .tile b small { font: 400 14px var(--text) !important; color: var(--i46) !important; letter-spacing: 0; }
+  table { font-size: 13px; } th { font: 500 11px/1.4 var(--text) !important; letter-spacing: .08em; text-transform: uppercase; color: var(--i46) !important; background: var(--bg) !important; border-bottom: 1px solid var(--i26) !important; padding: 10px 8px !important; }
+  td { border-bottom: 1px solid var(--line) !important; color: var(--i76); font-size: 13.5px; padding: 10px 8px !important; font-variant-numeric: tabular-nums; } td a { color: var(--ink); border: 0; font-weight: 500; } td a:hover { text-decoration: underline; }
+  tbody tr:hover td { background: var(--i06); }
+  .bar, .ld { height: 2px !important; border-radius: 0 !important; background: var(--i46) !important; vertical-align: middle; }
+  .seg2, .evtabs { gap: 26px !important; margin: 0 0 18px !important; }
+  .seg2 button, .evtabs button { border: 0 !important; border-bottom: 1px solid transparent !important; border-radius: 0 !important; padding: 6px 0 !important; background: none !important;
+    color: var(--i46) !important; font: 500 11.5px var(--text) !important; letter-spacing: .1em; text-transform: uppercase; }
+  .seg2 button:hover, .evtabs button:hover { color: var(--ink) !important; } .seg2 button.on, .evtabs button.on { color: var(--ink) !important; border-bottom-color: var(--ink) !important; }
+  .mapw svg { background: var(--bg2) !important; border: 1px solid var(--line) !important; border-radius: 0 !important; }
+  .mapw path { stroke: var(--bg2) !important; } .mapw path:hover { stroke: var(--ink) !important; }
+  .mapw text { font-family: "Space Grotesk", system-ui, sans-serif !important; font-weight: 500 !important; font-size: 8000px !important; fill: rgba(var(--ink-rgb), .92) !important; stroke: rgba(22,21,19,.85) !important; stroke-width: 1500px !important; stroke-linejoin: round; }
+  .mside h3 { font: 700 13px/1.4 var(--disp); letter-spacing: .04em; text-transform: uppercase; margin: 0 0 10px; } .mside p { color: rgba(var(--ink-rgb), .74) !important; font-size: 13.5px !important; line-height: 1.6 !important; } .mside .rl { font-size: 11.5px !important; color: var(--i46) !important; }
+  .mside ol { list-style: none; padding: 0 !important; border-top: 1px solid var(--line); margin-top: 16px !important; counter-reset: n; }
+  .mside ol li { counter-increment: n; padding: 8px 0; border-bottom: 1px solid var(--line); color: var(--i76); font-size: 13.5px; } .mside ol li::before { content: counter(n, decimal-leading-zero); font: 500 11px var(--text); color: var(--i26); margin-right: 12px; font-variant-numeric: tabular-nums; }
+  .mside ol b { color: var(--ink); font-weight: 500; }
+  #mtip { background: var(--bg2) !important; border: 1px solid var(--i26) !important; border-radius: 0 !important; }
+  .cmp .trk { border-radius: 0 !important; background: var(--i06) !important; height: 6px !important; } .cmp .trk b { border-radius: 0 !important; height: 6px !important; top: 0 !important; }
+  .cmp .trk i { background: var(--i46) !important; } .cmp .row { border-bottom: 1px solid var(--line); padding: 10px 0; } .cmp small { color: var(--i46) !important; }
+  .note { color: rgba(var(--ink-rgb), .7) !important; line-height: 1.7 !important; font-size: 13px !important; } .cmp .row { font-size: 13.5px !important; } .cmp small { font-size: 12px !important; }
+  #about { margin-top: 0 !important; padding: 0 !important; border: 0 !important; }
+  @media (max-width: 760px) { main { padding: 32px 18px 60px; } .sechead { grid-template-columns: 1fr; gap: 6px; } .tile { border-left: 0 !important; padding-left: 0 !important; border-bottom: 1px solid var(--line) !important; } }
+
+  /* premium pass */
+  main { max-width: 1280px; padding: 72px 56px 120px; }
+  .mast { padding-bottom: 44px; }
+  .mast h1 { font-weight: 400 !important; font-size: clamp(40px, 6vw, 76px) !important; letter-spacing: .06em !important; margin: 22px 0 24px !important; }
+  .rail { gap: 36px !important; margin-top: 34px !important; } .rail a b { color: var(--accent) !important; font-weight: 500 !important; }
+  .sec { padding: 88px 0 40px !important; }
+  .sechead { margin-bottom: 44px !important; align-items: end; }
+  .idx b { font-weight: 400 !important; font-size: 52px !important; border-top: 1px solid var(--accent) !important; padding-top: 14px !important; }
+  .sechead h2 { font-weight: 400 !important; font-size: 26px !important; letter-spacing: .06em !important; }
+  .tiles { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; border-bottom: 0 !important; margin-bottom: 56px !important; }
+  .tile { flex-direction: column !important; gap: 10px !important; padding: 26px 28px 28px !important; border-bottom: 1px solid var(--line) !important; }
+  .tile:nth-child(3n+1) { border-left: 0 !important; padding-left: 0 !important; }
+  .tile b { font-weight: 300 !important; font-size: 52px !important; letter-spacing: -.02em !important; line-height: 1 !important; }
+  .tile:nth-child(n+4) b { font-size: 30px !important; font-weight: 400 !important; }
+  .tile span { font-size: 13.5px !important; color: var(--i46) !important; max-width: 280px; }
+  #ntlTiles { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)) !important; } #ntlTiles .tile { border-left: 1px solid var(--line) !important; padding-left: 28px !important; } #ntlTiles .tile:first-child { border-left: 0 !important; padding-left: 0 !important; }
+  #ntlTiles .tile b { font-size: 34px !important; font-weight: 300 !important; }
+  .seg2 button.on, .evtabs button.on { border-bottom-color: var(--accent) !important; }
+  .mapw { gap: 40px !important; margin-bottom: 48px !important; }
+  .mapw svg { border: 0 !important; padding: 18px; box-sizing: border-box; }
+  .mside h3 { font-weight: 400 !important; font-size: 14px !important; letter-spacing: .06em !important; }
+  .mside ol b { font-weight: 400 !important; font-variant-numeric: tabular-nums; }
+  td { font-variant-numeric: tabular-nums; } td a { font-weight: 400 !important; }
+  th { border-bottom-color: var(--line) !important; } tbody tr:hover td { background: var(--bg2) !important; }
+  @media (max-width: 900px) { .tiles { grid-template-columns: 1fr 1fr !important; } .tile:nth-child(n) { border-left: 0 !important; padding-left: 0 !important; } }
+.cmp .row { grid-template-columns: minmax(200px, 330px) 1fr 210px !important; }
+#s3 #about { border: 0 !important; background: transparent !important; }
+#s3 #about .hero { padding-right: 0 !important; }
+td.shc { white-space: normal; text-align: left; width: 220px; max-width: 220px; }
+#s1 th { white-space: normal; vertical-align: bottom; line-height: 1.5; } #s1 th[data-k="shR"] { max-width: 120px; } #s1 th[data-k="top"] { text-align: left; }
+td.shc .nm { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--i76); }
+td.shc small { display: block; margin-top: 3px; font-size: 11px; letter-spacing: .02em; }
+</style><link rel="stylesheet" href="css/ink.css?v=8">
+</head><body><main>
+<header class="mast"><div class="kick">Assam flood twin &middot; monsoon 2022 &middot; model</div>
+<h1>Safe spots</h1>
+<p class="sub">For each district on its flood day: who is cut off, where people can stay dry through the season's worst radar-seen water plus 1 m, and how long they walk to get there.
+Safe spots are open high ground, and schools, colleges, halls and offices that pass the safe test.</p>
+<nav class="rail"><a href="#s1"><b>01</b>Cut off</a><a href="#ntl"><b>02</b>Night lights</a><a href="#s3"><b>03</b>Method</a><a href="assam.html">State map &nearr;</a></nav></header>
+<section class="sec" id="s1"><div class="sechead"><div class="idx"><b>01</b><i>/ 03</i></div><div><div class="kick">Model &middot; each district's flood day</div><h2>Who is cut off, and where they can go</h2></div></div>
 <div class="tiles" id="tiles"></div>
+<div class="seg2" id="mseg"></div><div class="mapw"><div id="mapA"></div><div class="mside" id="sideA"></div></div>
 <div class="wrap"><table><thead><tr id="hd"></tr></thead><tbody id="tb"></tbody></table></div>
-<section id="ntl"><h2>Checked against night lights <span class="lab">MEASURED + MODEL</span></h2>
+</section>
+<section class="sec" id="ntl"><div class="sechead"><div class="idx"><b>02</b><i>/ 03</i></div><div><div class="kick">Measured + model &middot; NASA Black Marble, Sentinel-1</div><h2>Checked against night lights</h2></div></div>
 <p class="sub">Did the lights stay on at safe spots during the 2022 floods? NASA Black Marble daily night lights from two satellites (Suomi-NPP and NOAA-20, cloud-free nights only),
 compared with the month before each flood. Sentinel-1 radar, which sees through cloud, marks the settlements that actually flooded. If the safe-spot map is right, places below the worst water and
 radar-flooded places should go darker than safe ground and dry places in the same district.</p>
 <div class="evtabs" id="evTabs"></div><div class="tiles" id="ntlTiles"></div>
+<div class="mapw"><div id="mapB"></div><div class="mside" id="sideB"></div></div>
 <div class="cmp" id="ntlCmp"></div>
 <div class="wrap"><table><thead><tr id="nhd"></tr></thead><tbody id="ntb"></tbody></table></div>
 <p class="note" id="ntlNote"></p></section>
-<div id="about" class="on"><div class="hero"><div><h2>How a safe spot is chosen</h2><p class="lead">Every number on this page is one of three kinds:
+<section class="sec" id="s3" style="border-bottom:0"><div class="sechead"><div class="idx"><b>03</b><i>/ 03</i></div><div><div class="kick">Measured &middot; model &middot; assumed</div><h2>How a safe spot is chosen</h2></div></div>
+<div id="about" class="on"><div class="hero"><div><p class="lead">Every number on this page is one of three kinds:
 <span class="pill p-data">MEASURED</span> from satellite / public map &middot; <span class="pill p-model">MODEL</span> calculated from measured &middot; <span class="pill p-assume">ASSUMED</span> fills a gap, no data</p></div></div>
 <div id="sxBox"></div></div>
-</main>
+</section>
+</main><div id="mtip"></div>
 <script type="module">
-import { safeExplainHTML, mountSafeExplain, SAFE_EXPLAIN_CSS } from "./js/safe_explain.js";
+import { safeExplainHTML, mountSafeExplain, SAFE_EXPLAIN_CSS } from "./js/safe_explain.js?v=ink2";
 document.head.insertAdjacentHTML("beforeend", `<style>${SAFE_EXPLAIN_CSS}</style>`);
 { const K = { data: "MEASURED", model: "MODEL", assume: "ASSUMED" }, card = (k, ic, what, src, how) => `<div class="card c-${k}" data-k="${k}"><div class="ch"><span class="kind">${K[k]}</span><b>${what}</b><span class="src">${src}</span><span class="chev">+</span></div><div class="cb"><span>${how}</span></div></div>`;
   const A = document.getElementById("about"), box = document.getElementById("sxBox"); box.innerHTML = safeExplainHTML(card);
   A.querySelectorAll(".card").forEach(c => c.onclick = () => c.classList.toggle("open")); mountSafeExplain(A); }
 const BIGBASE = /github\.io$/.test(location.hostname) ? "https://themonkkey.github.io/assam-25d-data/big/" : "data/big/";
 async function getJ(u) { const r = await fetch(u); return r.ok ? r.json() : null; }
-const S = await getJ(BIGBASE + "safe_summary.json"), f = v => Math.round(v).toLocaleString("en-IN");
-const rows = Object.entries(S).filter(([, r]) => r.st).map(([slug, r]) => { const s = r.st, P = s.pop || 1;
-  return { slug, name: r.name, date: r.date, pop: s.pop, w15: s.in15 / P * 100, cutF: s.cutFlood, isl: s.island, sh: s.sh || 0, shOk: s.shOk || 0, shR: s.shReach || 0, shCap: s.shCap || 0, top: (r.sh || [])[0] }; });
-const T = k => rows.reduce((a, r) => a + r[k], 0), tp = T("pop");
+const S = await getJ(BIGBASE + "safe_summary.json"), f = v => Math.round(v).toLocaleString("en-IN"), esc = t => String(t).replace(/</g, "&lt;");
+const ST = await getJ("data/assam_state.json");
+const rows = Object.entries(S).filter(([, r]) => r.st).map(([slug, r]) => { const s = r.st, P = s.pop || 1, sh = (r.sh || []).filter(h => h.demand > 0).sort((a, b) => b.demand - a.demand);
+  return { slug, name: r.name, date: r.date, pop: s.pop, w15: s.in15 / P * 100, cutF: s.cutFlood, isl: s.island, sh: s.sh || 0, shOk: s.shOk || 0, shR: s.shReach || 0, shCap: s.shCap || 0, shDem: s.shDemand || 0,
+    load: s.shCap ? (s.shDemand || 0) / s.shCap : null, top: sh[0] }; });
+const T = k => rows.reduce((a, r) => a + r[k], 0), tp = T("pop"), tLoad = T("shDem") / Math.max(1, T("shCap"));
 document.getElementById("tiles").innerHTML = [
-  [rows.length, "districts modelled"], [f(tp), "people (MoHFW 2025)"], [Math.round(rows.reduce((a, r) => a + r.w15 * r.pop, 0) / tp) + "%", "reach a safe spot in &le; 15 min walk"],
-  [f(T("cutF")), "cut off by the flood (boat needed)"], [f(T("isl")), "on river islands (boat only)"], [`${f(T("shOk"))} / ${f(T("sh"))}`, "schools &amp; halls that pass the safe test"], [f(T("shCap")), "room inside them"]
-].map(([b, s]) => `<div class="tile"><b>${b}</b><span>${s}</span></div>`).join("");
-const COLS = [["name", "District"], ["date", "Flood day"], ["pop", "People"], ["w15", "Walk &le; 15 min"], ["cutF", "Cut off by flood"], ["isl", "River islands"], ["sh", "Schools / halls checked"], ["shOk", "Pass safe test"], ["shR", "Reachable that day"], ["shCap", "Room inside"], ["top", "Busiest safe school / hall"]];
+  [f(T("cutF")), "people cut off by the flood: boat needed", "var(--bad)"], [f(T("isl")), "on river islands: boat only, all year", "var(--isl)"],
+  [Math.round(rows.reduce((a, r) => a + r.w15 * r.pop, 0) / tp) + "%", "reach a safe spot in &le; 15 min walk"],
+  [`${f(T("shR"))} <small style="font-size:13px;color:var(--muted)">of ${f(T("sh"))}</small>`, "schools and halls safe and reachable on foot", "var(--ok)"],
+  [tLoad.toFixed(1) + "&times;", "shelter load: people nearest a safe school or hall &divide; room inside", tLoad > 1 ? "var(--bad)" : "var(--ok)"],
+  [(tp / 1e7).toFixed(2) + " <small>crore</small>", `people in the ${rows.length} districts modelled (MoHFW 2025)`]
+].map(([b, t, c]) => `<div class="tile"><b style="${c ? `color:${c}` : ""}">${b}</b><span>${t}</span></div>`).join("");
+const loadCell = r => r.load == null ? "–" : `<span class="ld" style="width:${Math.min(60, r.load * 20)}px;background:${r.load > 1 ? "var(--bad)" : "var(--ok)"}"></span>${r.load.toFixed(1)}&times;`;
+const COLS = [["name", "District"], ["date", "Flood day"], ["pop", "People"], ["cutF", "Cut off by flood"], ["isl", "River islands"], ["w15", "Walk &le; 15 min"],
+  ["shR", "Safe schools / halls reachable"], ["load", "Shelter load"], ["top", "Busiest shelter"]];
 let key = "cutF", dir = -1;
-function draw() { rows.sort((a, b) => (typeof a[key] === "string" ? a[key].localeCompare(b[key]) : (a[key] || 0) - (b[key] || 0)) * dir);
+function draw() { rows.sort((a, b) => (typeof a[key] === "string" ? a[key].localeCompare(b[key]) : key === "top" ? ((a.top?.demand || 0) - (b.top?.demand || 0)) : (a[key] ?? -1) - (b[key] ?? -1)) * dir);
   document.getElementById("hd").innerHTML = COLS.map(([k, l]) => `<th data-k="${k}">${l}${k === key ? (dir < 0 ? " ▾" : " ▴") : ""}</th>`).join("");
   document.getElementById("tb").innerHTML = rows.map(r => `<tr><td><a href="index.html?big=${r.slug}&s=0&safe=1">${r.name}</a></td><td>${r.date}</td><td>${f(r.pop)}</td>` +
-    `<td><span class="bar" style="width:${r.w15 * .6}px"></span>${Math.round(r.w15)}%</td><td style="color:var(--bad)">${f(r.cutF)}</td><td style="color:var(--isl)">${f(r.isl)}</td>` +
-    `<td>${r.sh}</td><td style="color:var(--ok)">${r.shOk}</td><td>${r.shR}</td><td>${f(r.shCap)}</td><td style="text-align:left">${r.top ? `${r.top.name.replace(/</g, "&lt;").slice(0, 38)} <span style="color:var(--muted)">· ~${f(r.top.demand)} nearest</span>` : "–"}</td></tr>`).join("");
-  document.querySelectorAll("th").forEach(th => th.onclick = () => { const k = th.dataset.k; dir = k === key ? -dir : -1; key = k; draw(); }); }
+    `<td style="color:var(--bad)">${f(r.cutF)}</td><td style="color:var(--isl)">${f(r.isl)}</td><td><span class="bar" style="width:${r.w15 * .6}px"></span>${Math.round(r.w15)}%</td>` +
+    `<td><span style="color:var(--ok)">${r.shR}</span> <span style="color:var(--muted)">of ${r.sh}${r.shOk > r.shR ? ` &middot; ${r.shOk - r.shR} boat only` : ""}</span></td><td>${loadCell(r)}</td>` +
+    `<td class="shc">${r.top ? `<span class="nm" title="${esc(r.top.name)}">${esc(r.top.name)}</span><small style="color:${r.top.demand > r.top.cap ? "var(--bad)" : "var(--muted)"}">${f(r.top.demand)} people nearest &middot; room for ${f(r.top.cap)}</small>` : "–"}</td></tr>`).join("");
+  document.querySelectorAll("#hd th").forEach(th => th.onclick = () => { const k = th.dataset.k; dir = k === key ? -dir : -1; key = k; draw(); }); }
 draw();
+// ---- statewide district maps (assam_state.json rings, metres, y north)
+const tip = document.getElementById("mtip");
+function mapSVG(el, val, colour, tipF, href) { if (!ST) { el.innerHTML = ""; return; } const W = ST.W, H = ST.H;
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}">` + ST.districts.map(d => { const v = val(d.slug), path = d.rings.map(r => { let p = ""; for (let k = 0; k < r.length; k += 2) p += (k ? "L" : "M") + r[k] + " " + (H - r[k + 1]); return p + "Z"; }).join("");
+    return `<path data-s="${d.slug}" d="${path}" fill="${v == null ? "#2c2a27" : colour(v)}"/>`; }).join("") +
+    ST.districts.map(d => `<text x="${d.cx}" y="${H - d.cy}">${d.name.replace(/ \(.*/, "").slice(0, 12)}</text>`).join("") + `</svg>`;
+  el.querySelectorAll("path").forEach(p => { const d = ST.districts.find(x => x.slug === p.dataset.s);
+    p.onmousemove = e => { tip.style.display = "block"; tip.style.left = e.clientX + 14 + "px"; tip.style.top = e.clientY + 10 + "px"; tip.innerHTML = `<b>${d.name}</b><br>${tipF(d.slug, val(d.slug))}`; };
+    p.onmouseleave = () => tip.style.display = "none"; p.onclick = () => { const h = href(d.slug); if (h) location.href = h; }; }); }
+const lerpC = (a, b, t) => { t = Math.max(0, Math.min(1, t)); const h = x => [1, 3, 5].map(i => parseInt(x.slice(i, i + 2), 16)), A = h(a), B = h(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * t)).join(",")})`; };
+const RB = Object.fromEntries(rows.map(r => [r.slug, r]));
+const MAPS = {
+  cut: { b: "Cut off by the flood", t: "People cut off by the flood", d: "People with no dry walking route to a safe spot on the district's flood day: they need a boat. River islands not included.",
+    v: s => RB[s]?.cutF ?? null, max: () => Math.max(...rows.map(r => r.cutF)), c: (v, m) => lerpC("#3a2622", "#ff4a32", Math.sqrt(v / m)), ramp: "linear-gradient(90deg,#3a2622,#ff4a32)", lo: "0", hi: m => f(m), fmt: v => f(v) + " people" },
+  load: { b: "Shelter load", t: "Shelter load", d: "People whose nearest safe spot is a school or hall, divided by the room inside those buildings. Above 1&times; = more people than room.",
+    v: s => RB[s]?.load ?? null, max: () => 3, c: v => v <= 1 ? lerpC("#1f6b45", "#3dff9a", v) : lerpC("#ffb347", "#ff3b1f", (v - 1) / 2), ramp: "linear-gradient(90deg,#1f6b45,#3dff9a 33%,#ffb347 33%,#ff3b1f)", lo: "0", mid: "1&times;", hi: () => "3&times;+", fmt: v => v.toFixed(1) + "&times;" },
+  w15: { b: "Walk &le; 15 min", t: "Share who reach safety in &le; 15 min on foot", d: "Walk time over the flood-day water: Tobler walking speed, faster on roads, slower in shallow water, blocked above 50 cm.",
+    v: s => RB[s]?.w15 ?? null, max: () => 100, c: v => lerpC("#4a2a12", "#3dff9a", v / 100), ramp: "linear-gradient(90deg,#4a2a12,#3dff9a)", lo: "0%", hi: () => "100%", fmt: v => Math.round(v) + "%" } };
+let mk = "cut";
+function mapA() { const M = MAPS[mk], m = M.max();
+  document.getElementById("mseg").innerHTML = Object.entries(MAPS).map(([k, x]) => `<button data-k="${k}" class="${k === mk ? "on" : ""}">${x.b}</button>`).join("");
+  document.querySelectorAll("#mseg button").forEach(b => b.onclick = () => { mk = b.dataset.k; mapA(); });
+  mapSVG(document.getElementById("mapA"), M.v, v => M.c(v, m), (s, v) => v == null ? "not modelled yet" : `${M.fmt(v)}<br><span style="color:var(--muted)">flood day ${RB[s].date} &middot; click to open in 3D</span>`, s => RB[s] ? `index.html?big=${s}&s=0&safe=1` : null);
+  const top = rows.filter(r => M.v(r.slug) != null).sort((a, b) => M.v(b.slug) - M.v(a.slug)).slice(0, 6);
+  document.getElementById("sideA").innerHTML = `<h3>${M.t}</h3><p>${M.d}</p><div class="ramp" style="background:${M.ramp}"></div><div class="rl"><span>${M.lo}</span>${M.mid ? `<span>${M.mid}</span>` : ""}<span>${M.hi(m)}</span></div>` +
+    `<div class="rl" style="margin-top:6px"><span><span class="ld" style="width:12px;background:#2c2a27"></span>not modelled yet</span></div><ol>${top.map(r => `<li>${r.name}<b>${M.fmt(M.v(r.slug))}</b></li>`).join("")}</ol>`; }
+mapA();
 const NE = await getJ(BIGBASE + "ntl_events.json");
 if (NE) { const EV = Object.entries(NE.events); let cur = EV.length - 1;
   const med = a => { const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length ? (b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2) : null; };
   const PAIRS = [["radar_flooded_settled", "radar_dry_settled", "Radar-flooded vs dry settlements", "MEASURED flood"], ["below_worst_water", "safe_ground", "Below the worst water vs safe ground", "MODEL safe spots"],
-                 ["below_worst_water", "other_dry", "Below the worst water vs other dry land", "MODEL safe spots"], ["safe_school_hall", "safe_ground", "Safe schools &amp; halls vs safe ground", "MODEL safe spots"]];
+                 ["below_worst_water", "other_dry", "Below the worst water vs other dry land", "MODEL safe spots"], ["safe_school_hall", "safe_ground", "Safe schools &amp; halls vs safe ground", "not a fair test: schools sit in towns with steadier power"]];
+  const ext = (d, a, b) => { const A = d.groups[a], B = d.groups[b]; return A && B && A.n >= 10 && B.n >= 10 ? A.drop_med - B.drop_med : null; };
   function ntl() { const [ev, e] = EV[cur], D = e.districts, sat = e.satellites || {};
     document.getElementById("evTabs").innerHTML = EV.map(([k, x], i) => `<button data-i="${i}" class="${i === cur ? "on" : ""}">${x.label} &middot; onset ${x.onset}</button>`).join("");
     document.querySelectorAll("#evTabs button").forEach(b => b.onclick = () => { cur = +b.dataset.i; ntl(); });
-    const S_ = k => D.reduce((a, d) => a + (d[k] || 0), 0);
+    const XF = D.map(d => [d, ext(d, "radar_flooded_settled", "radar_dry_settled")]).filter(([, x]) => x != null), dry = med(D.map(d => d.groups.radar_dry_settled?.drop_med).filter(v => v != null));
+    const wx = XF.length ? XF.reduce((a, [d, x]) => a + x * d.groups.radar_flooded_settled.n, 0) / XF.reduce((a, [d]) => a + d.groups.radar_flooded_settled.n, 0) : null, up = XF.filter(([, x]) => x > 0).length;
     document.getElementById("ntlTiles").innerHTML = [
-      [D.length, "districts checked"], [Math.round((sat.snpp_fresh || 0) * 100) + "% &rarr; " + Math.round((sat.either_fresh_on_both_days || 0) * 100) + "%", "of Assam seen clear on a night: one satellite &rarr; two"],
-      [f(S_("radar_flooded_people")), "people in radar-seen flood water"], [f(S_("impact_km2")) + " km&sup2;", "lights fell &ge; 50% (upper bound)"], [f(S_("impact_people")), "people in those places (upper bound)"]
-    ].map(([b, t]) => `<div class="tile"><b>${b}</b><span>${t}</span></div>`).join("");
+      [wx == null ? "–" : `${wx >= 0 ? "+" : "&minus;"}${Math.abs(wx).toFixed(1)} pts`, "extra darkening where radar saw flood water, vs dry settlements in the same district", wx > 2 ? "var(--bad)" : null],
+      [`${up} of ${XF.length}`, "districts where flooded places went darker than dry ones"],
+      [dry == null ? "–" : `&minus;${Math.round(dry)}%`, "dry places dimmed anyway (monsoon haze, thin cloud): the baseline, not an outage", "var(--muted)"],
+      [f(D.reduce((a, d) => a + (d.radar_flooded_people || 0), 0)), "people in radar-seen flood water"],
+      [Math.round((sat.snpp_fresh || 0) * 100) + "% &rarr; " + Math.round((sat.either_fresh_on_both_days || 0) * 100) + "%", "of Assam seen clear on a night: one satellite &rarr; two"]
+    ].map(([b, t, c]) => `<div class="tile"><b style="${c ? `color:${c}` : ""}">${b}</b><span>${t}</span></div>`).join("");
+    const XB = Object.fromEntries(D.map(d => [d.slug, ext(d, "radar_flooded_settled", "radar_dry_settled")])), DB = Object.fromEntries(D.map(d => [d.slug, d]));
+    mapSVG(document.getElementById("mapB"), s => XB[s] ?? null, v => v >= 0 ? lerpC("#36332f", "#ff4a32", v / 25) : lerpC("#36332f", "#5aaaff", -v / 25),
+      (s, v) => !DB[s] ? "not checked yet" : v == null ? "too few flooded or dry pixels (&lt; 10)" : `radar-flooded places <b>${v >= 0 ? `${v.toFixed(1)} pts darker` : `${(-v).toFixed(1)} pts brighter`}</b> than dry places<br><span style="color:var(--muted)">dry places fell ${Math.round(DB[s].groups.radar_dry_settled.drop_med)}% anyway &middot; ${DB[s].groups.radar_flooded_settled.n} flooded pixels</span>`,
+      s => DB[s] ? `index.html?big=${s}&s=0&safe=1&power=seen` : null);
+    const tb = XF.slice().sort((a, b) => b[1] - a[1]);
+    document.getElementById("sideB").innerHTML = `<h3>Extra darkening in flooded places</h3><p>Light drop in settlements where Sentinel-1 saw flood water, minus the drop in dry settlements of the same district. This removes the monsoon dimming every place shares. Red = flooded places lost more light.</p>` +
+      `<div class="ramp" style="background:linear-gradient(90deg,#5aaaff,#36332f 50%,#ff4a32)"></div><div class="rl"><span>25 pts brighter</span><span>same</span><span>25 pts darker</span></div>` +
+      `<div class="rl" style="margin-top:6px"><span><span class="ld" style="width:12px;background:#2c2a27"></span>not checked, or too few pixels</span></div><ol>${tb.slice(0, 6).map(([d, x]) => `<li>${d.name}<b>${x >= 0 ? "+" : "&minus;"}${Math.abs(x).toFixed(1)}</b></li>`).join("")}</ol>`;
     document.getElementById("ntlCmp").innerHTML = PAIRS.map(([a, b, l, kind]) => { const dd = [], w = [];
       D.forEach(d => { const A = d.groups[a], B = d.groups[b]; if (A && B && A.n >= 10 && B.n >= 10) { dd.push(A.drop_med - B.drop_med); w.push(A.n); } });
       if (!dd.length) return "";
       const wm = dd.reduce((s, x, i) => s + x * w[i], 0) / w.reduce((s, x) => s + x, 0), up = dd.filter(x => x > 0).length, x = Math.max(-30, Math.min(30, wm)) / 30 * 50;
-      const col = wm > 2 ? "var(--bad)" : wm < -2 ? "var(--ok)" : "var(--muted)";
+      const col = wm > 2 ? "var(--c-cut)" : wm < -2 ? "#5aaaff" : "var(--muted)";
       return `<div class="row"><div>${l}<small>${kind} &middot; ${dd.length} districts</small></div><div class="trk"><i></i><b style="left:${Math.min(50, 50 + x)}%;width:${Math.abs(x)}%;background:${col}"></b></div>` +
              `<div class="v"><b style="color:${col}">${Math.abs(wm).toFixed(1)} pts</b> ${wm >= 0 ? "darker" : "brighter"}<small>first group darker in ${up} of ${dd.length}</small></div></div>`; }).join("") +
       `<div class="row"><div></div><div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted)"><span>&larr; first group kept its lights better</span><span>first group went darker &rarr;</span></div><div></div></div>`;
-    const C = [["name", "District"], ["rf", "Radar-flooded drop"], ["rd", "Radar-dry drop"], ["bw", "Below worst water drop"], ["sg", "Safe ground drop"], ["sh", "Safe schools/halls drop"], ["km", "Lights &ge;50% down, km&sup2;"], ["rec", "Days to recover"]];
-    const g = (d, k) => d.groups[k] && d.groups[k].n >= 5 ? d.groups[k].drop_med : null, pc = v => v == null ? "–" : Math.round(v) + "%";
-    const R = D.map(d => ({ name: d.name, slug: d.slug, rf: g(d, "radar_flooded_settled"), rd: g(d, "radar_dry_settled"), bw: g(d, "below_worst_water"), sg: g(d, "safe_ground"), sh: g(d, "safe_school_hall"), km: d.impact_km2, rec: d.all.rec_med }))
-               .sort((a, b) => (b.km || 0) - (a.km || 0));
+    const C = [["name", "District"], ["dry", "Dry places dimmed anyway"], ["rf", "Radar-flooded: extra"], ["bw", "Below worst water vs safe ground: extra"], ["sh", "Safe schools / halls vs safe ground"], ["rec", "Days to recover"]];
+    const px = v => v == null ? `<span style="color:var(--muted)">–</span>` : `<span style="color:${v > 2 ? "var(--bad)" : v < -2 ? "#7fd3ff" : "inherit"}">${v >= 0 ? "+" : "&minus;"}${Math.abs(v).toFixed(1)} pts</span>`;
+    const R = D.map(d => ({ name: d.name, slug: d.slug, dry: d.groups.radar_dry_settled?.drop_med ?? null, rf: ext(d, "radar_flooded_settled", "radar_dry_settled"), bw: ext(d, "below_worst_water", "safe_ground"),
+      sh: ext(d, "safe_school_hall", "safe_ground"), rec: d.all.rec_med })).sort((a, b) => (b.rf ?? -99) - (a.rf ?? -99));
     document.getElementById("nhd").innerHTML = C.map(([, l]) => `<th>${l}</th>`).join("");
-    document.getElementById("ntb").innerHTML = R.map(r => `<tr><td><a href="index.html?big=${r.slug}&s=0&safe=1">${r.name}</a></td>` +
-      `<td style="color:${r.rf != null && r.rd != null && r.rf > r.rd ? "var(--bad)" : "inherit"}">${pc(r.rf)}</td><td>${pc(r.rd)}</td><td style="color:${r.bw != null && r.sg != null && r.bw > r.sg ? "var(--bad)" : "inherit"}">${pc(r.bw)}</td>` +
-      `<td>${pc(r.sg)}</td><td style="color:var(--ok)">${pc(r.sh)}</td><td>${f(r.km || 0)}</td><td>${r.rec == null ? "–" : r.rec}</td></tr>`).join("");
+    document.getElementById("ntb").innerHTML = R.map(r => `<tr><td><a href="index.html?big=${r.slug}&s=0&safe=1&power=seen">${r.name}</a></td><td style="color:var(--muted)">${r.dry == null ? "–" : "&minus;" + Math.round(r.dry) + "%"}</td>` +
+      `<td>${px(r.rf)}</td><td>${px(r.bw)}</td><td>${px(r.sh)}</td><td>${r.rec == null ? "–" : r.rec}</td></tr>`).join("");
+    const todo = rows.filter(r => !D.some(d => d.slug === r.slug)).map(r => r.name);
     document.getElementById("ntlNote").innerHTML = `Drop = fall in light from the month before the flood to the darkest 9-day stretch in the 30 days after onset (median of the district's ~460 m pixels).
-      Days to recover = days from that low back to 90% of normal light. The whole state dims a little in the monsoon (haze, thin cloud), so raw drops and the &ldquo;lights fell &ge; 50%&rdquo; area overstate outages:
-      read the comparisons, not the raw numbers. Inverters and generators keep some lights on, so real outages can be missed. Safe schools and halls sit mostly in towns with steadier power, so their small drop is not proof by itself.
+      &ldquo;Extra&rdquo; = the first group's drop minus the second group's drop in the same district, so the monsoon dimming every place shares cancels out; shown only when both groups have at least 10 pixels.
+      Days to recover = days from the low back to 90% of normal light. Inverters and generators keep some lights on, so real outages can be missed.
+      Safe schools and halls sit mostly in towns with steadier mains power, so their smaller drop is not proof that the safe-spot model is right.
       ${ev === "2022a" ? "<b>This wave:</b> radar passes start on 1 June, after most of this wave, and the comparisons show no clear signal." : ""}
-      Pixels with no clear night after onset get no verdict. Not yet checked: ${["Dibrugarh", "Kamrup"].join(", ")} (safe-spot model still running). Sources: NASA Black Marble VNP46A2 + VJ146A2 (LAADS DAAC), ESA Sentinel-1 via Microsoft Planetary Computer.`; }
+      Pixels with no clear night after onset get no verdict.${todo.length ? ` Not yet checked: ${todo.join(", ")}.` : ""} Sources: NASA Black Marble VNP46A2 + VJ146A2 (LAADS DAAC), ESA Sentinel-1 via Microsoft Planetary Computer.`; }
   ntl(); }
 </script></body></html>

@@ -1,0 +1,108 @@
+/* ink.css: one visual language for every sim page, loaded last so it wins.
+   Black ground, one warm ink (237,234,228) stepped by opacity, Syncopate for wide display caps, Space Grotesk for text.
+   Square corners, hairlines, no shadows, no glow, no bounce. Colour belongs to the data (water, map ramps, layers), never to the chrome. */
+@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;700&family=Syncopate:wght@400;700&display=swap");
+
+:root {
+  --ink-rgb: 237, 234, 228;
+  --ink: rgb(var(--ink-rgb)); --i76: rgba(var(--ink-rgb), .88); --i46: rgba(var(--ink-rgb), .68); --i26: rgba(var(--ink-rgb), .44); --i14: rgba(var(--ink-rgb), .18); --i06: rgba(var(--ink-rgb), .06);
+  --bg: #161513; --bg2: #1e1d1a; --fg: var(--ink); --muted: var(--i46); --line: rgba(var(--ink-rgb), .16); --panel: rgba(22, 21, 19, .9);
+  --disp: "Syncopate", "Space Grotesk", system-ui, sans-serif; --text: "Space Grotesk", system-ui, sans-serif;
+  --accent: #c9a76c; --c-cut: #ff5a46; --c-safe: #63d69c; --c-boat: #e2a84b; --c-held: #6fb6ff;
+}
+html, body { background: var(--bg); color: var(--fg); font-family: var(--text); -webkit-font-smoothing: antialiased; }
+::selection { background: var(--ink); color: var(--bg); }
+a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--i26); } a:hover { border-bottom-color: var(--ink); }
+
+/* ---------- panels ---------- */
+.panel { background: var(--panel) !important; border: 1px solid var(--line) !important; border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important; }
+.pt, .stats .h, .panel .pt, #info .pt { font: 400 9px/1.6 var(--disp) !important; letter-spacing: .24em !important; text-transform: uppercase; color: var(--i46) !important; }
+.stats .h { margin-top: 14px !important; padding-top: 8px; border-top: 1px solid var(--line); } .stats .h:first-child { border-top: 0; padding-top: 0; }
+.stats { font-size: 12.5px; } .stats span { color: var(--i76); } .stats b { color: var(--ink); font-weight: 500; }
+.stats .big { font: 700 20px/1.1 var(--disp) !important; letter-spacing: .02em; } .stats .note { color: var(--i46) !important; }
+.stats .n1 i { border-radius: 0 !important; height: 2px !important; background: var(--i14) !important; } .stats .n1 { color: var(--i46) !important; }
+.stats details.more summary { font: 400 9px var(--disp); letter-spacing: .2em; text-transform: uppercase; color: var(--i46); }
+#info h1, #ttl { font: 700 15px/1.2 var(--disp) !important; letter-spacing: .08em; text-transform: uppercase; }
+#info .sub, .sub { color: var(--i46) !important; }
+label { color: var(--i76) !important; }
+.sw { border-radius: 0 !important; }
+#legX .ramp, .ramp { border-radius: 0 !important; height: 4px !important; } #legX .lh { font: 400 9px var(--disp); letter-spacing: .2em; text-transform: uppercase; color: var(--i46) !important; margin-top: 10px; }
+.cb { border-radius: 0 !important; } .cb:hover { background: var(--i06) !important; }
+
+/* ---------- controls ---------- */
+button, .btn, select, #viewBar button, #qSel, .seg button, #aboutBtn, #src button {
+  border-radius: 0 !important; box-shadow: none !important; backdrop-filter: none !important; font-family: var(--text) !important; }
+#viewBar button, .seg button, .btn, #aboutBtn {
+  background: rgba(22, 21, 19, .82) !important; color: var(--i76) !important; border: 1px solid var(--line) !important;
+  font: 500 10.5px/1 var(--text) !important; letter-spacing: .14em !important; text-transform: uppercase; padding: 8px 11px !important; opacity: 1 !important; }
+#viewBar button:hover, .seg button:hover, .btn:hover, #aboutBtn:hover { color: var(--ink) !important; border-color: var(--i46) !important; }
+.seg button.on, .btn.on { background: var(--ink) !important; color: #000 !important; border-color: var(--ink) !important; }
+#aboutBtn { width: 100%; text-align: left; }
+select, #qSel { background: var(--bg2) !important; color: var(--ink) !important; border: 1px solid var(--line) !important; }
+input[type=range], input[type=checkbox] { accent-color: var(--ink); }
+#tl4 { background: var(--panel) !important; border: 1px solid var(--line) !important; border-radius: 0 !important; backdrop-filter: none !important; }
+#tl4 button, #play { background: var(--ink) !important; color: #000 !important; border-radius: 0 !important; }
+#tl4 .day, #date { font: 700 15px var(--disp) !important; letter-spacing: .06em; }
+#tl4 .bw { color: var(--i76) !important; }
+#tip { background: rgba(22, 21, 19, .94) !important; border: 1px solid var(--line) !important; border-radius: 0 !important; box-shadow: none !important; }
+.lab { border-radius: 0 !important; background: rgba(22, 21, 19, .84) !important; font-family: var(--text) !important; }
+
+/* ---------- map labels: black plate, one coloured edge, words only ---------- */
+.safeL, .powL { background: rgba(22, 21, 19, .88) !important; color: var(--ink) !important; border-radius: 0 !important; box-shadow: none !important;
+  font: 500 11px/1.35 var(--text) !important; padding: 4px 8px !important; border-left: 2px solid var(--i46); }
+.safeL::before, .powL::before { content: none !important; }
+.safeL small, .powL small { color: var(--i46); opacity: 1 !important; font-weight: 400 !important; }
+.safeL.ok, .safeL.sh { border-left-color: var(--c-safe); } .safeL.cut { border-left-color: var(--c-cut); } .safeL.shx { border-left-color: var(--c-cut); }
+.safeL.shb { border-left-color: var(--c-boat); } .powL { border-left-color: var(--c-boat); } .powL.dk { border-left-color: var(--c-cut); } .powL.ok { border-left-color: var(--c-held); }
+
+/* ---------- the "how this map is made" explainer: flat, no clay ---------- */
+#about { --clay: var(--bg); --clay-hi: transparent; --clay-lo: transparent; --ink: rgb(var(--ink-rgb)); --soft: var(--i46);
+  --sage: var(--ink); --sand: var(--ink); --rose: var(--i76); --spring: ease; }
+#about { background: var(--bg) !important; border: 1px solid var(--line) !important; border-radius: 0 !important; box-shadow: none !important; font-family: var(--text); }
+#about, #about *, .steps button, .steps button::after, .nextstep span, .stephint .tap { animation: none !important; }
+#about h2 { font: 700 20px/1.2 var(--disp) !important; letter-spacing: .06em !important; text-transform: uppercase; }
+#about h3 { font: 400 9px/1.6 var(--disp) !important; letter-spacing: .24em !important; color: var(--i46) !important; }
+.puff, .well, .bc-rules div, .bc-eq span, .hov, .card, .card:hover, .card.open, .fn-bar, .fn-bar span, #about svg {
+  border-radius: 0 !important; box-shadow: none !important; transform: none !important; }
+.puff, .well { background: transparent !important; border: 1px solid var(--line); }
+.bc-rules div, .bc-eq span { background: transparent !important; border: 1px solid var(--line); }
+.bc-eq .tot { background: var(--ink) !important; color: #000 !important; }
+.card:hover, .card.open { background: var(--i06) !important; }
+.fn-bar { height: 4px !important; background: var(--i14) !important; } .fn-bar span { background: var(--ink) !important; }
+#about .pill, .pill { border-radius: 0 !important; box-shadow: none !important; background: transparent !important; border: 1px solid currentColor; font: 500 9px var(--text) !important; letter-spacing: .16em; }
+.p-data { color: var(--ink) !important; } .p-model { color: var(--i76) !important; } .p-assume { color: var(--i46) !important; }
+.c-data .kind { color: var(--ink) !important; } .c-model .kind { color: var(--i76) !important; } .c-assume .kind { color: var(--i46) !important; }
+.chips button, .steps button, .nextstep, #about .dl, #about .x { border-radius: 0 !important; box-shadow: none !important; transform: none !important;
+  background: transparent !important; color: var(--i76) !important; border: 1px solid var(--line) !important; font: 500 10.5px var(--text) !important; letter-spacing: .14em; text-transform: uppercase; }
+.chips button.on, .steps button.on, .nextstep, #about .dl { background: var(--ink) !important; color: #000 !important; border-color: var(--ink) !important; }
+.steps button i { border-radius: 0 !important; box-shadow: none !important; background: transparent !important; color: inherit !important; border: 1px solid currentColor; }
+.steps button.nudge::after { content: none !important; }
+.lab-ctl input[type=range] { border-radius: 0 !important; box-shadow: none !important; height: 2px !important; background: var(--i26) !important; }
+.lab-ctl input[type=range]::-webkit-slider-thumb { border-radius: 0 !important; box-shadow: none !important; background: var(--ink) !important; width: 10px !important; height: 18px !important; }
+#about td, #about th { border-top-color: var(--line) !important; }
+.stephint .tap { display: none !important; }
+.tag { background: transparent !important; color: var(--i76) !important; border: 1px solid var(--i26); border-radius: 0 !important; font: 500 9px var(--text) !important; letter-spacing: .16em !important; padding: 2px 6px !important; }
+.seg button { font-size: 9.5px !important; letter-spacing: .08em !important; padding: 7px 4px !important; white-space: nowrap; }
+.stats b[style], .stats b small, .stats span[style] { color: var(--ink) !important; } .stats b small { color: var(--i46) !important; }
+.stats .n1 i b { background: var(--ink) !important; }
+
+/* ---------- readability pass: caps only for short kickers, numbers in Space Grotesk, more contrast ---------- */
+.pt, .stats .h, .panel .pt, #info .pt, .stats details.more summary, #legX .lh, #about h3, .sx-rules b:first-child {
+  font: 500 10.5px/1.5 var(--text) !important; letter-spacing: .12em !important; }
+.stats { font-size: 13px; line-height: 1.5; }
+.stats .big { font: 600 22px/1.1 var(--text) !important; letter-spacing: 0 !important; font-variant-numeric: tabular-nums; }
+.stats .note, .stats .n1 { font-size: 12px !important; line-height: 1.5; }
+.safeL, .powL { font-size: 12px !important; }
+#viewBar button, .btn, #aboutBtn, .chips button, .steps button, .nextstep, #about .dl { letter-spacing: .08em !important; font-size: 11px !important; }
+.seg button { font-size: 10.5px !important; letter-spacing: .05em !important; }
+#info .sub, .sub { font-size: 12.5px; line-height: 1.5; }
+
+/* ---------- premium pass: lighter display, one brass accent for active states only ---------- */
+.seg button.on, .btn.on { background: var(--ink) !important; color: var(--bg) !important; }
+#info h1, #ttl { font-weight: 400 !important; letter-spacing: .1em !important; }
+
+/* premium pass 2: district viewer panels */
+@media (min-width: 721px) { #side { width: 320px !important; } }
+#bigBar select { width: auto !important; flex: none; }
+.stats .big { grid-column: 1 / -1; text-align: left !important; font: 300 34px/1.05 var(--text) !important; letter-spacing: -.01em !important; margin: 2px 0 8px; }
+@media (min-width: 1101px) { body:not(.hideui):not(.tour) #tl4 { right: 344px !important; } }

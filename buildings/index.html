@@ -18,7 +18,7 @@
   select { width: 100%; background: #1c2128; color: var(--fg); border: 1px solid var(--line); border-radius: 5px; padding: 4px; margin-bottom: 4px; }
   .seg { display: flex; gap: 4px; margin-top: 6px; } .seg button { flex: 1; background: #1c2128; color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 4px; font: 600 12px system-ui; cursor: pointer; }
   .seg button.on { background: #e8eaed; color: #111; }
-  .stats { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+  .stats { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; margin-top: 8px; font-variant-numeric: tabular-nums; }
   .stats b { text-align: right; } .stats .h { grid-column: 1 / -1; color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; margin-top: 6px; }
   #legend { font-size: 12px; }
   /* layout: controls on the left, legend + numbers stacked on the right; every panel collapses (state kept per viewer) */
@@ -29,6 +29,11 @@
   .cb { background: none; border: 0; color: var(--muted); font-size: 14px; line-height: 1; cursor: pointer; padding: 2px 4px; border-radius: 4px; transition: transform .2s; }
   .cb:hover { color: var(--fg); background: #1c2128; }
   .pb { margin-top: 6px; } .cp.collapsed .pb { display: none; } .cp.collapsed .cb { transform: rotate(-90deg); }
+  .stats details.more { grid-column: 1 / -1; margin-top: 10px; border-top: 1px solid var(--line); padding-top: 6px; } .stats details.more summary { cursor: pointer; color: var(--muted); font-size: 11.5px; }
+  .stats .n1 { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); margin-top: 1px; } .stats .n1 i { flex: 1; height: 7px; border-radius: 4px; background: #262c34; overflow: hidden; } .stats .n1 i b { display: block; height: 100%; }
+  .stats .big { font-size: 17px; } .stats .note { grid-column: 1 / -1; color: var(--muted); font-size: 11px; line-height: 1.4; }
+  #legX:not(:empty) { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; font-size: 12px; } #legX .lh { color: var(--muted); font-size: 11px; margin-top: 4px; }
+  #legX .ramp { height: 9px; border-radius: 3px; margin: 3px 0 1px; } #legX .rl { display: flex; justify-content: space-between; color: var(--muted); font-size: 10.5px; }
   #numP .stats { margin-top: 0; } #numP .stats .h:first-child { margin-top: 0; }
   .sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: -2px; }
   #src { bottom: 12px; right: 12px; max-width: 420px; max-height: 50vh; overflow: auto; font-size: 11px; color: var(--muted); }
@@ -179,6 +184,7 @@ body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; 
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
+<link rel="stylesheet" href="css/ink.css?v=8">
 </head>
 <body>
 <div id="info" class="panel cp" data-k="ctl">
@@ -195,16 +201,16 @@ body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; 
   <div class="seg" id="groundSeg"><button data-v="sat" class="on">Ground: satellite</button><button data-v="lc">Land cover</button></div>
   <div class="tog"><label><input type="checkbox" id="tTrees" checked> Trees</label><label><input type="checkbox" id="tLab" checked> Names</label><label><input type="checkbox" id="tVil" checked> Villages</label><label title="Rain that day from ILDAS"><input type="checkbox" id="tRain"> Rain <span id="rainInfo" style="opacity:.7"></span></label><label><input type="checkbox" id="tSnd" checked> Sound</label><label><input type="checkbox" id="tFloat" checked> Boats</label><label><input type="checkbox" id="tTraffic" checked> Traffic</label><label title="MODEL: high ground that stays dry above the worst water seen this season + a margin, and walk time to it"><input type="checkbox" id="tSafe"> Safe spots <select id="safeM" style="font-size:11px"><option value="0.5">+0.5 m</option><option value="1" selected>+1 m</option><option value="2">+2 m</option></select></label><label title="Power cuts: MODEL risk from today's water (equation fitted on June 2022 night lights), or the MEASURED June 2022 night-light drop"><input type="checkbox" id="tPow"> Power <select id="powM" style="font-size:11px"><option value="risk" selected>risk (MODEL)</option><option value="seen">lights 2022 (MEASURED)</option></select></label></div>
   <div class="seg" id="vilSeg" style="display:none"><button data-v="census" class="on">Villages: Census 2011</button><button data-v="soi">Survey of India</button></div>
-  <button id="aboutBtn">&#9432; How this map is made: what is measured, modelled, assumed</button>
+  <button id="aboutBtn">How this map is made: what is measured, modelled, assumed</button>
   </div>
 </div>
 <div id="side">
-  <div id="legendP" class="panel cp" data-k="leg"><div class="ph"><span class="pt">Legend</span><button class="cb" title="Collapse / expand">&#9662;</button></div><div class="pb"><div id="legend"></div></div></div>
+  <div id="legendP" class="panel cp" data-k="leg"><div class="ph"><span class="pt">Legend</span><button class="cb" title="Collapse / expand">&#9662;</button></div><div class="pb"><div id="legend"></div><div id="legX"></div></div></div>
   <div id="numP" class="panel cp" data-k="num"><div class="ph"><span class="pt">Numbers</span><button class="cb" title="Collapse / expand">&#9662;</button></div>
     <div class="pb"><div class="stats" id="stats"></div><div id="omkar"></div><div id="ildas"></div></div></div>
 </div>
 <div id="drone" class="panel"><b>Drone</b> <span id="alt"></span><br>W A S D move · Q / E down / up · arrows turn / tilt · Shift fast · click map first</div>
-<div id="viewBar"><button id="hideBtn" title="Hide all panels (H)">&#9711; Hide panels</button><button id="tourBtn" title="Scenic drone tour of this area (T)">&#127909; Scenic tour</button><button id="fsBtn" title="Full screen (F)">&#10530; Full screen</button><button id="mapBtn" title="All of Assam: every window on the state map" onclick="location.href='assam.html'">&#9638; Assam map</button></div>
+<div id="viewBar"><button id="hideBtn" title="Hide all panels (H)">Hide panels</button><button id="tourBtn" title="Scenic drone tour of this area (T)">Scenic tour</button><button id="fsBtn" title="Full screen (F)">Full screen</button><button id="mapBtn" title="All of Assam: every window on the state map" onclick="location.href='assam.html'">Assam map</button></div>
 <div id="about" class="panel"></div>
 <div id="tip"></div>
 <script type="module">
@@ -219,7 +225,7 @@ import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { buildAgents, agentMaterial } from "./js/agents.js";
 import { trainTypes, RAKES } from "./js/trains.js";
 import { computeSafe, routes as safeRoutes, cutClusters, chamfer } from "./js/safe.js";
-import { safeExplainHTML, mountSafeExplain, SAFE_EXPLAIN_CSS } from "./js/safe_explain.js";
+import { safeExplainHTML, mountSafeExplain, SAFE_EXPLAIN_CSS } from "./js/safe_explain.js?v=ink2";
 document.head.insertAdjacentHTML("beforeend", `<style>${SAFE_EXPLAIN_CSS}</style>`);
 
 const qs = new URLSearchParams(location.search);
@@ -1036,7 +1042,8 @@ function update() {
   const nF = labels.filter(l => l.poi && !MINOR.has(l.poi.c)).length;
   window.__safeTick?.(); window.__powTick?.(); const wet = blds.length - cnt[0], band = [0, 0, 0, 0, 0]; if ($("tlB")) $("tlB").textContent = `${wet.toLocaleString("en-IN")} buildings with water`;
   for (let i = 0; i < GR * GC; i++) { if (perm[i]) continue; const d = level[i] + delta - ground[i]; if (d > 0.05) band[d < .5 ? 0 : d < 1 ? 1 : d < 2 ? 2 : d < 3 ? 3 : 4] += RES * RES / 1e6; }
-  $("stats").innerHTML = `<span class="h">Flood depth (MODEL, 30 m)</span>` + DBANDS.map((b, i) => `<span>&nbsp;&nbsp;${b[0]}</span><b>${band[i].toFixed(2)} km&sup2;</b>`).join("") +
+  const dec = (window.__safeHTML?.() || "") + (window.__powHTML?.() || ""), moreOpen = $("moreD") ? $("moreD").open : !dec;
+  const rest = `<span class="h">Flood depth (MODEL, 30 m)</span>` + DBANDS.map((b, i) => `<span>&nbsp;&nbsp;${b[0]}</span><b>${band[i].toFixed(2)} km&sup2;</b>`).join("") +
     `<span>&nbsp;&nbsp;River / permanent water</span><b>${(perm.reduce((a, b) => a + b, 0) * RES * RES / 1e6).toFixed(2)} km&sup2;</b>` +
     `<span class="h">Buildings</span><span>In view</span><b>${blds.length}</b><span>With water</span><b>${wet}</b>` +
     CLASSES.slice(1).map((k, i) => `<span>&nbsp;&nbsp;${k.name}</span><b>${cnt[i + 1]}</b>`).join("") +
@@ -1045,7 +1052,9 @@ function update() {
     (C ? `<span class="h">Facilities (OSM)</span><span>Mapped here</span><b>${C.osm.pois.length}</b><span>With water</span><b>${wetF.length}</b>` +
       wetF.sort((a, b) => b[1] - a[1]).slice(0, 6).map(([p, d]) => `<span>&nbsp;&nbsp;${p.n || POIS[p.c]?.[2] || p.c}</span><b>${d.toFixed(1)} m</b>`).join("") : "") +
     (C?.trees ? `<span class="h">Trees (Meta 1 m canopy)</span><span>Crowns</span><b>${C.trees.n.toLocaleString("en-IN")}</b><span>Canopy &ge; 3 m</span><b>${Math.round(C.trees.canopy_share * 100)}%</b>` : "") +
-    (window.__safeHTML?.() || "") + (window.__powHTML?.() || "") + (C?.lc ? `<span class="h">Land cover ${C.lc.year} (MODEL)</span>` + [1, 2, 3, 5, 6].map(k => `<span>&nbsp;&nbsp;${C.lc.classes[k]}</span><b>${Math.round(C.lc.share[C.lc.classes[k]] * 100)}%</b>`).join("") : "");
+    (C?.lc ? `<span class="h">Land cover ${C.lc.year} (MODEL)</span>` + [1, 2, 3, 5, 6].map(k => `<span>&nbsp;&nbsp;${C.lc.classes[k]}</span><b>${Math.round(C.lc.share[C.lc.classes[k]] * 100)}%</b>`).join("") : "");
+  $("stats").innerHTML = dec ? dec + `<details id="moreD" class="more"${moreOpen ? " open" : ""}><summary>More: flood depth, buildings, roads, facilities</summary><div class="stats">${rest}</div></details>` : rest;
+  $("legX").innerHTML = (window.__safeLeg?.() || "") + (window.__powLeg?.() || "");
 }
 const DBANDS = [["< 0.5 m", "#9ed9f2"], ["0.5 - 1 m", "#59a8e0"], ["1 - 2 m", "#296bbf"], ["2 - 3 m", "#1f3894"], ["> 3 m", "#40126b"]];
 function buildAll() { buildTerrain(); buildBuildings(); buildRoads(); buildTrees(); buildLabels(); update(); renderer.shadowMap.needsUpdate = true; window.__rebuildTraffic?.(); }
@@ -1288,10 +1297,10 @@ document.querySelectorAll(".cp").forEach(p => { const k = "s25col_" + p.dataset.
 let droneT = setTimeout(() => $("drone").classList.add("idle"), 7000);
 addEventListener("keydown", e => { if (!"wasdqe".includes(e.key.toLowerCase()) && !e.key.startsWith("Arrow")) return; $("drone").classList.remove("idle"); clearTimeout(droneT); droneT = setTimeout(() => $("drone").classList.add("idle"), 5000); });
 // view: hide all panels (H) and full screen (F); the two buttons stay so the view can be restored
-const setHide = on => { document.body.classList.toggle("hideui", on); $("hideBtn").innerHTML = on ? "&#9673; Show panels" : "&#9711; Hide panels"; };
+const setHide = on => { document.body.classList.toggle("hideui", on); $("hideBtn").innerHTML = on ? "Show panels" : "Hide panels"; };
 const toggleFS = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
 $("hideBtn").onclick = () => setHide(!document.body.classList.contains("hideui")); $("fsBtn").onclick = toggleFS;
-document.addEventListener("fullscreenchange", () => { $("fsBtn").innerHTML = document.fullscreenElement ? "&#10529; Exit full screen" : "&#10530; Full screen"; });
+document.addEventListener("fullscreenchange", () => { $("fsBtn").innerHTML = document.fullscreenElement ? "Exit full screen" : "Full screen"; });
 addEventListener("keydown", e => { if (e.target.closest && e.target.closest("input, select, textarea")) return; if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === "h" || e.key === "H") setHide(!document.body.classList.contains("hideui")); else if (e.key === "f" || e.key === "F") toggleFS(); });
 addEventListener("keydown", e => { if (e.key === "Escape") $("about").classList.remove("on"); });
@@ -1621,11 +1630,29 @@ function safeDraw() {
   scene.add(g);
 }
 function safeHTML() { const S = SAFE.S; if (!SAFE.on || !S) return ""; const st = S.st, f = v => Math.round(v).toLocaleString("en-IN"), P_ = st.pop || 1;
-  return `<span class="h">Safe spots (MODEL, +${$("safeM").value} m) &middot; <a href="safe.html" style="color:#7fd3ff">all Assam</a></span><span>Safe patches</span><b>${st.patches}</b><span>&nbsp;&nbsp;room for</span><b>${f(st.cap)}</b>` +
-    `<span>People in view</span><b>${f(st.pop)}</b><span>&nbsp;&nbsp;walk &le; 15 min</span><b>${Math.round(st.in15 / P_ * 100)}%</b><span>&nbsp;&nbsp;15-30 min</span><b>${Math.round(st.in30 / P_ * 100)}%</b>` +
-    `<span>&nbsp;&nbsp;30-60 min</span><b>${Math.round(st.in60 / P_ * 100)}%</b><span>&nbsp;&nbsp;&gt; 60 min</span><b>${Math.round(st.over60 / P_ * 100)}%</b><span>&nbsp;&nbsp;cut off by the flood</span><b style="color:#ff6b6b">${f(st.cutFlood)}</b><span>&nbsp;&nbsp;river islands (boat only)</span><b style="color:#ffb27a">${f(st.island)}</b>` +
-    (st.sh ? `<span>Schools / halls checked</span><b>${st.sh}</b><span>&nbsp;&nbsp;pass the safe test</span><b style="color:#3dff9a">${st.shOk}</b>` +
-      `<span>&nbsp;&nbsp;reachable on foot today</span><b>${st.shReach}</b><span>&nbsp;&nbsp;room inside them</span><b>${f(st.shCap)}</b><span>&nbsp;&nbsp;people nearest one</span><b>${f(st.shDemand)}</b>` : ""); }
+  const G = S.P.filter(p => p.kind !== "shelter"), gKm = G.reduce((a, p) => a + p.area, 0) / 1e6, gCap = G.reduce((a, p) => a + p.cap, 0);
+  const SH = S.SH.filter(h => h.ok && h.reach && (!BW || !BW.mask || BW.mask[BW.cellIdx[h.cell]])), load = st.shCap ? st.shDemand / st.shCap : 0, over = SH.filter(h => (h.demand || 0) > h.cap).length;
+  const nm = h => (h.name.length > 30 ? h.name.slice(0, 29) + "…" : h.name).replace(/</g, "&lt;"), bar = (v, col) => `<i><b style="width:${Math.min(100, v)}%;background:${col}"></b></i>`;
+  const top = SH.filter(h => h.demand > 0).sort((a, b) => b.demand - a.demand).slice(0, 3);
+  return `<span class="h">1 · Who is cut off (MODEL, +${$("safeM").value} m)</span>` +
+    `<span>Cut off: boat needed</span><b class="big" style="color:#ff6b6b">${f(st.cutFlood)}</b>` +
+    `<span>River islands: boat all year</span><b style="color:#ffb27a">${f(st.island)}</b><span>People in this district</span><b>${f(st.pop)}</b>` +
+    `<span class="h">2 · Where they can go</span>` +
+    `<span>Walk to safety &le; 15 min</span><b>${Math.round(st.in15 / P_ * 100)}%</b><span>&nbsp;&nbsp;15-60 min</span><b>${Math.round((st.in30 + st.in60) / P_ * 100)}%</b><span>&nbsp;&nbsp;over 1 hour</span><b>${Math.round(st.over60 / P_ * 100)}%</b>` +
+    `<span title="Open ground at least ${$("safeM").value} m above the worst water seen, slope &le; 4&deg;, 60 m from the water edge">Safe open ground</span><b>${gKm.toFixed(1)} km&sup2;</b>` +
+    `<span>&nbsp;&nbsp;room on it</span><b>${gCap >= st.pop ? "fits everyone" : f(gCap)}</b>` +
+    (st.sh ? `<span>Safe schools / halls reachable</span><b style="color:#3dff9a">${st.shReach} <small style="color:var(--muted);font-weight:400">of ${st.sh} checked</small></b>` +
+      (st.shOk > st.shReach ? `<span>&nbsp;&nbsp;safe but boat access only</span><b style="color:#ffb347">${st.shOk - st.shReach}</b>` : "") +
+      `<span title="People whose nearest safe spot is a school or hall, divided by the room inside those buildings">Shelter load: people nearest &divide; room</span><b style="color:${load > 1 ? "#ff8a5a" : "#3dff9a"}">${load.toFixed(1)}&times;</b>` +
+      `<div class="n1">${bar(Math.min(1, 1 / Math.max(load, 1e-9)) * 100, load > 1 ? "#ff8a5a" : "#3dff9a")}<span>${f(st.shDemand)} people &middot; room for ${f(st.shCap)} &middot; ${over} of ${SH.length} over capacity</span></div>` +
+      top.map(h => `<span>&nbsp;&nbsp;${nm(h)}</span><b style="color:${h.demand > h.cap ? "#ff8a5a" : "inherit"}">${f(h.demand)} / ${f(h.cap)}</b>`).join("") +
+      (top.length ? `<div class="note">Busiest shelters: people nearest / room inside (size ASSUMED where no footprint).</div>` : "") : "") +
+    `<div class="note"><a href="safe.html" style="color:#7fd3ff">Compare all districts &rarr;</a></div>`; }
+function safeLeg() { if (!SAFE.on || !SAFE.S) return ""; const sw = (c, t, o = "") => `<div><span class="sw" style="background:${c};${o}"></span>${t}</div>`;
+  return `<div class="lh">Safe spots (MODEL)</div>` + sw("#6fe3a5", "Safe open ground, brighter = higher") + sw("#7dffb0", "Walking route", "height:4px;vertical-align:2px") +
+    sw("#3dff9a", "School / hall: safe, reachable on foot") + sw("#ffb347", "School / hall: safe, boat access only") + sw("#ff5a5a", "School / hall: in the worst water") +
+    sw("#ff6b6b", "Label: people cut off, boat needed", "border-radius:6px"); }
+window.__safeLeg = safeLeg;
 $("tSafe").onchange = e => { SAFE.on = e.target.checked; if (SAFE.on) safeRun(true); else { safeClear(); update(); } };
 $("safeM").onchange = () => SAFE.on && safeRun(true);
 window.__safe = () => SAFE.S && { st: SAFE.S.st, top: SAFE.S.P.slice().sort((a, b) => b.demand - a.demand).slice(0, 5).map(p => ({ x: Math.round(p.x), y: Math.round(p.y), cap: p.cap, demand: Math.round(p.demand), fb: +p.fb.toFixed(2) })), cut: SAFE.S.cut.slice(0, 5), sh: SAFE.S.SH.map(h => ({ x: Math.round(h.x), y: Math.round(h.y), src: h.src, name: h.name, cat: h.cat, ok: h.ok, mode: h.mode, reach: h.reach, cap: h.cap, wd: +h.wd.toFixed(2), fb: +h.fb.toFixed(2), fl: h.fl, area: Math.round(h.area), why: h.why, demand: Math.round(h.demand || 0) })) };
@@ -1655,21 +1682,21 @@ async function powRun(force) {
   for (let j = 0; j < GR * GC; j++) { if (inD && !inD[j]) continue; const r = (j / GC) | 0, c = j % GC, pp = P_ ? P_[(GR - 1 - r) * GC + c] : 0; if (!(pp > 0)) continue;
     const lon = lo0 + (c + .5) * RES / kx, lat = la0 + (r + .5) * RES / 110574, pc = Math.floor((lon - J.lon_w) / J.deg), pr = Math.floor((J.lat_n - lat) / J.deg);
     if (pc < 0 || pr < 0 || pc >= J.W || pr >= J.H) continue; const k = pr * J.W + pc, d = perm[j] ? 0 : level[j] + delta - ground[j]; pop[k] += pp; if (d > .05) { fl[k] += pp; dp[k] += pp * d; } }
-  const B = []; let pAll = 0, pRisk = 0, pDark = 0, pKept = 0;
+  let B = []; let pAll = 0, pRisk = 0, pDark = 0, pKept = 0;
   for (let k = 0; k < N; k++) { if (pop[k] < 50) continue; const fs = fl[k] / pop[k], de = fl[k] ? dp[k] / fl[k] : 0;
     if (mode === "risk") { const rk = 100 * (E.out_per_fshare * fs + E.out_per_depth_m * de); if (fs < .02) continue; pAll += pop[k]; if (rk >= 5) pRisk += pop[k];
       B.push({ k, v: rk, pop: pop[k], fs, de }); }
     else { const dr = J.dropA[k]; if (dr === -128) continue; const ex = dr - (J.dry_drop ?? 0); pAll += pop[k]; if (ex >= 10) pDark += pop[k]; if (ex <= -10) pKept += pop[k];
       B.push({ k, v: ex, dr, rec: J.recA[k], pop: pop[k], fs }); } }
-  POW.st = { mode, pAll, pRisk, pDark, pKept, n: B.length };
+  POW.st = { mode, pAll, pRisk, pDark, pKept, n: B.length }; if (mode !== "risk") B = B.filter(b => Math.abs(b.v) >= 10);   // no-change tiles hidden: they are the monsoon dimming every place shares
   const V = U.uV.value, zAt = (x, y) => (sample(ground, x, y) - Z0) * V, g = POW.g = new THREE.Group(), w = J.deg * kx, h = J.deg * 110574;
   const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
-  const im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .5, depthWrite: false, depthTest: false }), Math.max(1, B.length));   // map overlay: drawn on top, no z-fighting with uneven ground
+  const im = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .55, depthWrite: false, depthTest: false }), Math.max(1, B.length));   // map overlay: drawn on top, no z-fighting with uneven ground
   const _m = new THREE.Matrix4(), _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(w * .94, 1, h * .94), col = new THREE.Color();
-  const cLo = new THREE.Color(0xffe08a), cHi = new THREE.Color(0xff3b1f), cOk = new THREE.Color(0x58b8ff), cMid = new THREE.Color(0x9a9a9a);
+  const cLo = new THREE.Color(0xffe08a), cHi = new THREE.Color(0xff3b1f), cOk = new THREE.Color(0x58b8ff), cMid = new THREE.Color(0x9a9a9a), cDk0 = new THREE.Color(0xffb09a), cOk0 = new THREE.Color(0xb3e0ff);
   B.forEach((b, i) => { const pr = (b.k / J.W) | 0, pc = b.k % J.W, x = (J.lon_w + (pc + .5) * J.deg - lo0) * kx, y = (J.lat_n - (pr + .5) * J.deg - la0) * 110574;
     b.x = x; b.y = y; _p.set(x, zAt(x, y) + 3, SIZE_Y - y); im.setMatrixAt(i, _m.compose(_p, _q, _s));
-    im.setColorAt(i, mode === "risk" ? col.copy(cLo).lerp(cHi, Math.min(1, b.v / 10)) : b.v >= 0 ? col.copy(cMid).lerp(cHi, Math.min(1, b.v / 40)) : col.copy(cMid).lerp(cOk, Math.min(1, -b.v / 40))); });
+    im.setColorAt(i, mode === "risk" ? col.copy(cLo).lerp(cHi, Math.min(1, b.v / 10)) : b.v >= 0 ? col.copy(cDk0).lerp(cHi, Math.min(1, (b.v - 10) / 30)) : col.copy(cOk0).lerp(cOk, Math.min(1, (-b.v - 10) / 30))); });
   im.count = B.length; im.renderOrder = 20; im.frustumCulled = false; g.add(im);
   const lab = (cls, html, x, y) => { const el = document.createElement("div"); el.className = "powL " + cls; el.innerHTML = html; const o = new CSS2DObject(el); o.position.set(x, zAt(x, y) + 30, SIZE_Y - y); g.add(o); };
   const f = v => Math.round(v).toLocaleString("en-IN");
@@ -1678,18 +1705,22 @@ async function powRun(force) {
     B.filter(b => b.v <= -15).sort((a, b) => b.pop - a.pop).slice(0, 3).forEach(b => lab("ok", `Lights held <small>· &minus;${Math.max(0, b.dr)}% vs &minus;${Math.round(J.dry_drop)}% · ${f(b.pop)} people</small>`, b.x, b.y)); }
   scene.add(g); update(); }
 function powHTML() { if (!POW.on || !POW.st) return ""; const s = POW.st, f = v => Math.round(v).toLocaleString("en-IN"), J = POW.J;
-  if (s.none) return `<span class="h">Power cuts</span><span>No night-light data for this view</span><b>-</b>`;
+  if (s.none) return `<span class="h">3 · Power check</span><span>No night-light data for this view</span><b>-</b>`;
   const E = J.eq;
-  if (s.mode === "risk") return `<span class="h">Power-cut risk from today's water (MODEL)</span><span>People in ~460 m blocks with water</span><b>${f(s.n ? s.pAll : 0)}</b>` +
+  if (s.mode === "risk") return `<span class="h">3 · Power-cut risk from today's water (MODEL)</span><span>People in ~460 m blocks with water</span><b>${f(s.n ? s.pAll : 0)}</b>` +
     `<span>&nbsp;&nbsp;in blocks with risk &ge; +5 pts</span><b style="color:#ff7a5a">${f(s.pRisk)}</b>` +
     `<span title="Fitted on ${E.pixels.toLocaleString("en-IN")} pixels in ${E.districts} districts, June 2022 wave, district fixed effects">Equation: chance lights fall by half</span><b>+${(E.out_per_fshare * 100).toFixed(1)} pts per 100% people in water, +${(E.out_per_depth_m * 100).toFixed(1)} per m</b>` +
     `<span>&nbsp;&nbsp;light drop</span><b>+${E.drop_per_fshare.toFixed(1)} pts per 100% (95%: ${E.ci_fshare[0].toFixed(1)} to ${E.ci_fshare[1].toFixed(1)})</b>`;
-  return `<span class="h">Night lights, ${J.label} (MEASURED)</span><span>District dry places dimmed (monsoon, cloud)</span><b>&minus;${Math.round(J.dry_drop ?? 0)}%</b>` +
-    `<span>&nbsp;&nbsp;people where lights fell &ge; 10 pts more</span><b style="color:#ff7a5a">${f(s.pDark)}</b><span>&nbsp;&nbsp;people where lights held &ge; 10 pts better</span><b style="color:#8fd6ff">${f(s.pKept)}</b>` +
-    `<span>Source</span><b style="font-weight:500">NASA Black Marble, 2 satellites, cloud-free nights</b>`; }
+  return `<span class="h">3 · Power check: night lights, ${J.label} (MEASURED)</span>` +
+    `<span>People: lights fell &ge; 10 pts extra</span><b class="big" style="color:#ff7a5a">${f(s.pDark)}</b><span>People: lights held &ge; 10 pts better</span><b style="color:#8fd6ff">${f(s.pKept)}</b>` +
+    `<div class="note">Every place dims in the monsoon (haze, thin cloud): this district's dry places fell ${Math.round(J.dry_drop ?? 0)}% anyway. Only the change on top of that counts here; places within 10 pts of it are not drawn. Source: NASA Black Marble, 2 satellites, cloud-free nights.</div>`; }
 $("tPow").onchange = e => { POW.on = e.target.checked; if (POW.on) powRun(true); else { powClear(); POW.st = null; update(); } };
 $("powM").onchange = () => POW.on && powRun(true);
-window.__powHTML = powHTML; window.__powTick = () => { if (POW.on) setTimeout(() => powRun(false), 0); };
+function powLeg() { if (!POW.on || !POW.st || POW.st.none) return "";
+  if (POW.st.mode === "risk") return `<div class="lh">Power-cut risk from today's water (MODEL)</div><div class="ramp" style="background:linear-gradient(90deg,#ffe08a,#ff3b1f)"></div><div class="rl"><span>+0 pts</span><span>+10 pts or more</span></div>`;
+  return `<div class="lh">Night lights vs the district's dry places (MEASURED)</div><div class="ramp" style="background:linear-gradient(90deg,#58b8ff,#b3e0ff 40%,transparent 40%,transparent 60%,#ffb09a 60%,#ff3b1f)"></div>` +
+    `<div class="rl"><span>40 pts better</span><span>no change: hidden</span><span>40 pts darker</span></div>`; }
+window.__powLeg = powLeg; window.__powHTML = powHTML; window.__powTick = () => { if (POW.on) setTimeout(() => powRun(false), 0); };
 window.__powOn = (m = "risk") => { $("powM").value = m; $("tPow").checked = true; POW.on = true; return powRun(true); }; window.__pow = () => POW.st;
 if (qs.has("power")) setTimeout(() => window.__powOn(qs.get("power") || "risk"), 2600);
    // index.html?big=<slug>&s=0&safe=1 opens with safe spots on
@@ -1743,7 +1774,7 @@ async function startTour() {
   if (T4.on) { setDay(Math.max(0, T4.passes[0].k - 6)); T4.play = true; $("tlPlay").innerHTML = "&#10074;&#10074;"; }   // 4D tour: the monsoon plays while the drone flies
 }
 function stopTour() {
-  if (!TOUR.on) return; TOUR.on = false; document.body.classList.remove("tour"); $("tourCap").classList.remove("on"); $("tourBtn").innerHTML = "&#127909; Scenic tour";
+  if (!TOUR.on) return; TOUR.on = false; document.body.classList.remove("tour"); $("tourCap").classList.remove("on"); $("tourBtn").innerHTML = "Scenic tour";
   controls.update(); if (LOD) { lodT = 0; lodF = 17; lodTick(); }
 }
 const ease = t => t * t * t * (t * (t * 6 - 15) + 10);

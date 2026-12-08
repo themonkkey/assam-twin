@@ -2,13 +2,13 @@
 // Used in the map's About panel (index.html) and on the all-Assam page (safe.html). Drawing is illustrative; the rules are the ones in js/safe.js.
 export const SAFE_EXPLAIN_CSS = `
 .sx-lab { padding: 16px; } .sx-ctl { display: flex; align-items: center; gap: 18px; margin-top: 12px; flex-wrap: wrap; } .sx-ctl label { display: flex; gap: 10px; align-items: center; color: var(--ink); }
-.sx-ctl input[type=range] { -webkit-appearance: none; appearance: none; width: 200px; height: 10px; border-radius: 999px; background: #161a1e; box-shadow: inset 2px 2px 4px rgba(0,0,0,.6); }
-.sx-ctl input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; border-radius: 50%; background: var(--sand); cursor: grab; box-shadow: 2px 3px 6px rgba(0,0,0,.5), inset 2px 2px 2px rgba(255,255,255,.5); }
-.sx-ctl input[type=range]::-moz-range-thumb { width: 22px; height: 22px; border: 0; border-radius: 50%; background: var(--sand); }
+.sx-ctl input[type=range] { -webkit-appearance: none; appearance: none; width: 200px; height: 2px; border-radius: 0; background: rgba(237,234,228,.26); }
+.sx-ctl input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 10px; height: 18px; border-radius: 0; background: var(--ink); cursor: grab; }
+.sx-ctl input[type=range]::-moz-range-thumb { width: 10px; height: 18px; border: 0; border-radius: 0; background: var(--ink); }
 .sx-ctl b { color: var(--sand); font-variant-numeric: tabular-nums; } .sx-ctl .dim { opacity: .35; pointer-events: none; }
-#sxSvg { width: 100%; height: auto; border-radius: 14px; display: block; }
-.sx-rules { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; } .sx-rules div { padding: 10px 12px; border-radius: 14px; background: #1a1e23; box-shadow: inset 2px 3px 7px rgba(0,0,0,.45); line-height: 1.5; color: #d6d0c6; font-size: 12.5px; }
-.sx-rules b:first-child { display: block; font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--sand); margin-bottom: 3px; }
+#sxSvg { width: 100%; height: auto; display: block; border: 1px solid rgba(237,234,228,.12); }
+.sx-rules { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; } .sx-rules div { padding: 12px 14px; border: 1px solid rgba(237,234,228,.12); line-height: 1.55; color: rgba(237,234,228,.76); font-size: 12.5px; }
+.sx-rules b:first-child { display: block; font: 400 9px/1.6 "Syncopate", system-ui, sans-serif; letter-spacing: .22em; text-transform: uppercase; color: rgba(237,234,228,.46); margin-bottom: 6px; }
 @media (max-width: 640px) { .sx-rules { grid-template-columns: 1fr; } }`;
 
 const STEPS = ["Worst water of the season", "1 m clear above it", "Room to stand", "Schools and halls", "Walk there today"];
@@ -60,10 +60,10 @@ export function safeExplainHTML(card) {
 export function mountSafeExplain(root) {
   const $ = id => root.querySelector("#" + id); if (!$("sxSvg")) return;
   let step = 0; const seen = new Set([0]);
-  const pill = (x, y, t, bg, fg = "#14181c") => `<g><rect x="${x - 4}" y="${y - 13}" width="${t.length * 6.3 + 12}" height="19" rx="9.5" fill="${bg}"/><text x="${x + 2}" y="${y + 1}" fill="${fg}" font-weight="700" font-size="11">${t}</text></g>`;
-  const bld = (x, fl, w, col) => { const g = gh(x), b = Y(g), H = fl * 3 * PX; let s = `<rect x="${x - w / 2}" y="${b - H}" width="${w}" height="${H}" fill="#e9dcc0" stroke="#6b5a40"/>`;
-    for (let f = 1; f < fl; f++) s += `<line x1="${x - w / 2}" y1="${b - f * 3 * PX}" x2="${x + w / 2}" y2="${b - f * 3 * PX}" stroke="#6b5a40" stroke-width="1.4"/>`;
-    for (let f = 0; f < fl; f++) s += `<rect x="${x - w / 2 + 5}" y="${b - f * 3 * PX - 24}" width="8" height="9" fill="#9fd4e8"/><rect x="${x + w / 2 - 13}" y="${b - f * 3 * PX - 24}" width="8" height="9" fill="#9fd4e8"/>`;
+  const pill = (x, y, t, bg) => `<g font-family="Space Grotesk, system-ui, sans-serif"><rect x="${x - 4}" y="${y - 13}" width="${t.length * 6 + 14}" height="19" fill="#161513" opacity=".9"/><rect x="${x - 4}" y="${y - 13}" width="2" height="19" fill="${bg}"/><text x="${x + 5}" y="${y + 1}" fill="#edeae4" font-weight="500" font-size="11">${t}</text></g>`;
+  const bld = (x, fl, w, col) => { const g = gh(x), b = Y(g), H = fl * 3 * PX; let s = `<rect x="${x - w / 2}" y="${b - H}" width="${w}" height="${H}" fill="#cfcac0" stroke="#000"/>`;
+    for (let f = 1; f < fl; f++) s += `<line x1="${x - w / 2}" y1="${b - f * 3 * PX}" x2="${x + w / 2}" y2="${b - f * 3 * PX}" stroke="#000" stroke-width="1.4"/>`;
+    for (let f = 0; f < fl; f++) s += `<rect x="${x - w / 2 + 5}" y="${b - f * 3 * PX - 24}" width="8" height="9" fill="#1a1a1a"/><rect x="${x + w / 2 - 13}" y="${b - f * 3 * PX - 24}" width="8" height="9" fill="#1a1a1a"/>`;
     return s + `<polygon points="${x - w / 2 - 4},${b - H} ${x},${b - H - 12} ${x + w / 2 + 4},${b - H}" fill="${col}"/>`; };
   function draw() {
     const m = [0.5, 1, 2, 3][+$("sxMargin").value], hT = +$("sxToday").value / 10;
@@ -71,38 +71,38 @@ export function mountSafeExplain(root) {
     $("sxM").classList.toggle("dim", step < 1); $("sxT").classList.toggle("dim", step < 4);
     const gp = "M" + G.map(([x, h]) => `${x} ${Y(h)}`).join(" L") + ` L760 250 L0 250 Z`;
     const wfill = (lev, col, op) => { let d = "", on = false; for (let x = 0; x <= W; x += 2) { const w = gh(x) < lev || (x >= RIV[0] && x <= RIV[1]); if (w && !on) { d += `M${x} ${Y(lev)} `; on = true; } if (w) d += `L${x} ${Y(Math.min(lev, gh(x)))} `; if (!w && on) { d += `L${x} ${Y(lev)} Z `; on = false; } } if (on) d += `L${W} ${Y(lev)} Z`; return `<path d="${d}" fill="${col}" opacity="${op}"/>`; };
-    let s = `<defs><linearGradient id="sxSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#24345f"/><stop offset="1" stop-color="#6f86ad"/></linearGradient>
-      <pattern id="sxH" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#e8c27c" opacity=".15"/><line x1="0" y1="0" x2="0" y2="8" stroke="#e8c27c" stroke-width="2" opacity=".5"/></pattern></defs>
+    let s = `<defs><linearGradient id="sxSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#161513"/><stop offset="1" stop-color="#1e1d1a"/></linearGradient>
+      <pattern id="sxH" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="8" height="8" fill="#edeae4" opacity=".04"/><line x1="0" y1="0" x2="0" y2="8" stroke="#edeae4" stroke-width="1" opacity=".35"/></pattern></defs>
       <rect width="760" height="250" fill="url(#sxSky)"/>`;
     s += wfill(step >= 4 ? hT : HW, "#2a6f9e", step >= 4 ? .85 : step === 0 ? .55 : .3);
-    s += `<path d="${gp}" fill="#6e7d4a" stroke="#3b4526" stroke-width="1.5"/>`;
+    s += `<path d="${gp}" fill="#2a2825" stroke="rgba(237,234,228,.46)" stroke-width="1"/>`;
     s += `<rect x="${RIV[0]}" y="${Y(0.6)}" width="${RIV[1] - RIV[0]}" height="${BASE - Y(0.6) + 20}" fill="#1d5a86"/>`;
     // safe ground (steps 2-3): cells with freeboard >= m; step 3 also slope, 60 m buffer and size
     const ok = []; let cur = null;
     for (let x = 0; x <= W; x += 2) { const f = gh(x) - HW, sl = Math.abs(gh(x + 2) - gh(x - 2)) / (4 * MPX), good = f >= m && (step < 2 || sl <= Math.tan(4 * Math.PI / 180));
       if (good) { if (!cur) ok.push(cur = [x, x]); cur[1] = x; } else cur = null; }
     const edgeBuf = 60 / MPX, patches = step >= 2 ? ok.map(([a, b]) => [a > 2 ? a + edgeBuf : a, b < W - 2 ? b - edgeBuf : b]).filter(([a, b]) => (b - a) * MPX >= 90) : ok;
-    if (step >= 1) for (const [a, b] of patches) { let d = `M${a} ${Y(gh(a))}`; for (let x = a; x <= b; x += 2) d += ` L${x} ${Y(gh(x))}`; s += `<path d="${d}" stroke="#3dff9a" stroke-width="6" fill="none" stroke-linecap="round" opacity=".9"/>`; }
-    if (step >= 1 && step < 4) s += `<rect x="0" y="${Y(HW + m)}" width="760" height="${m * PX}" fill="url(#sxH)"/>` + pill(200, Y(HW + m) - 6, `worst water + ${m} m`, "#e8c27c");
-    s += `<line x1="0" y1="${Y(HW)}" x2="760" y2="${Y(HW)}" stroke="#9cd9ff" stroke-width="2" stroke-dasharray="8 5"/>` + pill(8, Y(HW) + 18, `worst water ${HW} m`, "#9cd9ff");
-    if (step === 2) { s += pill(400, Y(5.9) - 34, "embankment: high but steep, narrow", "#ff9e8a");
-      const a = ok.find(([p, q]) => q > 600); if (a) s += `<rect x="${a[0]}" y="${Y(gh(a[0])) - 8}" width="${edgeBuf}" height="16" fill="#ff9e8a" opacity=".5"/>` + pill(a[0] - 10, Y(gh(a[0])) - 60, "60 m back from the edge", "#ff9e8a"); }
+    if (step >= 1) for (const [a, b] of patches) { let d = `M${a} ${Y(gh(a))}`; for (let x = a; x <= b; x += 2) d += ` L${x} ${Y(gh(x))}`; s += `<path d="${d}" stroke="#63d69c" stroke-width="4" fill="none" stroke-linecap="butt"/>`; }
+    if (step >= 1 && step < 4) s += `<rect x="0" y="${Y(HW + m)}" width="760" height="${m * PX}" fill="url(#sxH)"/>` + pill(200, Y(HW + m) - 6, `worst water + ${m} m`, "#edeae4");
+    s += `<line x1="0" y1="${Y(HW)}" x2="760" y2="${Y(HW)}" stroke="#6fb6ff" stroke-width="1.5" stroke-dasharray="8 5"/>` + pill(8, Y(HW) + 18, `worst water ${HW} m`, "#6fb6ff");
+    if (step === 2) { s += pill(400, Y(5.9) - 34, "embankment: high but steep, narrow", "#ff5a46");
+      const a = ok.find(([p, q]) => q > 600); if (a) s += `<rect x="${a[0]}" y="${Y(gh(a[0])) - 8}" width="${edgeBuf}" height="16" fill="#ff5a46" opacity=".45"/>` + pill(a[0] - 10, Y(gh(a[0])) - 60, "60 m back from the edge", "#ff5a46"); }
     // village + people
-    for (const dx of [-26, -8, 10]) { const x = VIL + dx, b = Y(gh(x)); s += `<rect x="${x - 7}" y="${b - 14}" width="14" height="14" fill="#c9a77a"/><polygon points="${x - 9},${b - 14} ${x},${b - 22} ${x + 9},${b - 14}" fill="#8a6a45"/>`; }
+    for (const dx of [-26, -8, 10]) { const x = VIL + dx, b = Y(gh(x)); s += `<rect x="${x - 7}" y="${b - 14}" width="14" height="14" fill="#8f8a82"/><polygon points="${x - 9},${b - 14} ${x},${b - 22} ${x + 9},${b - 14}" fill="#5c5852"/>`; }
     // schools
     const res = SITES.map(st => { const g = gh(st.x), wd = Math.max(0, HW - g), okS = g - HW >= m, dT = Math.max(0, hT - g);
       return { ...st, g, wd, okS, mode: "dry site", reach: okS && dT <= .5, dT }; });
-    if (step >= 3) res.forEach((r, i) => { s += bld(r.x, r.fl, r.w, r.okS ? "#2fbf71" : "#c25b4a");
-      const t = !r.okS ? (r.wd > 0 ? `✖ in ${r.wd.toFixed(1)} m worst water: trapped` : `✖ only ${(r.g - HW).toFixed(1)} m above worst water`) : step >= 4 && !r.reach ? `⛵ safe, ${r.dT.toFixed(1)} m water today` : `✔ ${r.mode}`;
-      s += pill(r.x - 40, Y(r.g + r.fl * 3) - 22 - (i === 1 ? 0 : 0), t, !r.okS ? "#ff9e8a" : step >= 4 && !r.reach ? "#ffcf8a" : "#3dff9a"); });
+    if (step >= 3) res.forEach((r, i) => { s += bld(r.x, r.fl, r.w, r.okS ? "#63d69c" : "#ff5a46");
+      const t = !r.okS ? (r.wd > 0 ? `in ${r.wd.toFixed(1)} m worst water: trapped` : `only ${(r.g - HW).toFixed(1)} m above worst water`) : step >= 4 && !r.reach ? `safe, ${r.dT.toFixed(1)} m water today` : `${r.mode}`;
+      s += pill(r.x - 40, Y(r.g + r.fl * 3) - 22 - (i === 1 ? 0 : 0), t, !r.okS ? "#ff5a46" : step >= 4 && !r.reach ? "#e2a84b" : "#63d69c"); });
     // step 5: walk from the village to the nearest reachable safe spot
     if (step >= 4) {
       const targets = [...res.filter(r => r.okS && r.reach).map(r => ({ x: r.x, n: r.name })), ...patches.map(([a, b]) => ({ x: b < VIL ? b : a, n: "safe high ground" }))];
       const path = (x0, x1) => { const d = x1 > x0 ? 2 : -2; for (let x = x0; d > 0 ? x <= x1 : x >= x1; x += d) { if ((x >= RIV[0] && x <= RIV[1]) || hT - gh(x) > .5) return null; } return Math.abs(x1 - x0) * MPX; };
       let best = null; for (const t of targets) { const L = path(VIL, t.x); if (L != null && (!best || L < best.L)) best = { ...t, L }; }
-      const pb = Y(gh(VIL)); s += `<circle cx="${VIL}" cy="${pb - 30}" r="5" fill="#ffe08a"/><line x1="${VIL}" y1="${pb - 25}" x2="${VIL}" y2="${pb - 12}" stroke="#ffe08a" stroke-width="3"/>`;
-      if (best) { const mins = Math.max(1, Math.round(best.L / 67)); s += `<path d="M${VIL} ${pb - 6} Q${(VIL + best.x) / 2} ${Math.min(pb, Y(gh(best.x))) - 40} ${best.x} ${Y(gh(best.x)) - 6}" stroke="#7dffb0" stroke-width="3" fill="none" stroke-dasharray="7 5"><animate attributeName="stroke-dashoffset" values="24;0" dur=".8s" repeatCount="indefinite"/></path>` + pill(VIL - 200, pb - 62, `walk ~${mins} min → ${best.n}`, "#7dffb0"); }
-      else s += pill(VIL - 60, pb - 46, "cut off: boat needed", "#ff6b6b"); }
+      const pb = Y(gh(VIL)); s += `<circle cx="${VIL}" cy="${pb - 30}" r="5" fill="#edeae4"/><line x1="${VIL}" y1="${pb - 25}" x2="${VIL}" y2="${pb - 12}" stroke="#edeae4" stroke-width="3"/>`;
+      if (best) { const mins = Math.max(1, Math.round(best.L / 67)); s += `<path d="M${VIL} ${pb - 6} Q${(VIL + best.x) / 2} ${Math.min(pb, Y(gh(best.x))) - 40} ${best.x} ${Y(gh(best.x)) - 6}" stroke="#63d69c" stroke-width="2" fill="none" stroke-dasharray="7 5"><animate attributeName="stroke-dashoffset" values="24;0" dur=".8s" repeatCount="indefinite"/></path>` + pill(VIL - 200, pb - 62, `walk ~${mins} min → ${best.n}`, "#63d69c"); }
+      else s += pill(VIL - 60, pb - 46, "cut off: boat needed", "#ff5a46"); }
     $("sxSvg").innerHTML = s; $("sxText").innerHTML = TXT[step];
     $("sxCount").textContent = seen.size === 5 ? "all 5 seen" : `${seen.size} of 5 seen`;
     root.querySelectorAll("#sxSteps button").forEach(b => { const i = +b.dataset.s; b.classList.toggle("on", i === step); b.classList.toggle("seen", seen.has(i)); b.classList.toggle("nudge", i === step + 1 && !seen.has(i)); });
