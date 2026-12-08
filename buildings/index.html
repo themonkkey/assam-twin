@@ -184,7 +184,7 @@ body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; 
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="css/ink.css?v=19">
+<link rel="stylesheet" href="css/ink.css?v=20">
 </head>
 <body>
 <div id="boot" role="status" aria-live="polite">
@@ -1685,20 +1685,30 @@ function safeDraw() {
       q.push(ax + nx, ay, az + nz, ax - nx, ay, az - nz, bx + nx, by, bz + nz, ax - nx, ay, az - nz, bx - nx, by, bz - nz, bx + nx, by, bz + nz); }
     const lg = new THREE.BufferGeometry(); lg.setAttribute("position", new THREE.Float32BufferAttribute(q, 3));
     const ln = new THREE.Mesh(lg, new THREE.MeshBasicMaterial({ color: 0x7dffb0, transparent: true, opacity: .9, side: THREE.DoubleSide, depthWrite: false })); ln.renderOrder = 9; g.add(ln); }
-  const lab = (cls, html, x, y, lift) => { const el = document.createElement("div"); el.className = "safeL " + cls; el.innerHTML = html; const o = new CSS2DObject(el); o.position.set(x, zAt(x, y) + lift, SIZE_Y - y); g.add(o); };
-  S.P.filter(p => p.kind !== "shelter" && p.demand > 0).sort((a, b) => b.demand - a.demand).slice(0, 12).forEach(p => lab(p.demand > p.cap ? "ok over" : "ok",
-    `Safe ground <small>· ${p.fb.toFixed(1)} m above worst water · fits ~${p.cap.toLocaleString("en-IN")} · ~${Math.round(p.demand).toLocaleString("en-IN")} nearest</small>`, p.x, p.y, 18));
+  // tags: short title + one key figure; the full sentence opens on hover. Overlaps are hidden in frame() (SAFE.labs, by priority)
+  const esc = t => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  const f = n => { n = Math.round(n); return n >= 1e5 ? (n / 1e5).toFixed(n >= 1e6 ? 0 : 1) + " lakh" : n >= 1e4 ? (Math.round(n / 100) * 100).toLocaleString("en-IN") : n.toLocaleString("en-IN"); };
+  SAFE.labs = [];
+  const lab = (cls, title, key, more, x, y, lift, pri, maxD) => { const el = document.createElement("div"); el.className = "safeL " + cls;
+    el.innerHTML = `<b>${esc(title)}</b><span class="k">${key}</span><span class="m">${more}</span>`; const o = new CSS2DObject(el); o.center.set(0, 1);
+    o.position.set(x, zAt(x, y) + lift, SIZE_Y - y); g.add(o); SAFE.labs.push({ o, el, pri, maxD }); };
+  S.P.filter(p => p.kind !== "shelter" && p.demand > 0).sort((a, b) => b.demand - a.demand).slice(0, 12).forEach((p, r) => lab(p.demand > p.cap ? "ok over" : "ok",
+    "Safe ground", `+${p.fb.toFixed(1)} m${p.demand > p.cap ? " \u00b7 full" : ""}`,
+    `Stays ${p.fb.toFixed(1)} m above the worst water this season.<br>Room for about ${f(p.cap)} people. About ${f(p.demand)} live nearest to it.`, p.x, p.y, 18, 20 + r, 12000));
   if (S.SH.length) {                                                                  // shelters: a pillar each, green = safe + reachable, amber = safe but boat only, red = floods
     const pg = new THREE.CylinderGeometry(4, 4, 36, 8); pg.translate(0, 18, 0);
     const pm = new THREE.InstancedMesh(pg, new THREE.MeshBasicMaterial({ color: 0xffffff }), S.SH.length), _m = new THREE.Matrix4(), cc = new THREE.Color();
     S.SH.forEach((h, i) => { _m.makeTranslation(h.x, zAt(h.x, h.y), SIZE_Y - h.y); pm.setMatrixAt(i, _m); pm.setColorAt(i, cc.set(!h.ok ? 0xff5a5a : h.reach ? 0x3dff9a : 0xffb347)); });
     pm.renderOrder = 8; pm.frustumCulled = false; g.add(pm);
-    const nm = h => (h.name.length > 34 ? h.name.slice(0, 33) + "…" : h.name).replace(/</g, "&lt;");
-    S.SH.filter(h => h.ok && h.reach).sort((a, b) => b.demand - a.demand).slice(0, 10).forEach(h => lab("sh",
-      `${nm(h)} <small>· ${h.fb.toFixed(1)} m above worst water · fits ~${h.cap.toLocaleString("en-IN")}${h.area ? "" : " (size ASSUMED)"} · ~${Math.round(h.demand).toLocaleString("en-IN")} nearest</small>`, h.x, h.y, 44));
-    S.SH.filter(h => !h.ok).sort((a, b) => b.wd - a.wd).slice(0, 5).forEach(h => lab("shx", `${nm(h)} <small>· not safe: ${h.why}</small>`, h.x, h.y, 40));
-    S.SH.filter(h => h.ok && !h.reach).slice(0, 4).forEach(h => lab("shb", `${nm(h)} <small>· safe building, ${h.why}</small>`, h.x, h.y, 40)); }
-  for (const c of S.cut.slice(0, 10)) lab("cut", c.isl ? `River island <small>· ~${Math.round(c.pop).toLocaleString("en-IN")} people · boat only, even in the dry season</small>` : `Cut off by the flood <small>· ~${Math.round(c.pop).toLocaleString("en-IN")} people · boat needed</small>`, c.x, c.y, 14);
+    const nm = h => h.name.length > 30 ? h.name.slice(0, 29) + "\u2026" : h.name;
+    S.SH.filter(h => h.ok && h.reach).sort((a, b) => b.demand - a.demand).slice(0, 10).forEach((h, r) => lab("sh", nm(h), `+${h.fb.toFixed(1)} m`,
+      `Building that stays dry, ${h.fb.toFixed(1)} m above the worst water.<br>Room inside for about ${f(h.cap)}${h.area ? "" : " (size ASSUMED)"}. About ${f(h.demand)} live nearest to it.`, h.x, h.y, 44, 40 + r, 6000));
+    S.SH.filter(h => !h.ok).sort((a, b) => b.wd - a.wd).slice(0, 5).forEach((h, r) => lab("shx", nm(h),
+      /river/.test(h.why) ? "in river" : h.fb >= 0 ? "too low" : `floods ${h.wd.toFixed(1)} m`, `Not a safe spot: ${esc(h.why)}.`, h.x, h.y, 40, 60 + r, 4500));
+    S.SH.filter(h => h.ok && !h.reach).slice(0, 4).forEach((h, r) => lab("shb", nm(h), "boat only", `Safe building, but ${esc(h.why)}.`, h.x, h.y, 40, 70 + r, 4500)); }
+  S.cut.slice(0, 10).forEach((c, r) => lab("cut", c.isl ? "River island" : "Cut off", `${f(c.pop)} people`,
+    c.isl ? `About ${f(c.pop)} people (MODEL). Boat only, even in the dry season.` : `About ${f(c.pop)} people (MODEL). Water all around: a boat is needed to reach safe ground.`, c.x, c.y, 14, r, 12000));
+  SAFE.labs.sort((a, b) => a.pri - b.pri); try { DC.dirty = true; } catch (e) {}
   scene.add(g);
 }
 function safeHTML() { const S = SAFE.S; if (!SAFE.on || !S) return ""; const st = S.st, f = v => Math.round(v).toLocaleString("en-IN"), P_ = st.pop || 1;
@@ -2246,6 +2256,13 @@ function frame() {
       if (!on || d >= l.maxD) continue; _v.project(camera); if (_v.z > 1 || Math.abs(_v.x) > 1.1 || Math.abs(_v.y) > 1.1) continue;
       cand.push({ l, d, x: (_v.x + 1) * innerWidth / 2, y: (1 - _v.y) * innerHeight / 2 }); }
     cand.sort((a, b) => b.l.maxD - a.l.maxD || a.d - b.d); const kept = [];
+    if (!document.body.classList.contains("hideui")) for (const id of ["info", "side", "tl4", "viewBar", "drone"]) { const r = document.getElementById(id)?.getBoundingClientRect();   // never put a tag under a panel
+      if (r && r.width) kept.push({ x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width / 2, h: r.height / 2 }); }
+    for (const t of SAFE.labs || []) { t.o.getWorldPosition(_v); const d = _v.distanceTo(camera.position); t.o.visible = false;   // safe-spot tags first: they win over place names
+      if (d >= t.maxD) continue; _v.project(camera); if (_v.z > 1 || Math.abs(_v.x) > 1.05 || Math.abs(_v.y) > 1.05) continue;
+      const w = t.w || (t.w = t.el.offsetWidth) || 150, h = t.h || (t.h = t.el.offsetHeight) || 26, x = (_v.x + 1) * innerWidth / 2, y = (1 - _v.y) * innerHeight / 2;
+      const bx = x + w / 2, by = y - h / 2, hw = w / 2 + 6, hh = h / 2 + 4;
+      if (kept.some(k => Math.abs(k.x - bx) < k.w + hw && Math.abs(k.y - by) < k.h + hh)) continue; kept.push({ x: bx, y: by, w: hw, h: hh }); t.o.visible = true; }
     for (const c of cand) { const w = (c.l.w ??= c.l.el.offsetWidth || 80) / 2 + 4, h = (c.l.h ??= c.l.el.offsetHeight || 18) / 2 + 2;
       if (kept.some(k => Math.abs(k.x - c.x) < k.w + w && Math.abs(k.y - c.y) < k.h + h)) continue; kept.push({ x: c.x, y: c.y, w, h }); c.l.o.visible = true; } }
   labelR.render(scene, camera);
