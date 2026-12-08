@@ -454,6 +454,9 @@ const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xb9cbd9, 2500, 8000)
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 2, BW ? Math.max(20000, 2.5 * Math.max(BW.ex, BW.ey)) : 20000);
 const fogK = () => BW || TOUR.on ? Math.max(1, Math.min(Math.max(BW ? Math.max(BW.ex, BW.ey) / 1500 : 1, TOUR.on ? 2.5 : 1), camera.position.distanceTo(controls.target) / 600)) : 1;   // big windows: haze recedes as the camera climbs (display)
 const controls = new OrbitControls(camera, renderer.domElement); controls.maxPolarAngle = Math.PI * .47; controls.enableDamping = true;
+// mouse never moves the camera (keyboard drone does: W A S D, Q / E, arrows). Touch drag / pinch stay for phones without keys
+controls.mouseButtons = { LEFT: -1, MIDDLE: -1, RIGHT: -1 };
+document.addEventListener("wheel", e => { if (e.target === renderer.domElement) e.stopPropagation(); }, { capture: true, passive: true });
 const hemi = new THREE.HemisphereLight(0xdfe9f3, 0x4a4237, 1.2); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff3e0, 2.4); sun.position.set(SIZE_X / 2 - 1400, 1800, SIZE_Y / 2 + 900); sun.castShadow = true;
 Object.assign(sun.shadow.camera, { left: -2000, right: 2000, top: 2000, bottom: -2000, near: 100, far: 6000 }); sun.shadow.mapSize.set(Q().shadow || 512, Q().shadow || 512); sun.shadow.bias = -0.0004;
