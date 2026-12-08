@@ -106,3 +106,52 @@ input[type=range], input[type=checkbox] { accent-color: var(--ink); }
 #bigBar select { width: auto !important; flex: none; }
 .stats .big { grid-column: 1 / -1; text-align: left !important; font: 300 34px/1.05 var(--text) !important; letter-spacing: -.01em !important; margin: 2px 0 8px; }
 @media (min-width: 1101px) { body:not(.hideui):not(.tour) #tl4 { right: 344px !important; } }
+
+/* layout pass: one 16px grid. left column | centre (top bar + timeline) | right column */
+:root { --g: 16px; --col: 320px; }
+@media (min-width: 1101px) {
+  #info { top: var(--g) !important; left: var(--g) !important; width: var(--col) !important; box-sizing: border-box;
+          max-height: calc(100vh - 3 * var(--g) - 56px) !important; padding: 18px 18px 16px !important; }
+  #side { top: var(--g) !important; right: var(--g) !important; width: var(--col) !important; gap: var(--g) !important;
+          max-height: calc(100vh - 2 * var(--g)) !important; }
+  #side .panel { padding: 16px 18px !important; }
+  #viewBar { top: var(--g) !important; left: calc(var(--col) + 2 * var(--g)) !important; right: calc(var(--col) + 2 * var(--g)) !important;
+             transform: none !important; justify-content: center; flex-wrap: nowrap; gap: 0 !important; }
+  body:not(.hideui):not(.tour) #tl4 { left: calc(var(--col) + 2 * var(--g)) !important; right: calc(var(--col) + 2 * var(--g)) !important; bottom: var(--g) !important; }
+  #drone { left: var(--g) !important; bottom: var(--g) !important; transform: none !important; width: var(--col); box-sizing: border-box;
+           text-align: left !important; padding: 10px 14px !important; line-height: 1.6; }
+}
+/* top bar: one joined strip, shared hairlines */
+#viewBar > button, #viewBar > select { margin-left: -1px !important; }
+#viewBar > *:first-child { margin-left: 0 !important; }
+#viewBar button { padding: 8px 14px !important; }
+#qSel { width: auto !important; min-width: 0; padding: 0 10px !important; }
+/* window controls now live in the left panel under the district picker */
+#info #bigBar { display: flex; gap: 0; margin: 8px 0 4px; }
+#info #bigBar select { flex: 1; width: auto !important; min-width: 0; }
+#info #bigBar button { width: 34px; flex: none; margin-left: -1px; padding: 0 !important; font: 500 11px var(--text) !important; letter-spacing: .08em; }
+/* panel rhythm */
+#info h1 { font-size: 14px !important; line-height: 1.35 !important; margin: 0 0 4px !important; }
+#info .seg { margin: 12px 0 4px; }
+#info label { margin-top: 10px; }
+.stats .h { margin-top: 18px !important; padding-top: 12px !important; }
+.stats > span, .stats > b { padding: 2px 0; }
+/* timeline: more air, legend on one tidy line */
+#tl4 { padding: 14px 18px 12px !important; }
+#tl4 .row { gap: 14px !important; }
+#tl4 .trk { margin-top: 10px !important; }
+#tl4 .lg { gap: 6px 18px !important; flex-wrap: wrap; margin-top: 8px !important; font-size: 10.5px !important; opacity: 1 !important; color: var(--i46); }
+#tl4 .lg > * { white-space: nowrap; }
+/* compass + toggles */
+#info #bigBar button { background: var(--bg2) !important; color: var(--i76) !important; border: 1px solid var(--line) !important; border-radius: 0 !important; }
+#info #bigBar button:hover { color: var(--ink) !important; background: rgba(var(--ink-rgb), .08) !important; }
+.tog { display: grid !important; grid-template-columns: repeat(3, 1fr); gap: 8px 10px !important; margin-top: 14px !important; }
+.tog label { display: flex !important; align-items: center; gap: 7px; margin: 0 !important; white-space: nowrap; }
+.tog label:has(select), .tog label:has(#rainInfo) { grid-column: 1 / -1; }
+.tog label:has(select) { padding-top: 8px; border-top: 1px solid var(--line); }
+.tog label:has(select) + label:has(select) { border-top: 0; padding-top: 0; }
+.tog label select { margin-left: auto; width: 168px !important; font-size: 11.5px !important; padding: 4px 6px !important; }
+#rainInfo { color: var(--i46); opacity: 1 !important; }
+.tog input[type=checkbox] { width: 13px !important; height: 13px; flex: none !important; margin: 0 !important; }
+.tog label { justify-content: flex-start !important; }
+@media (min-width: 1101px) and (max-width: 1300px) { :root { --col: 288px; --g: 12px; } #viewBar button { padding: 8px 10px !important; } #info .seg button { padding-left: 3px !important; padding-right: 3px !important; letter-spacing: .04em !important; } }

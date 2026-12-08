@@ -184,7 +184,7 @@ body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; 
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="css/ink.css?v=8">
+<link rel="stylesheet" href="css/ink.css?v=14">
 </head>
 <body>
 <div id="info" class="panel cp" data-k="ctl">
@@ -364,8 +364,8 @@ if (BW) {                                                                     //
   const bar = document.createElement("div"); bar.id = "bigBar";
   const kmOpts = [["auto", `Auto (${autoKm()} km)`], ["3", "3 km"], ["6", "6 km"], ["9", "9 km"], ["15", "15 km"], ["0", "Whole district"]].filter(([v]) => !TIERS[DEV.tier].maxKm || v === "auto" || (+v > 0 && +v <= TIERS[DEV.tier].maxKm) || BW.km === +v);
   bar.innerHTML = `<select id="bigS" title="Window size (Auto follows this device)">${kmOpts.map(([v, t]) => `<option value="${v}" ${(BW.auto ? "auto" : String(BW.km)) === v ? "selected" : ""}>${t}</option>`).join("")}</select>`
-    + (BW.km > 0 ? ["&#9664;W", "&#9650;N", "&#9660;S", "&#9654;E"].map((t, i) => `<button data-m="${i}" title="Move the window">${t}</button>`).join("") : "");
-  $("viewBar").appendChild(bar);
+    + (BW.km > 0 ? ["W", "N", "S", "E"].map((t, i) => `<button data-m="${i}" title="Move the window ${["west","north","south","east"][i]}">${t}</button>`).join("") : "");
+  $("win").insertAdjacentElement("afterend", bar);
   const go = (s_, cx_, cy_) => { const u = new URLSearchParams({ big: BW.slug, s: s_, c: `${Math.round(cx_)},${Math.round(cy_)}` }); location.search = u.toString(); };
   const cxN = BW.x0 + BW.ex / 2, cyN = BW.y0 + BW.ey / 2;
   $("bigS").onchange = e => go(e.target.value, cxN, cyN);
@@ -1308,6 +1308,7 @@ $("delta").oninput = e => { delta = +e.target.value; $("dv").textContent = (delt
 $("vert").oninput = e => { U.uV.value = +e.target.value; $("vv").textContent = U.uV.value + "x"; buildAll(); };
 
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
+renderer.domElement.addEventListener("pointerleave", () => { $("tip").style.display = "none"; });
 renderer.domElement.addEventListener("pointermove", e => {
   mouse.set(e.clientX / innerWidth * 2 - 1, -e.clientY / innerHeight * 2 + 1); ray.setFromCamera(mouse, camera);
   const hit = bmesh && ray.intersectObject(bmesh)[0];
@@ -2123,13 +2124,13 @@ function applyQ(first) {
   if (!q.trees && $("tTrees").checked) { $("tTrees").checked = false; if (treeG) treeG.visible = false; renderer.shadowMap.needsUpdate = true; }
   PERF.min = q.prMin; PERF.max = Math.min(devicePixelRatio, q.prMax); if (PERF.pr > PERF.max || PERF.pr < PERF.min) setPR(Math.min(PERF.max, Math.max(PERF.min, PERF.pr)));
   if (LOD && NEAR_MAX !== q.near) { NEAR_MAX = q.near; if (!first && lodC) { pickNear(lodC[0], lodC[1]); buildBuildings(); update(); renderer.shadowMap.needsUpdate = true; } }
-  const el = $("qSel"); if (el) el.options[0].textContent = `&#9881; auto: ${TIERS[QL].name}`;
+  const el = $("qSel"); if (el) el.options[0].textContent = `Quality: auto, ${TIERS[QL].name}`;
 }
 window.__perf = PERF;
 applyQ(true);
 { // quality picker: Auto follows this computer and the live frame rate; a fixed choice is remembered on this browser
   const sel = document.createElement("select"); sel.id = "qSel"; sel.title = `Detected: ${DEV.gpu}, ${DEV.mem} GB, ${DEV.cores} cores -> ${TIERS[DEV.detected].name}`;
-  sel.innerHTML = `<option value="">&#9881; auto: ${TIERS[QL].name}</option>` + TIERS.map(t => `<option value="${t.name}" ${!DEV.auto && TIERS[DEV.tier] === t ? "selected" : ""}>&#9881; ${t.name}</option>`).join("");
+  sel.innerHTML = `<option value="">Quality: auto, ${TIERS[QL].name}</option>` + TIERS.map(t => `<option value="${t.name}" ${!DEV.auto && TIERS[DEV.tier] === t ? "selected" : ""}>Quality: ${t.name}</option>`).join("");
   sel.onchange = () => { try { sel.value ? localStorage.setItem("s25q", sel.value) : localStorage.removeItem("s25q"); localStorage.removeItem("s25big_km"); } catch (e) {} const u = new URLSearchParams(location.search); u.delete("q"); if (u.get("big")) u.set("s", "auto"); location.search = u.toString(); };
   $("viewBar").appendChild(sel);
 }
