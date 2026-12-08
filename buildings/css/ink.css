@@ -241,3 +241,53 @@ input[type=range], input[type=checkbox] { accent-color: var(--ink); }
 #info #todSeg { flex-wrap: wrap !important; }
 #info #bigBar button { width: 28px !important; }
 @media (max-width: 1300px) { #info #lookSeg button, #info #vilSeg button { font-size: 9px !important; letter-spacing: .02em !important; padding-left: 3px !important; padding-right: 3px !important; } }
+
+/* ---------- colour pass: each kind of number owns one strong colour, solid tags, graphite type on top ----------
+   measured = cyan (seen by a sensor), model = amber (worked out), assumed = coral (no data). Brass stays the chrome accent. */
+:root { --k-data: #3fd0e8; --k-model: #ffb020; --k-assume: #ff5a5f; --k-ink: #12110f; }
+#about .pill.p-data, .pill.p-data { background: var(--k-data) !important; color: var(--k-ink) !important; border-color: var(--k-data) !important; }
+#about .pill.p-model, .pill.p-model { background: var(--k-model) !important; color: var(--k-ink) !important; border-color: var(--k-model) !important; }
+#about .pill.p-assume, .pill.p-assume { background: var(--k-assume) !important; color: var(--k-ink) !important; border-color: var(--k-assume) !important; }
+#about .pill { font-weight: 700 !important; padding: 3px 7px 2px !important; vertical-align: 1px; }
+/* filter chips: coloured edge always, coloured wash + coloured type when chosen */
+.chips button { border-left-width: 3px !important; color: var(--i76) !important; }
+.chips button[data-f=all] { border-left-color: var(--brass) !important; }
+.chips button[data-f=data] { border-left-color: var(--k-data) !important; } .chips button[data-f=model] { border-left-color: var(--k-model) !important; } .chips button[data-f=assume] { border-left-color: var(--k-assume) !important; }
+.chips button.on { color: var(--ink) !important; }
+.chips button.on[data-f=all] { background: var(--brass-d) !important; color: var(--brass) !important; border-color: var(--brass-l) !important; border-left-color: var(--brass) !important; }
+.chips button.on[data-f=data] { background: rgba(63, 208, 232, .12) !important; border-color: rgba(63, 208, 232, .55) !important; border-left-color: var(--k-data) !important; }
+.chips button.on[data-f=model] { background: rgba(255, 176, 32, .12) !important; border-color: rgba(255, 176, 32, .55) !important; border-left-color: var(--k-model) !important; }
+.chips button.on[data-f=assume] { background: rgba(255, 90, 95, .12) !important; border-color: rgba(255, 90, 95, .55) !important; border-left-color: var(--k-assume) !important; }
+.chips button:hover { color: var(--ink) !important; }
+/* source cards: kind word in its colour, coloured rule on the left */
+.card { border-left: 2px solid transparent; }
+.c-data { border-left-color: var(--k-data) !important; } .c-model { border-left-color: var(--k-model) !important; } .c-assume { border-left-color: var(--k-assume) !important; }
+.c-data .kind { color: var(--k-data) !important; } .c-model .kind { color: var(--k-model) !important; } .c-assume .kind { color: var(--k-assume) !important; }
+/* steps: brass marks the one you are on, seen steps keep a brass numeral */
+.steps button.on { background: var(--brass-d) !important; color: var(--brass) !important; border-color: var(--brass-l) !important; }
+.steps button.seen i { background: var(--brass) !important; color: var(--k-ink) !important; border-color: var(--brass) !important; }
+.steps .arr { color: var(--brass-l) !important; }
+.stephint b { color: var(--brass) !important; }
+.nextstep { background: var(--brass) !important; color: var(--k-ink) !important; border-color: var(--brass) !important; font-weight: 700 !important; }
+.nextstep:hover { background: #d9ba84 !important; }
+#about .dl { background: transparent !important; color: var(--brass) !important; border-color: var(--brass-l) !important; }
+#about .dl:hover { background: var(--brass-d) !important; border-color: var(--brass) !important; }
+#about .x:hover { color: var(--brass) !important; border-color: var(--brass-l) !important; }
+#about h2::before { content: ""; display: block; width: 36px; height: 2px; background: var(--brass); margin-bottom: 16px; }
+#about h3 { color: var(--brass) !important; }
+.lab-ctl input[type=range] { background: linear-gradient(90deg, var(--k-data) 0 var(--p, 35%), var(--i26) var(--p, 35%) 100%) !important; }
+.lab-ctl input[type=range]::-webkit-slider-thumb { background: var(--k-data) !important; }
+#dread b { color: var(--k-data); font-weight: 600; }
+#dsvg { font-family: var(--text); }
+.hov > b:first-child { color: var(--brass) !important; }
+.hov #hovBody b { color: var(--k-data) !important; }
+
+/* legend + numbers: real swatches, coloured share bars, zeros step back */
+.sw { width: 11px !important; height: 11px !important; margin-right: 9px !important; vertical-align: -1px !important; }
+#legend > div, #legX > div { line-height: 1.7; }
+.stats .rb { grid-column: 1 / -1; display: block; height: 3px; margin: 0 0 6px; background: var(--i06); position: relative; }
+.stats .rb::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: var(--w, 0%); background: var(--c, var(--ink)); min-width: var(--m, 0); }
+.stats span .sw { width: 9px !important; height: 9px !important; margin-right: 8px !important; }
+.stats b.z { color: var(--i26) !important; font-weight: 400; }
+.stats b.hot { color: var(--k-model) !important; }
+.stats .rb::after { filter: brightness(1.45) saturate(1.15); }

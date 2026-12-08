@@ -184,7 +184,7 @@ body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; 
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="css/ink.css?v=21">
+<link rel="stylesheet" href="css/ink.css?v=22">
 </head>
 <body>
 <div id="boot" role="status" aria-live="polite">
@@ -1111,10 +1111,10 @@ function update() {
   window.__safeTick?.(); window.__powTick?.(); const wet = blds.length - cnt[0], band = [0, 0, 0, 0, 0]; if ($("tlB")) $("tlB").textContent = `${wet.toLocaleString("en-IN")} buildings with water`;
   for (let i = 0; i < GR * GC; i++) { if (perm[i]) continue; const d = level[i] + delta - ground[i]; if (d > 0.05) band[d < .5 ? 0 : d < 1 ? 1 : d < 2 ? 2 : d < 3 ? 3 : 4] += RES * RES / 1e6; }
   const dec = (window.__safeHTML?.() || "") + (window.__powHTML?.() || ""), moreOpen = $("moreD") ? $("moreD").open : !dec;
-  const rest = `<span class="h">Flood depth (MODEL, 30 m)</span>` + DBANDS.map((b, i) => `<span>&nbsp;&nbsp;${b[0]}</span><b>${band[i].toFixed(2)} km&sup2;</b>`).join("") +
-    `<span>&nbsp;&nbsp;River / permanent water</span><b>${(perm.reduce((a, b) => a + b, 0) * RES * RES / 1e6).toFixed(2)} km&sup2;</b>` +
-    `<span class="h">Buildings</span><span>In view</span><b>${blds.length}</b><span>With water</span><b>${wet}</b>` +
-    CLASSES.slice(1).map((k, i) => `<span>&nbsp;&nbsp;${k.name}</span><b>${cnt[i + 1]}</b>`).join("") +
+  const rest = `<span class="h">Flood depth (MODEL, 30 m)</span>` + DBANDS.map((b, i) => `<span><i class="sw" style="background:${b[1]}"></i>${b[0]}</span><b${band[i] < .005 ? ' class="z"' : ""}>${band[i].toFixed(2)} km&sup2;</b><i class="rb" style="--c:${b[1]};--w:${(band[i] / Math.max(1e-9, ...band) * 100).toFixed(1)}%"></i>`).join("") +
+    `<span><i class="sw" style="background:#2f4a4a;outline:1px solid var(--i26)"></i>River / permanent water</span><b>${(perm.reduce((a, b) => a + b, 0) * RES * RES / 1e6).toFixed(2)} km&sup2;</b>` +
+    `<span class="h">Buildings</span><span>In view</span><b>${blds.length}</b><span>With water</span><b class="${wet ? "hot" : "z"}">${wet}</b><i class="rb" style="--c:var(--k-model);--w:${(wet / Math.max(1, blds.length) * 100).toFixed(1)}%"></i>` +
+    CLASSES.slice(1).map((k, i) => { const c = "#" + k.col.toString(16).padStart(6, "0"); return `<span><i class="sw" style="background:${c}"></i>${k.name}</span><b${cnt[i + 1] ? "" : ' class="z"'}>${cnt[i + 1]}</b><i class="rb" style="--c:${c};--w:${(cnt[i + 1] / Math.max(1, wet) * 100).toFixed(1)}%"></i>`; }).join("") +
     (km ? `<span class="h">Roads (OSM)</span><span>Mapped</span><b>${(km / 1000).toFixed(1)} km</b><span>Under water</span><b>${(kmWet / 1000).toFixed(1)} km</b><span>&nbsp;&nbsp;Impassable (&ge; 30 cm)</span><b>${(kmBad / 1000).toFixed(1)} km</b>`
         : `<span class="h">Roads</span><span>None mapped in OSM here</span><b>-</b>`) +
     (C ? `<span class="h">Facilities (OSM)</span><span>Mapped here</span><b>${C.osm.pois.length}</b><span>With water</span><b>${wetF.length}</b>` +
@@ -1166,7 +1166,7 @@ const setSrc = () => {
   const card = (k, ic, what, src, how, tag = "") => `<div class="card c-${k}" data-k="${k}" ${tag}><div class="ch"><span class="kind">${K[k]}</span><b>${what}</b><span class="src">${src}</span><span class="chev">+</span></div><div class="cb"><span>${how}</span></div></div>`;
   $("about").innerHTML = `<button class="x puff" aria-label="Close">&times;</button>
 <div class="hero"><div><h2>How this map is made</h2><p class="lead">${D.name} &middot; ${D.date} &middot; ${blds.length.toLocaleString("en-IN")} buildings. Every number here is one of three kinds:</p></div>
-<a class="dl" href="data/how_this_map_is_made.pdf" download>&#8681; Download notes (PDF)</a></div>
+<a class="dl" href="data/how_this_map_is_made.pdf" download>&darr;&nbsp; Download notes (PDF)</a></div>
 <div class="chips"><button data-f="all" class="on">All</button><button data-f="data"><span class="pill p-data">MEASURED</span> from satellite / public map</button>
 <button data-f="model"><span class="pill p-model">MODEL</span> calculated from measured</button><button data-f="assume"><span class="pill p-assume">ASSUMED</span> fills a gap, no data</button></div>
 
@@ -1270,9 +1270,9 @@ ${card("assume", "&#9998;", "Look", "Display only", "Drawing choices, not data: 
     <circle cx="${x}" cy="${g - 30 * sc}" r="${14 * sc}" fill="${c1}"/><circle cx="${x - 9 * sc}" cy="${g - 22 * sc}" r="${10 * sc}" fill="${c1}"/><circle cx="${x + 9 * sc}" cy="${g - 23 * sc}" r="${10 * sc}" fill="${c1}"/>
     <circle cx="${x - 4 * sc}" cy="${g - 35 * sc}" r="${7 * sc}" fill="${c2}" opacity=".8"/></g>`; };
   const bamboo = x => { const g = gy(x); let s = ""; for (let i = -2; i <= 2; i++) s += `<path d="M${x + i * 3} ${g} Q${x + i * 9} ${g - 30} ${x + i * 16} ${g - 46}" stroke="#86b04f" stroke-width="2" fill="none"/>`; return `<g opacity=".95">${s}</g>`; };
-  const pill = (x, y, t, bg, fg = "#14181c") => `<g><rect x="${x - 4}" y="${y - 13}" width="${t.length * 6.6 + 12}" height="19" rx="9.5" fill="${bg}"/><text x="${x + 2}" y="${y + 1}" fill="${fg}" font-weight="700" font-size="11">${t}</text></g>`;
+  const pill = (x, y, t, bg, fg = "#12110f") => `<g><rect x="${x - 4}" y="${y - 13}" width="${t.length * 6.4 + 14}" height="19" fill="${bg}"/><text x="${x + 3}" y="${y + 1}" fill="${fg}" font-weight="600" font-size="11" letter-spacing=".02em">${t}</text></g>`;
   function drawLab() {
-    const lev = +$("dlev").value, wl = 200 - lev * 0.95;           // water surface y
+    $("dlev").style.setProperty("--p", $("dlev").value + "%"); const lev = +$("dlev").value, wl = 200 - lev * 0.95;           // water surface y
     let edges = [], prev = gy(0) > wl;
     for (let x = 1; x <= 760; x++) { const w = gy(x) > wl; if (w !== prev) edges.push(x); prev = w; }
     let water = `M0 ${Math.max(wl, 0)}`; for (let x = 0; x <= 760; x += 4) water += ` L${x} ${Math.max(wl, gy(x))}`; water += ` L760 ${wl} Z`;
@@ -1286,18 +1286,18 @@ ${card("assume", "&#9998;", "Look", "Display only", "Drawing choices, not data: 
       <rect x="8" y="-6" width="22" height="12" fill="#2d5fa8" stroke="#9cc3ff" stroke-width=".8"/><line x1="15" y1="-6" x2="15" y2="6" stroke="#9cc3ff" stroke-width=".6"/><line x1="22" y1="-6" x2="22" y2="6" stroke="#9cc3ff" stroke-width=".6"/>
       <line x1="-8" y1="0" x2="8" y2="0" stroke="#c9d2dc" stroke-width="2"/><rect x="-7" y="-8" width="14" height="16" rx="2" fill="#e6e2d8"/><rect x="-7" y="-8" width="14" height="5" rx="1" fill="#e8c27c"/>
       <rect x="-9" y="9" width="18" height="3" rx="1.5" fill="#8f9aa6"/></g>`;
-    const pulses = [0, 1, 2].map(i => `<circle cx="118" cy="44" r="10" fill="none" stroke="#b9f0a8" stroke-width="2"><animate attributeName="r" values="10;230" dur="2.4s" begin="${i * .8}s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0" dur="2.4s" begin="${i * .8}s" repeatCount="indefinite"/></circle>`).join("");
+    const pulses = [0, 1, 2].map(i => `<circle cx="118" cy="44" r="10" fill="none" stroke="#3fd0e8" stroke-width="2"><animate attributeName="r" values="10;230" dur="2.4s" begin="${i * .8}s" repeatCount="indefinite"/><animate attributeName="opacity" values=".8;0" dur="2.4s" begin="${i * .8}s" repeatCount="indefinite"/></circle>`).join("");
     const blind = step === 4 ? `<g>${house(252, gy(252), 30, 26, "#3f7a6b")}${house(352, gy(352), 34, 28, "#b8873b")}
-      <rect x="226" y="${Math.min(wl, hg - 70) - 6}" width="152" height="${hg - Math.min(wl, hg - 70) + 12}" rx="10" fill="url(#hatch)" stroke="#ff9e8a" stroke-width="1.5" stroke-dasharray="6 4"><animate attributeName="stroke-dashoffset" values="0;20" dur="1s" repeatCount="indefinite"/></rect>
-      <path d="M118 44 L262 ${gy(252) - 26} L170 6" stroke="#ff9e8a" stroke-width="1.6" fill="none" stroke-dasharray="4 4"/>
-      ${pill(390, Math.min(wl, hg - 70) - 8, "radar blind: level carried in (≤ 300 m)", "#ff9e8a")}</g>` : "";
+      <rect x="226" y="${Math.min(wl, hg - 70) - 6}" width="152" height="${hg - Math.min(wl, hg - 70) + 12}" rx="10" fill="url(#hatch)" stroke="#ff5a5f" stroke-width="1.5" stroke-dasharray="6 4"><animate attributeName="stroke-dashoffset" values="0;20" dur="1s" repeatCount="indefinite"/></rect>
+      <path d="M118 44 L262 ${gy(252) - 26} L170 6" stroke="#ff5a5f" stroke-width="1.6" fill="none" stroke-dasharray="4 4"/>
+      ${pill(390, Math.min(wl, hg - 70) - 8, "radar blind: level carried in (≤ 300 m)", "#ff5a5f")}</g>` : "";
     $("dsvg").innerHTML = `<defs>
       <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dark ? "#0d1430" : "#24345f"}"/><stop offset=".55" stop-color="${dark ? "#1d2c55" : "#5a78a8"}"/><stop offset="1" stop-color="${dark ? "#36446e" : "#f0b98a"}"/></linearGradient>
       <radialGradient id="sun"><stop offset="0" stop-color="#fff4c9"/><stop offset=".35" stop-color="#ffd27a"/><stop offset="1" stop-color="#ffb35c" stop-opacity="0"/></radialGradient>
       <linearGradient id="wat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${dark ? "#0a1620" : "#5fd0ef"}"/><stop offset="1" stop-color="${dark ? "#03080d" : "#13507e"}"/></linearGradient>
       <linearGradient id="soil" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b5e3c"/><stop offset=".5" stop-color="#6a4129"/><stop offset="1" stop-color="#3e2618"/></linearGradient>
       <linearGradient id="wall" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f6ead0"/><stop offset="1" stop-color="#e2cfa8"/></linearGradient>
-      <pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="#ff9e8a" opacity=".08"/><line x1="0" y1="0" x2="0" y2="9" stroke="#ff9e8a" stroke-width="2" opacity=".55"/></pattern>
+      <pattern id="hatch" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="9" height="9" fill="#ff5a5f" opacity=".08"/><line x1="0" y1="0" x2="0" y2="9" stroke="#ff5a5f" stroke-width="2" opacity=".55"/></pattern>
       <marker id="ah" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#fff"/></marker>
       <filter id="glow"><feGaussianBlur stdDeviation="3"/></filter></defs>
       <rect width="760" height="250" fill="url(#sky)"/>
@@ -1321,15 +1321,15 @@ ${card("assume", "&#9998;", "Look", "Display only", "Drawing choices, not data: 
       ${boatOn && step !== 4 ? `<g transform="translate(${boatX} ${wl})"><animateTransform attributeName="transform" type="translate" values="${boatX} ${wl};${boatX + 6} ${wl - 2};${boatX} ${wl}" dur="3.2s" repeatCount="indefinite"/>
         <path d="M-20 -4 Q0 6 20 -4 L16 2 Q0 9 -16 2 Z" fill="#7a4a2a"/><path d="M-12 -4 Q0 -14 12 -4 Z" fill="#c99a52"/><line x1="0" y1="-4" x2="0" y2="-22" stroke="#4a2c18" stroke-width="1.4"/><line x1="-14" y1="2" x2="-24" y2="-14" stroke="#4a2c18" stroke-width="1.2"/></g>` : ""}
       ${sat}
-      ${dark ? `${pulses}<line x1="118" y1="52" x2="${mid}" y2="${wl - 4}" stroke="#b9f0a8" stroke-width="1.5" stroke-dasharray="5 5"><animate attributeName="stroke-dashoffset" values="20;0" dur=".8s" repeatCount="indefinite"/></line>
-        ${pill(150, 30, "Sentinel-1 radar", "#b9f0a8")}${edges.length >= 2 ? pill(mid - 70, wl + 26, "smooth water = dark", "#9fd4e8") : ""}` : ""}
-      ${edges.map(x => `<circle cx="${x}" cy="${wl}" r="9" fill="#ffd27a" opacity=".35" filter="url(#glow)"><animate attributeName="r" values="6;12;6" dur="1.6s" repeatCount="indefinite"/></circle><circle cx="${x}" cy="${wl}" r="5" fill="#ffd27a" stroke="#fff6dc" stroke-width="1.5"/>`).join("")}
-      ${step === 2 && edges.length ? pill(Math.min(edges.at(-1) + 12, 610), wl - 14, "edge: ground = water level", "#ffd27a") : ""}
+      ${dark ? `${pulses}<line x1="118" y1="52" x2="${mid}" y2="${wl - 4}" stroke="#3fd0e8" stroke-width="1.5" stroke-dasharray="5 5"><animate attributeName="stroke-dashoffset" values="20;0" dur=".8s" repeatCount="indefinite"/></line>
+        ${pill(150, 30, "Sentinel-1 radar", "#3fd0e8")}${edges.length >= 2 ? pill(mid - 70, wl + 26, "smooth water = dark", "#3fd0e8") : ""}` : ""}
+      ${edges.map(x => `<circle cx="${x}" cy="${wl}" r="9" fill="#ffb020" opacity=".35" filter="url(#glow)"><animate attributeName="r" values="6;12;6" dur="1.6s" repeatCount="indefinite"/></circle><circle cx="${x}" cy="${wl}" r="5" fill="#ffb020" stroke="#fff3d6" stroke-width="1.5"/>`).join("")}
+      ${step === 2 && edges.length ? pill(Math.min(edges.at(-1) + 12, 610), wl - 14, "edge: ground = water level", "#ffb020") : ""}
       ${step >= 2 && step !== 4 ? `<text x="${(edges[0] ?? 8) + 6}" y="${wl - 6}" fill="#e7f8ff" font-size="11" font-weight="600" opacity=".9">water level</text>` : ""}
-      ${step === 4 ? "" : `<g><line x1="${HX - 30}" y1="${hg - 3 * PXM}" x2="${HX - 22}" y2="${hg - 3 * PXM}" stroke="#ff9e8a" stroke-width="2"/>${pill(HX - 118, hg - 3 * PXM + 4, "3 m storey", "#ff9e8a")}</g>`}
+      ${step === 4 ? "" : `<g><line x1="${HX - 30}" y1="${hg - 3 * PXM}" x2="${HX - 22}" y2="${hg - 3 * PXM}" stroke="#ff5a5f" stroke-width="2"/>${pill(HX - 118, hg - 3 * PXM + 4, "3 m storey", "#ff5a5f")}</g>`}
       ${step >= 3 && d > 0 ? `<line x1="${HX + 36}" y1="${wl + 2}" x2="${HX + 36}" y2="${hg - 2}" stroke="#fff" stroke-width="2" marker-start="url(#ah)" marker-end="url(#ah)"/>${pill(HX + 46, (wl + hg) / 2 + 4, d.toFixed(1) + " m deep", "#ffffff")}` : ""}
       <rect x="10" y="230" width="282" height="16" rx="8" fill="#000" opacity=".35"/><text x="18" y="242" fill="#e6e2d8" font-size="10.5">Not to scale &middot; ground model error about &plusmn;1-2 m</text>`;
-    $("dread").innerHTML = d > 0 ? `House: water <b>${d.toFixed(1)} m</b> &middot; ${Math.round(d / 3 * 100)}% of a 3 m storey${d >= 4 ? " &middot; <b style='color:#ff9e8a'>above roof (4 m house)</b>" : ""}` : "House: dry at this level";
+    $("dread").innerHTML = d > 0 ? `House: water <b>${d.toFixed(1)} m</b> &middot; ${Math.round(d / 3 * 100)}% of a 3 m storey${d >= 4 ? " &middot; <b style='color:#ff5a5f'>above roof (4 m house)</b>" : ""}` : "House: dry at this level";
     $("dtext").innerHTML = TXT[step];
   }
   const SB = [...A.querySelectorAll(".steps button")];
