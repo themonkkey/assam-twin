@@ -275,7 +275,7 @@ function autoKm() {
   let km = TIERS[DEV.tier].km;
   try { const f = +localStorage.getItem("s25big_km"); if (f) km = f; } catch (e) {}
   const mx = TIERS[DEV.tier].maxKm; return mx ? Math.min(km, mx) : km; }
-const BIG_MAX = 400000;
+const BIG_MAX = 1000000;
 async function loadBig(slug) {
   const B = `${BIGBASE}${slug}/`, M = await getJ(B + "meta.json"), { nx, ny, res } = M, NC = nx * ny;
   const [G8, P8, B8, RD, MK] = await Promise.all([getBin(B + "grids.bin.gz"), getBin(B + "pop.bin.gz"), getBin(B + "bld.bin.gz"), getJ(B + "roads.json"), getBin(B + "mask.bin.gz").catch(() => null)]);   // mask: 1 = inside the district
@@ -285,7 +285,7 @@ async function loadBig(slug) {
   const V = new Int16Array(B8.buffer.slice(o)), voff = new Uint32Array(n + 1); for (let k = 0; k < n; k++) voff[k + 1] = voff[k] + nv[k] * 2;
   const f16 = v => { const s_ = v >> 15 ? -1 : 1, e = (v >> 10) & 31, m = v & 1023; return e ? s_ * Math.pow(2, e - 15) * (1 + m / 1024) : s_ * Math.pow(2, -14) * m / 1024; };
   const WX = nx * res, WY = ny * res, sizeQ0 = (() => { const v = qs.get("s"), mx = TIERS[DEV.tier].maxKm; return v && v !== "auto" && mx && !qs.get("force") && (+v === 0 || +v > mx) ? String(mx) : v; })();
-  // a browser tab holds about 400k buildings; bigger districts (Dibrugarh, Tinsukia, Kamrup, Dhemaji) crash it as a whole, so they open as a 15 km window
+  // safety cap: whole districts fit in a tab up to ~1M buildings since the lighter loader (largest Assam district, Dibrugarh, is 700k); above that, a 15 km window
   const tooBig = n > BIG_MAX && sizeQ0 === "0" && !qs.get("force"), sizeQ = tooBig ? "15" : sizeQ0, auto = !sizeQ || sizeQ === "auto", km = auto ? autoKm() : +sizeQ;
   let c = (qs.get("c") || "").split(",").map(Number);
   if (c.length !== 2 || !isFinite(c[0])) {                                   // default: the 3 km block with most buildings in > 0.3 m of water
@@ -546,11 +546,19 @@ const water = new THREE.Mesh(waterGeo, waterMat); water.position.copy(terr.posit
 const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 // memory: a whole district can hold 700k buildings. Corner points (b.pts) are built on demand from the flat xy numbers instead of
 // keeping a Vector2 per corner on every building, and the raw list is dropped once copied (whole Dibrugarh used to crash the tab).
-const BLD_PROTO = { get pts() { const xy = this.xy, P = new Array(xy.length >> 1); for (let k = 0, j = 0; k < xy.length; k += 2, j++) P[j] = new THREE.Vector2(xy[k], xy[k + 1]); return P; } };
+// roof plan (rp) and water depth live in shared typed arrays (12 + 1 floats per building) behind getters, not as objects on each building
+let RPA = null, BDEP = null;
+const RPK = ["ux", "uy", "vx", "vy", "u0", "u1", "v0", "v1", "du", "dv", "area", "rect"];
+const BLD_PROTO = {
+  get rp() { if (!RPA) return undefined; const o = this.bi * 12, a = RPA[o]; if (a !== a) return undefined; if (a === Infinity) return null; const r = {}; for (let k = 0; k < 12; k++) r[RPK[k]] = RPA[o + k]; return r; },
+  set rp(v) { if (!RPA) RPA = new Float32Array(blds.length * 12).fill(NaN); const o = this.bi * 12; if (!v) { RPA[o] = Infinity; return; } for (let k = 0; k < 12; k++) RPA[o + k] = v[RPK[k]]; },
+  get depth() { return BDEP ? BDEP[this.bi] : undefined; },
+  set depth(v) { if (!BDEP) BDEP = new Float32Array(blds.length); BDEP[this.bi] = v; },
+  get pts() { const xy = this.xy, P = new Array(xy.length >> 1); for (let k = 0, j = 0; k < xy.length; k += 2, j++) P[j] = new THREE.Vector2(xy[k], xy[k + 1]); return P; } };
 const blds = D.buildings.map((b, i) => {
   const xy = b.xy, nP = xy.length >> 1; let cx = 0, cy = 0;
   for (let k = 0; k < xy.length; k += 2) { cx += xy[k]; cy += xy[k + 1]; }
-  const o = Object.assign(Object.create(BLD_PROTO), b); o.cx = cx / nP; o.cy = cy / nP; o.seed = hash(i + 1); return o;
+  const o = Object.assign(Object.create(BLD_PROTO), b); o.cx = cx / nP; o.cy = cy / nP; o.seed = hash(i + 1); o.bi = i; return o;
 });
 D.buildings = null;
 if (CINE) for (const b of blds) { let a = 0; const P = b.pts; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p.x * q.y - q.x * p.y; } if (Math.abs(a) / 2 < 25 && b.h > 8) b.h = 6; }   // cine (display): tiny tall footprints (tanks / mis-heights) read as glitches
@@ -742,26 +750,30 @@ function buildRoads() {
   const dashes = (P, on, off) => { const out = []; let acc = 0, cur = null;
     for (let i = 0; i < P.length - 2; i += 2) { const x0 = P[i], y0 = P[i + 1], x1 = P[i + 2], y1 = P[i + 3], L = Math.hypot(x1 - x0, y1 - y0); let t = 0;
       while (t < L) { const per = on + off, ph = acc % per, inOn = ph < on, step = Math.min(L - t, inOn ? on - ph : per - ph), xa = x0 + (x1 - x0) * t / L, ya = y0 + (y1 - y0) * t / L, xb = x0 + (x1 - x0) * (t + step) / L, yb = y0 + (y1 - y0) * (t + step) / L;
-        if (inOn) out.push([xa, ya, xb, yb]); t += step; acc += step; } } return out; }; roadSegs = []; lampPos = []; roadStat = { tag: 0, lanes: 0, default: 0, surf: 0, n: 0 };
-  if (!edgeGrid) buildEdgeGrid(); fitStat = { km: 0, kmNarrowed: 0 }; roadPaths = [];   // agent paths: context windows; cine also big windows (DISPLAY agents)
+        if (inOn) out.push([xa, ya, xb, yb]); t += step; acc += step; } } return out; }; roadSegs = null; const sX = [], sY = [], sL = [], sI = [], sN = [], sC = [], sCols = []; lampPos = []; roadStat = { tag: 0, lanes: 0, default: 0, surf: 0, n: 0 };
+  // whole district / very large windows: roads follow their OSM lines sampled every ~30 m (the water grid there is ~100 m), no 4 m fitting
+  // between houses, no joints or verges. The fitted version held over a million road pieces and crashed the tab on big districts.
+  const DIST = Q().name !== "batch" && !!BW && (BW.km === 0 || BW.S > 15000), DSTEP = Math.max(30, RES / 2);
+  if (!edgeGrid && !DIST) buildEdgeGrid(); fitStat = { km: 0, kmNarrowed: 0 }; roadPaths = [];   // agent paths: context windows; cine also big windows (DISPLAY agents)
   const src = C ? C.osm.roads.slice().sort((a, b) => roadWidth(a)[0] - roadWidth(b)[0]) : (D.roads || []);
   const LITE = Q().name === "batch";   // batch runs (safe-spot model): no road joints / verges, they are display only and run out of memory on whole districts
   src.forEach((r, k) => {
     const [w, how] = C ? roadWidth(r) : [Math.max(3, r.w || 4), "default"]; roadStat[how]++; roadStat.n++;
     const sc = C ? roadColor(r) : null; if (sc !== null) roadStat.surf++;
     const yo = 0.3 + w * 0.01 + (r.b ? 0.5 : 0), hex = sc ?? (r.b ? 0xb3ada2 : (ROADC[r.c] || ROADC.other)[0]), base = new THREE.Color(hex), major = (ROADC[r.c] || ROADC.other)[1];
-    const F = r.b ? null : fitRoad(r.p, w), RP = F ? F.p : r.p;            // fitted between buildings (not bridges)
-    const { pos: p, mids } = F ? ribbon(F.p, F.w, yo) : ribbon(r.p, w, yo); let i0 = pos.length / 3;
+    const ci = sCols.push(base) - 1;
+    const F = r.b || DIST ? null : fitRoad(r.p, w), RP = F ? F.p : r.p;            // fitted between buildings (not bridges)
+    const { pos: p, mids } = F ? ribbon(F.p, F.w, yo) : ribbon(r.p, w, yo, DIST ? DSTEP : 8); let i0 = pos.length / 3;
     if ((C || CINE) && RP.length >= 4 && !/^(path|footway|cycleway|steps)/.test(r.c)) roadPaths.push({ p: RP, w: F ? Math.min(...F.w) : w, c: r.c.replace("_link", ""), yo, b: r.b });
     for (const v of p) pos.push(v);
-    for (const [x, y, L] of mids) { roadSegs.push({ x, y, L, base, major, i0, n: 6 }); i0 += 6; }
+    for (const [x, y, L] of mids) { sX.push(x); sY.push(y); sL.push(L); sI.push(i0); sN.push(6); sC.push(ci); i0 += 6; }
     // round joints at each OSM vertex so bends have no gaps (same colour logic as the road)
     const V = U.uV.value;
-    if (!F && !LITE) for (let i = 2; i < r.p.length - 2; i += 2) {
+    if (!F && !LITE && !DIST) for (let i = 2; i < r.p.length - 2; i += 2) {
       const x = r.p[i], y = r.p[i + 1], z = (sample(ground, x, y) - Z0) * V + yo, j0 = pos.length / 3;
       for (let t = 0; t < 10; t++) { const a0 = t / 10 * 6.2832, a1 = (t + 1) / 10 * 6.2832;
         pos.push(x, z, SIZE_Y - y, x + Math.cos(a1) * w / 2, z, SIZE_Y - y - Math.sin(a1) * w / 2, x + Math.cos(a0) * w / 2, z, SIZE_Y - y - Math.sin(a0) * w / 2); }
-      roadSegs.push({ x, y, L: 0, base, major, i0: j0, n: 30 });
+      sX.push(x); sY.push(y); sL.push(0); sI.push(j0); sN.push(30); sC.push(ci);
     }
     // markings (display; IRC style): dashed centre line on paved roads >= 5.5 m, edge lines >= 7 m; kutcha roads get two tyre ruts
     const paved = PAVED.has(r.s) || (!UNPAVED.has(r.s) && /^(motorway|trunk|primary|secondary|tertiary)/.test(r.c)), kutcha = UNPAVED.has(r.s) || r.c === "track";
@@ -769,13 +781,14 @@ function buildRoads() {
     if (C && paved && w >= 7 && !(F && F.narrowed)) for (const sd of [-1, 1]) for (const v of ribbon(offL(RP, sd * (w / 2 - .35)), .12, yo + .06).pos) white.push(v);
     if (C && kutcha && w >= 2.5 && !r.b) for (const sd of [-1, 1]) for (const v of ribbon(offL(RP, sd * .8), .45, yo + .04).pos) ruts.push(v);
     // verge: a darker earth strip 0.7 m each side of paved roads (display; edges read better from above)
-    if (w >= 3.5 && !r.b && !LITE) for (const v of ribbon(F.p, F.w.map(x => x + 1.4), yo - 0.12).pos) verge.push(v);
+    if (w >= 3.5 && F && !LITE) for (const v of ribbon(F.p, F.w.map(x => x + 1.4), yo - 0.12).pos) verge.push(v);
     // bridge (OSM bridge=yes): parapet walls 0.9 m high along both edges
     if (r.b) for (const sd of [-1, 1]) { const P = r.p;
       for (let i = 0; i < P.length - 2; i += 2) { const dx = P[i + 2] - P[i], dy = P[i + 3] - P[i + 1], L = Math.hypot(dx, dy) || 1, ox = -dy / L * w / 2 * sd, oy = dx / L * w / 2 * sd;
         const a = [P[i] + ox, P[i + 1] + oy], b = [P[i + 2] + ox, P[i + 3] + oy], za = (sample(ground, ...a) - Z0) * V + yo, zb = (sample(ground, ...b) - Z0) * V + yo, hh = 0.9 * V;
         para.push(a[0], za, SIZE_Y - a[1], b[0], zb, SIZE_Y - b[1], a[0], za + hh, SIZE_Y - a[1], b[0], zb, SIZE_Y - b[1], b[0], zb + hh, SIZE_Y - b[1], a[0], za + hh, SIZE_Y - a[1]); } }
   });
+  roadSegs = { n: sX.length, x: Float32Array.from(sX), y: Float32Array.from(sY), L: Float32Array.from(sL), i0: Uint32Array.from(sI), k: Uint8Array.from(sN), c: Uint32Array.from(sC), cols: sCols };
   const mkS = (arr, col, off) => { const gg = new THREE.BufferGeometry(); gg.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3)); gg.computeVertexNormals();
     const mm = new THREE.Mesh(gg, new THREE.MeshStandardMaterial({ color: col, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: off })); mm.receiveShadow = true; scene.add(mm); return mm; };
   vergeMesh = mkS(verge, 0x6f6553, -1);
@@ -1038,12 +1051,13 @@ function update() {
   let kmWet = 0, kmBad = 0, km = 0;
   if (roadMesh) {
     const col = roadMesh.geometry.attributes.color, w = new THREE.Color(0xf2c94c), bad = new THREE.Color(0xeb5757), dry = new THREE.Color(0xe6e2da);
-    roadSegs.forEach((s, i) => {
-      const d = Math.max(0, sample(level, s.x, s.y) + delta - sample(ground, s.x, s.y)); s.d = d; km += s.L;
-      if (d > 0.05) kmWet += s.L; if (d >= IMPASSABLE) kmBad += s.L;
-      const cc = U.uImpact.value ? (d >= IMPASSABLE ? bad : d > 0.05 ? w : dry) : s.base;
-      for (let j = s.i0; j < s.i0 + s.n; j++) col.setXYZ(j, cc.r, cc.g, cc.b);
-    });
+    const S = roadSegs;
+    for (let i = 0; i < S.n; i++) {
+      const x = S.x[i], y = S.y[i], L = S.L[i], d = Math.max(0, sample(level, x, y) + delta - sample(ground, x, y)); km += L;
+      if (d > 0.05) kmWet += L; if (d >= IMPASSABLE) kmBad += L;
+      const cc = U.uImpact.value ? (d >= IMPASSABLE ? bad : d > 0.05 ? w : dry) : S.cols[S.c[i]];
+      for (let j = S.i0[i], e = j + S.k[i]; j < e; j++) col.setXYZ(j, cc.r, cc.g, cc.b);
+    }
     col.needsUpdate = true;
   }
   const wetF = [];
@@ -1828,14 +1842,18 @@ window.__blds = () => blds.map(b => [b.cx, b.cy, b.h]);
 
 // ================= display physics (illustration, not data) =================
 // roof lookup: which building footprint holds a point (30 m buckets)
-let roofGrid = null;
-function roofAt(x, y) {
-  if (!roofGrid) { roofGrid = new Map(); blds.forEach(b => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const q of b.pts) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); y0 = Math.min(y0, q.y); y1 = Math.max(y1, q.y); }
-    b.bb = [x0, y0, x1, y1]; for (let i = Math.floor(x0 / 30); i <= Math.floor(x1 / 30); i++) for (let j = Math.floor(y0 / 30); j <= Math.floor(y1 / 30); j++) { const k = i * 4096 + j; if (!roofGrid.has(k)) roofGrid.set(k, []); roofGrid.get(k).push(b); } }); }
+let roofGrid = null, roofBB = null;
+function roofAt(x, y) {                                                       // building indices per 30 m bucket, boxes in one typed array
+  if (!roofGrid) { roofGrid = new Map(); roofBB = new Float32Array(blds.length * 4);
+    blds.forEach((b, bi) => { const xy = b.xy; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+      for (let k = 0; k < xy.length; k += 2) { x0 = Math.min(x0, xy[k]); x1 = Math.max(x1, xy[k]); y0 = Math.min(y0, xy[k + 1]); y1 = Math.max(y1, xy[k + 1]); }
+      roofBB[bi * 4] = x0; roofBB[bi * 4 + 1] = y0; roofBB[bi * 4 + 2] = x1; roofBB[bi * 4 + 3] = y1;
+      for (let i = Math.floor(x0 / 30); i <= Math.floor(x1 / 30); i++) for (let j = Math.floor(y0 / 30); j <= Math.floor(y1 / 30); j++) { const k = i * 4096 + j; let L = roofGrid.get(k); if (!L) roofGrid.set(k, L = []); L.push(bi); } }); }
   const L2 = roofGrid.get(Math.floor(x / 30) * 4096 + Math.floor(y / 30)); if (!L2) return null;
-  for (const b of L2) { const [x0, y0, x1, y1] = b.bb; if (x < x0 || x > x1 || y < y0 || y > y1) continue; let ins = false; const P = b.pts;
-    for (let i = 0, j = P.length - 1; i < P.length; j = i++) if ((P[i].y > y) !== (P[j].y > y) && x < (P[j].x - P[i].x) * (y - P[i].y) / (P[j].y - P[i].y) + P[i].x) ins = !ins;
-    if (ins) return b; }
+  for (const bi of L2) { const o = bi * 4; if (x < roofBB[o] || x > roofBB[o + 2] || y < roofBB[o + 1] || y > roofBB[o + 3]) continue;
+    const xy = blds[bi].xy, n = xy.length >> 1; let ins = false;
+    for (let i = 0, j = n - 1; i < n; j = i++) { const xi = xy[2 * i], yi = xy[2 * i + 1], xj = xy[2 * j], yj = xy[2 * j + 1]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) ins = !ins; }
+    if (ins) return blds[bi]; }
   return null;
 }
 // obstacle map for foam: R = inside a footprint / trunk, G = blurred ring around it (2048 px over the window, ~1.5 m/px)
