@@ -184,7 +184,7 @@ body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; 
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="css/ink.css?v=14">
+<link rel="stylesheet" href="css/ink.css?v=17">
 </head>
 <body>
 <div id="info" class="panel cp" data-k="ctl">
@@ -275,6 +275,7 @@ function autoKm() {
   let km = TIERS[DEV.tier].km;
   try { const f = +localStorage.getItem("s25big_km"); if (f) km = f; } catch (e) {}
   const mx = TIERS[DEV.tier].maxKm; return mx ? Math.min(km, mx) : km; }
+const BIG_MAX = 400000;
 async function loadBig(slug) {
   const B = `${BIGBASE}${slug}/`, M = await getJ(B + "meta.json"), { nx, ny, res } = M, NC = nx * ny;
   const [G8, P8, B8, RD, MK] = await Promise.all([getBin(B + "grids.bin.gz"), getBin(B + "pop.bin.gz"), getBin(B + "bld.bin.gz"), getJ(B + "roads.json"), getBin(B + "mask.bin.gz").catch(() => null)]);   // mask: 1 = inside the district
@@ -283,7 +284,9 @@ async function loadBig(slug) {
   const cx = take(Float32Array, n), cy = take(Float32Array, n), h16 = take(Uint16Array, n), src = take(Uint8Array, n), typ = take(Uint8Array, n), ext = take(Uint8Array, n), nv = take(Uint8Array, n), dcm = take(Uint16Array, n);
   const V = new Int16Array(B8.buffer.slice(o)), voff = new Uint32Array(n + 1); for (let k = 0; k < n; k++) voff[k + 1] = voff[k] + nv[k] * 2;
   const f16 = v => { const s_ = v >> 15 ? -1 : 1, e = (v >> 10) & 31, m = v & 1023; return e ? s_ * Math.pow(2, e - 15) * (1 + m / 1024) : s_ * Math.pow(2, -14) * m / 1024; };
-  const WX = nx * res, WY = ny * res, sizeQ = (() => { const v = qs.get("s"), mx = TIERS[DEV.tier].maxKm; return v && v !== "auto" && mx && !qs.get("force") && (+v === 0 || +v > mx) ? String(mx) : v; })(), auto = !sizeQ || sizeQ === "auto", km = auto ? autoKm() : +sizeQ;
+  const WX = nx * res, WY = ny * res, sizeQ0 = (() => { const v = qs.get("s"), mx = TIERS[DEV.tier].maxKm; return v && v !== "auto" && mx && !qs.get("force") && (+v === 0 || +v > mx) ? String(mx) : v; })();
+  // a browser tab holds about 400k buildings; bigger districts (Dibrugarh, Tinsukia, Kamrup, Dhemaji) crash it as a whole, so they open as a 15 km window
+  const tooBig = n > BIG_MAX && sizeQ0 === "0" && !qs.get("force"), sizeQ = tooBig ? "15" : sizeQ0, auto = !sizeQ || sizeQ === "auto", km = auto ? autoKm() : +sizeQ;
   let c = (qs.get("c") || "").split(",").map(Number);
   if (c.length !== 2 || !isFinite(c[0])) {                                   // default: the 3 km block with most buildings in > 0.3 m of water
     const k = 3000, gx = Math.ceil(WX / k), gy = Math.ceil(WY / k), H_ = new Float32Array(gx * gy); let best = 0;
@@ -334,7 +337,7 @@ async function loadBig(slug) {
     texture_source: texSrc };
   const PPL_ = { res: R, grid: [GR, GC], pop: Array.from(popW), pop_window: Math.round(popWin), pop_district: M.pop_district, vahan: M.vahan, veh: M.veh };
   const OM_ = await getJ(`data/${M.om}`).catch(() => null), IL_ = await getJ(`data/${M.il}`).catch(() => null);
-  return { D: D_, PPL: PPL_, OM: OM_, IL: IL_, BW: { slug, km, auto, S: S_, x0: ox, y0: oy, ex: EXX, ey: EXY, WX, WY, f, n: bl.length, nAll: n, file: `big:${slug}`, cellIdx, nx, ny, twin: M.twin || [], base: B, mask: MK } };
+  return { D: D_, PPL: PPL_, OM: OM_, IL: IL_, BW: { slug, km, auto, S: S_, x0: ox, y0: oy, ex: EXX, ey: EXY, WX, WY, f, n: bl.length, nAll: n, tooBig, file: `big:${slug}`, cellIdx, nx, ny, twin: M.twin || [], base: B, mask: MK } };
 }
 const BIG = qs.get("big") && BIGI[qs.get("big")] ? qs.get("big") : null;
 let FILE, D, OM, SOI = null, BS = null, IL, PPL, C = null, BW = null;
@@ -362,10 +365,11 @@ $("win").innerHTML += `<optgroup label="Whole district (pick a size)">` + Object
 $("win").onchange = e => { const v = e.target.value; location.search = v.startsWith("big:") ? "?big=" + v.slice(4) : "?d=" + v; };
 if (BW) {                                                                     // big-window bar: size + move across the district
   const bar = document.createElement("div"); bar.id = "bigBar";
-  const kmOpts = [["auto", `Auto (${autoKm()} km)`], ["3", "3 km"], ["6", "6 km"], ["9", "9 km"], ["15", "15 km"], ["0", "Whole district"]].filter(([v]) => !TIERS[DEV.tier].maxKm || v === "auto" || (+v > 0 && +v <= TIERS[DEV.tier].maxKm) || BW.km === +v);
-  bar.innerHTML = `<select id="bigS" title="Window size (Auto follows this device)">${kmOpts.map(([v, t]) => `<option value="${v}" ${(BW.auto ? "auto" : String(BW.km)) === v ? "selected" : ""}>${t}</option>`).join("")}</select>`
+  const kmOpts = [["auto", `Auto (${autoKm()} km)`], ["3", "3 km"], ["6", "6 km"], ["9", "9 km"], ["15", "15 km"], ["0", BW.nAll > BIG_MAX ? `Whole district: too big (${Math.round(BW.nAll / 1000)}k buildings)` : "Whole district"]].filter(([v]) => !TIERS[DEV.tier].maxKm || v === "auto" || (+v > 0 && +v <= TIERS[DEV.tier].maxKm) || BW.km === +v);
+  bar.innerHTML = `<select id="bigS" title="Window size (Auto follows this device)">${kmOpts.map(([v, t]) => `<option value="${v}" ${(BW.auto ? "auto" : String(BW.km)) === v ? "selected" : ""}${v === "0" && BW.nAll > BIG_MAX ? " disabled" : ""}>${t}</option>`).join("")}</select>`
     + (BW.km > 0 ? ["W", "N", "S", "E"].map((t, i) => `<button data-m="${i}" title="Move the window ${["west","north","south","east"][i]}">${t}</button>`).join("") : "");
   $("win").insertAdjacentElement("afterend", bar);
+  if (BW.tooBig) bar.insertAdjacentHTML("afterend", `<p class="note bigNote">The whole district has ${BW.nAll.toLocaleString("en-IN")} buildings, more than one browser tab can hold. Showing a 15 km window; move it with W N S E.</p>`);
   const go = (s_, cx_, cy_) => { const u = new URLSearchParams({ big: BW.slug, s: s_, c: `${Math.round(cx_)},${Math.round(cy_)}` }); location.search = u.toString(); };
   const cxN = BW.x0 + BW.ex / 2, cyN = BW.y0 + BW.ey / 2;
   $("bigS").onchange = e => go(e.target.value, cxN, cyN);
@@ -540,11 +544,15 @@ const water = new THREE.Mesh(waterGeo, waterMat); water.position.copy(terr.posit
 // ---- buildings: paint, tin roofs, windows per 3 m storey, wet line, night lights (off where flooded = power cut)
 // buildings: one neutral colour (no paint/roof/window data exists); walls darken below the measured water line
 const hash = n => { const x = Math.sin(n * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+// memory: a whole district can hold 700k buildings. Corner points (b.pts) are built on demand from the flat xy numbers instead of
+// keeping a Vector2 per corner on every building, and the raw list is dropped once copied (whole Dibrugarh used to crash the tab).
+const BLD_PROTO = { get pts() { const xy = this.xy, P = new Array(xy.length >> 1); for (let k = 0, j = 0; k < xy.length; k += 2, j++) P[j] = new THREE.Vector2(xy[k], xy[k + 1]); return P; } };
 const blds = D.buildings.map((b, i) => {
-  const xy = b.xy, pts = []; let cx = 0, cy = 0;
-  for (let k = 0; k < xy.length; k += 2) { pts.push(new THREE.Vector2(xy[k], xy[k + 1])); cx += xy[k]; cy += xy[k + 1]; }
-  return { ...b, pts, cx: cx / pts.length, cy: cy / pts.length, seed: hash(i + 1) };
+  const xy = b.xy, nP = xy.length >> 1; let cx = 0, cy = 0;
+  for (let k = 0; k < xy.length; k += 2) { cx += xy[k]; cy += xy[k + 1]; }
+  const o = Object.assign(Object.create(BLD_PROTO), b); o.cx = cx / nP; o.cy = cy / nP; o.seed = hash(i + 1); return o;
 });
+D.buildings = null;
 if (CINE) for (const b of blds) { let a = 0; const P = b.pts; for (let i = 0; i < P.length; i++) { const p = P[i], q = P[(i + 1) % P.length]; a += p.x * q.y - q.x * p.y; } if (Math.abs(a) / 2 < 25 && b.h > 8) b.h = 6; }   // cine (display): tiny tall footprints (tanks / mis-heights) read as glitches
 const bMat = new THREE.MeshStandardMaterial({ vertexColors: false, roughness: 0.85, metalness: 0.0 });
 bMat.onBeforeCompile = s => {
@@ -689,14 +697,16 @@ function ribbonVar(p, ws, yOff) {
 let edgeGrid = null;
 function buildEdgeGrid() {
   edgeGrid = new Map();
-  for (const b of blds) { const P = b.pts; for (let i = 0; i < P.length; i++) { const a = P[i], c = P[(i + 1) % P.length]; if (Math.hypot(c.x - a.x, c.y - a.y) > 250) continue;
-    for (let gx = Math.floor(Math.min(a.x, c.x) / 20); gx <= Math.floor(Math.max(a.x, c.x) / 20); gx++) for (let gy = Math.floor(Math.min(a.y, c.y) / 20); gy <= Math.floor(Math.max(a.y, c.y) / 20); gy++) {
-      const k = gx * 8192 + gy; let L = edgeGrid.get(k); if (!L) edgeGrid.set(k, L = []); L.push([a.x, a.y, c.x, c.y]); } } }
+  for (let bi = 0; bi < blds.length; bi++) { const xy = blds[bi].xy, n = xy.length >> 1; for (let i = 0; i < n; i++) {   // one int per wall: building * 512 + corner
+    const j = (i + 1) % n, ax = xy[2 * i], ay = xy[2 * i + 1], cx_ = xy[2 * j], cy_ = xy[2 * j + 1]; if (Math.hypot(cx_ - ax, cy_ - ay) > 250) continue;
+    for (let gx = Math.floor(Math.min(ax, cx_) / 20); gx <= Math.floor(Math.max(ax, cx_) / 20); gx++) for (let gy = Math.floor(Math.min(ay, cy_) / 20); gy <= Math.floor(Math.max(ay, cy_) / 20); gy++) {
+      const k = gx * 8192 + gy; let L = edgeGrid.get(k); if (!L) edgeGrid.set(k, L = []); L.push(bi * 512 + i); } } }
 }
 function rayHit(x, y, dx, dy, maxD) {                                // distance along (dx,dy) to the first footprint edge, or maxD
   let best = maxD; const seen = new Set();
   for (let t = 0; t <= maxD + 20; t += 20) { const k = Math.floor((x + dx * t) / 20) * 8192 + Math.floor((y + dy * t) / 20), L = edgeGrid.get(k); if (!L || seen.has(k)) continue; seen.add(k);
-    for (const [x0, y0, x1, y1] of L) { const ex = x1 - x0, ey = y1 - y0, den = dx * ey - dy * ex; if (Math.abs(den) < 1e-9) continue;
+    for (const e of L) { const xy = blds[e >> 9].xy, n = xy.length >> 1, i = e & 511, j = (i + 1) % n, x0 = xy[2 * i], y0 = xy[2 * i + 1], x1 = xy[2 * j], y1 = xy[2 * j + 1];
+      const ex = x1 - x0, ey = y1 - y0, den = dx * ey - dy * ex; if (Math.abs(den) < 1e-9) continue;
       const u = ((x0 - x) * ey - (y0 - y) * ex) / den, v = ((x0 - x) * dy - (y0 - y) * dx) / den; if (u > 0 && u < best && v >= 0 && v <= 1) best = u; } }
   return best;
 }
