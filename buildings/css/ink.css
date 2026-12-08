@@ -102,14 +102,12 @@ input[type=range], input[type=checkbox] { accent-color: var(--ink); }
 #info h1, #ttl { font-weight: 400 !important; letter-spacing: .1em !important; }
 
 /* premium pass 2: district viewer panels */
-@media (min-width: 721px) { #side { width: 320px !important; } }
 #bigBar select { width: auto !important; flex: none; }
 .stats .big { grid-column: 1 / -1; text-align: left !important; font: 300 34px/1.05 var(--text) !important; letter-spacing: -.01em !important; margin: 2px 0 8px; }
-@media (min-width: 1101px) { body:not(.hideui):not(.tour) #tl4 { right: 344px !important; } }
 
 /* layout pass: one 16px grid. left column | centre (top bar + timeline) | right column */
-:root { --g: 16px; --col: 320px; }
-@media (min-width: 1101px) {
+:root { --g: 16px; --col: clamp(248px, 22vw, 320px); }
+@media (min-width: 721px) {
   #info { top: var(--g) !important; left: var(--g) !important; width: var(--col) !important; box-sizing: border-box;
           max-height: calc(100vh - 3 * var(--g) - 56px) !important; padding: 18px 18px 16px !important; }
   #side { top: var(--g) !important; right: var(--g) !important; width: var(--col) !important; gap: var(--g) !important;
@@ -154,9 +152,8 @@ input[type=range], input[type=checkbox] { accent-color: var(--ink); }
 #rainInfo { color: var(--i46); opacity: 1 !important; }
 .tog input[type=checkbox] { width: 13px !important; height: 13px; flex: none !important; margin: 0 !important; }
 .tog label { justify-content: flex-start !important; }
-@media (min-width: 1101px) and (max-width: 1300px) { :root { --col: 288px; --g: 12px; } #viewBar button { padding: 8px 10px !important; } #info .seg button { padding-left: 3px !important; padding-right: 3px !important; letter-spacing: .04em !important; } }
+@media (min-width: 721px) and (max-width: 1300px) { :root { --g: 12px; } #viewBar button { padding: 8px 10px !important; } #info .seg button { padding-left: 3px !important; padding-right: 3px !important; letter-spacing: .04em !important; } }
 #info .bigNote { margin: 6px 0 2px; font-size: 11.5px; line-height: 1.5; color: var(--i46); border-left: 2px solid var(--accent); padding-left: 10px; }
-@media (min-width: 721px) and (max-width: 1100px) { #info, #side { max-height: calc(100vh - 212px) !important; } #tl4 { bottom: 12px !important; } }
 
 /* loading screen (index.html #boot): graphite field, one brass hairline that fills, big light numeral */
 #boot { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; background: var(--bg); color: var(--ink);
@@ -172,3 +169,28 @@ input[type=range], input[type=checkbox] { accent-color: var(--ink); }
 #boot .bt-row { display: flex; justify-content: space-between; gap: 16px; margin-top: 14px; font: 400 12px/1.5 var(--text); color: var(--i76); }
 #boot .bt-row span:last-child { color: var(--i46); font-variant-numeric: tabular-nums; letter-spacing: .08em; white-space: nowrap; }
 #boot.err .bt-bar i { background: var(--c-cut); } #boot.err #bootS { color: var(--c-cut); }
+
+/* panel diet: display settings fold away, timeline key on hover, mid widths stay map-first */
+#info details.disp { margin: 10px 0 4px; border-top: 1px solid var(--line); }
+#info details.disp > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 0 2px; font: 400 9.5px/1.6 var(--disp); letter-spacing: .24em; text-transform: uppercase; color: var(--i46); }
+#info details.disp > summary::-webkit-details-marker { display: none; }
+#info details.disp > summary::after { content: "+"; font: 300 15px/1 var(--text); color: var(--i46); letter-spacing: 0; }
+#info details.disp[open] > summary::after { content: "\2212"; }
+#info details.disp > summary:hover, #info details.disp > summary:hover::after { color: var(--ink); }
+#info details.disp[open] { padding-bottom: 6px; }
+#info .tog.lay { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 4px; }
+#info .tog.lay label:has(select) { border-top: 0 !important; }
+#tl4 .lg { max-height: 0; overflow: hidden; margin-top: 0 !important; opacity: 0 !important; transition: max-height .3s ease, opacity .3s ease, margin .3s ease; }
+#tl4:hover .lg, #tl4:focus-within .lg { max-height: 80px; margin-top: 8px !important; opacity: .7 !important; }
+@media (min-width: 721px) and (max-width: 1100px) {
+  #info, #side .panel { padding: 14px 14px 12px !important; }
+  #viewBar { left: calc(var(--col) + 2 * var(--g)) !important; right: calc(var(--col) + 2 * var(--g)) !important; flex-wrap: wrap !important; }
+  #viewBar button { padding: 7px 9px !important; font-size: 10px !important; letter-spacing: .08em !important; }
+  #tl4 .row { gap: 8px !important; }
+  #info h1 { font-size: 15px !important; letter-spacing: .06em !important; }
+  #info .seg button { font-size: 9.5px !important; letter-spacing: .03em !important; padding-left: 2px !important; padding-right: 2px !important; }
+}
+#info .tog label select { width: auto !important; min-width: 0; flex: 1 1 auto; max-width: 168px; }
+#info #todSeg { flex-wrap: wrap !important; }
+#info #todSeg button { flex: 1 1 auto !important; min-width: 0; }

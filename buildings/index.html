@@ -184,7 +184,7 @@ body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; 
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="css/ink.css?v=18">
+<link rel="stylesheet" href="css/ink.css?v=19">
 </head>
 <body>
 <div id="boot" role="status" aria-live="polite">
@@ -206,11 +206,12 @@ body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; 
   <div class="seg" id="lookSeg"><button data-v="real" class="on">Water view</button><button data-v="impact">Flood impact</button><button data-v="depth">Depth map</button></div>
   <label>Water level vs observed <span id="dv">0.0 m</span></label>
   <input id="delta" type="range" min="-1" max="3" step="0.1" value="0">
-  <label>Vertical exaggeration <span id="vv">2x</span></label>
-  <input id="vert" type="range" min="1" max="5" step="0.5" value="2">
+  <input id="vert" type="hidden" value="2"><span id="vv" hidden></span>
+  <details class="disp"><summary>Display</summary>
   <div class="seg tod" id="todSeg"><button data-v="dawn">Dawn</button><button data-v="morning" class="on">Morning</button><button data-v="noon">Noon</button><button data-v="afternoon">Afternoon</button><button data-v="golden">Golden</button></div>
   <div class="seg" id="groundSeg"><button data-v="sat" class="on">Ground: satellite</button><button data-v="lc">Land cover</button></div>
-  <div class="tog"><label><input type="checkbox" id="tTrees" checked> Trees</label><label><input type="checkbox" id="tLab" checked> Names</label><label><input type="checkbox" id="tVil" checked> Villages</label><label title="Rain that day from ILDAS"><input type="checkbox" id="tRain"> Rain <span id="rainInfo" style="opacity:.7"></span></label><label><input type="checkbox" id="tSnd" checked> Sound</label><label><input type="checkbox" id="tFloat" checked> Boats</label><label><input type="checkbox" id="tTraffic" checked> Traffic</label><label title="MODEL: high ground that stays dry above the worst water seen this season + a margin, and walk time to it"><input type="checkbox" id="tSafe"> Safe spots <select id="safeM" style="font-size:11px"><option value="0.5">+0.5 m</option><option value="1" selected>+1 m</option><option value="2">+2 m</option></select></label><label title="Power cuts: MODEL risk from today's water (equation fitted on June 2022 night lights), or the MEASURED June 2022 night-light drop"><input type="checkbox" id="tPow"> Power <select id="powM" style="font-size:11px"><option value="risk" selected>risk (MODEL)</option><option value="seen">lights 2022 (MEASURED)</option></select></label></div>
+  <div class="tog"><label><input type="checkbox" id="tTrees" checked> Trees</label><label><input type="checkbox" id="tLab" checked> Names</label><label><input type="checkbox" id="tVil" checked> Villages</label><label title="Rain that day from ILDAS"><input type="checkbox" id="tRain"> Rain <span id="rainInfo" style="opacity:.7"></span></label><label><input type="checkbox" id="tSnd" checked> Sound</label><label><input type="checkbox" id="tFloat" checked> Boats</label><label><input type="checkbox" id="tTraffic" checked> Traffic</label></div></details>
+  <div class="tog lay"><label title="MODEL: high ground that stays dry above the worst water seen this season + a margin, and walk time to it"><input type="checkbox" id="tSafe"> Safe spots <select id="safeM" style="font-size:11px"><option value="0.5">+0.5 m</option><option value="1" selected>+1 m</option><option value="2">+2 m</option></select></label><label title="Power cuts: MODEL risk from today's water (equation fitted on June 2022 night lights), or the MEASURED June 2022 night-light drop"><input type="checkbox" id="tPow"> Power <select id="powM" style="font-size:11px"><option value="risk" selected>risk (MODEL)</option><option value="seen">lights 2022 (MEASURED)</option></select></label></div>
   <div class="seg" id="vilSeg" style="display:none"><button data-v="census" class="on">Villages: Census 2011</button><button data-v="soi">Survey of India</button></div>
   <button id="aboutBtn">How this map is made: what is measured, modelled, assumed</button>
   </div>
@@ -1355,7 +1356,7 @@ const openAbout = () => {
 $("aboutBtn").onclick = openAbout;
 // panels: click a header to collapse / expand; remembered per viewer (phone: legend + numbers start collapsed)
 document.querySelectorAll(".cp").forEach(p => { const k = "s25col_" + p.dataset.k; let v = null; try { v = localStorage.getItem(k); } catch (e) {}
-  p.classList.toggle("collapsed", v ? v === "1" : (matchMedia("(max-width: 720px)").matches && p.dataset.k !== "ctl"));
+  p.classList.toggle("collapsed", v ? v === "1" : ((matchMedia("(max-width: 720px)").matches && p.dataset.k !== "ctl") || (matchMedia("(max-width: 1279px)").matches && p.dataset.k === "leg") || (matchMedia("(max-width: 1100px)").matches && p.dataset.k === "num")));
   p.querySelector(".ph").addEventListener("click", e => { if (e.target.closest("select, a, input")) return; const c = p.classList.toggle("collapsed"); try { localStorage.setItem(k, c ? "1" : "0"); } catch (e) {} }); });
 // drone help fades when not in use, comes back on hover or when flying
 let droneT = setTimeout(() => $("drone").classList.add("idle"), 7000);
