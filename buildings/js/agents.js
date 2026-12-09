@@ -145,6 +145,15 @@ export function buildAgents({ layers, zAt, pop, nx, ny, res, H, veh, vahan, popT
     const m = new THREE.InstancedMesh(P.geo, mat, 1); m.frustumCulled = false; m.castShadow = false; m.userData.speed = P.speed;
     m.instanceMatrix = new THREE.InstancedBufferAttribute(new Float32Array(nPpl * 16), 16); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(nPpl * 3), 3); m.count = 0; group.add(m); return m; });
+  // far-view markers (DISPLAY): from drone height a true-size rickshaw is ~1 px, so every vehicle and person also gets a fixed-size square
+  // dot that fades in as the camera climbs. Same agents, same positions: no extra or fewer agents. Stalled vehicles show red.
+  const MK = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ size: 4, sizeAttenuation: false, vertexColors: true, transparent: true, depthTest: false, depthWrite: false }));
+  const mkN = nVeh + nPpl + 8; MK.geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(mkN * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  MK.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(mkN * 3), 3).setUsage(THREE.DynamicDrawUsage));
+  MK.frustumCulled = false; MK.renderOrder = 5; MK.name = 'markers'; group.add(MK);
+  const MKC = { veh: new THREE.Color(0xffcf86), stall: new THREE.Color(0xe2553a), ppl: new THREE.Color(0xf4ead8) };
+  let mkI = 0; const mark = (a, c, lift) => { if (mkI >= mkN) return; const P = MK.geometry.attributes.position.array, C = MK.geometry.attributes.color.array;
+    P[mkI * 3] = a.px; P[mkI * 3 + 1] = (a.pz ?? 0) + lift; P[mkI * 3 + 2] = -a.py; C[mkI * 3] = c.r; C[mkI * 3 + 1] = c.g; C[mkI * 3 + 2] = c.b; mkI++; };
   const cumS = []; PEOPLE.reduce((a, v) => (cumS.push(a + v.share), a + v.share), 0);
   const people = [];
   for (let n = 0; n < nPpl; n++) { const o = pickP(), r = Math.random() * cumS[cumS.length - 1]; let mi = 0; while (cumS[mi] < r) mi++;
@@ -191,9 +200,10 @@ export function buildAgents({ layers, zAt, pop, nx, ny, res, H, veh, vahan, popT
   }
   // camera frustum + position for culling and level of detail (set each frame from update)
   const Q2 = new THREE.Quaternion(), E3 = new THREE.Euler(), FR = new THREE.Frustum(), Wp = new THREE.Vector3(), Bs = new THREE.Sphere(), CP = new THREE.Vector3(), PM = new THREE.Matrix4(), NEAR2 = 130 * 130;
-  const state = { traffic: true, people: true, density: 1, ex: 1.5, wet: null, cine: 0, vx: () => 1, T: () => 0 };   // cine: set by the 2.5D page's cinema mode only
+  const state = { traffic: true, people: true, markers: true, density: 1, ex: 1.5, wet: null, cine: 0, vx: () => 1, T: () => 0 };   // cine: set by the 2.5D page's cinema mode only
   function update(dt, cx, cy, camDist, cam) {
     const Rv = Math.min(5000, Math.max(700, camDist * 1.5)), Rp = Math.min(1500, Math.max(400, camDist * 1.0));
+    const mkO = state.markers ? Math.min(1, Math.max(0, (camDist - 90) / 160)) : 0; MK.visible = mkO > 0.01; MK.material.opacity = mkO * 0.95; mkI = 0;
     if (cam) { cam.updateMatrixWorld(); PM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse); FR.setFromProjectionMatrix(PM); cam.getWorldPosition(CP); group.updateMatrixWorld(); }
     for (const k of kinds) { const m = meshes[k], f = far[k], pair = [m, f]; m.count = 0; f.count = 0; m.visible = f.visible = state.traffic;
       if (state.traffic) { const lim = pools[k].length * state.density;
@@ -215,7 +225,8 @@ export function buildAgents({ layers, zAt, pop, nx, ny, res, H, veh, vahan, popT
           if (n > lim) continue; const ddx = a.o.cx - cx, ddy = a.o.cy - cy; if (ddx * ddx + ddy * ddy > (Rv + a.o.L) ** 2) continue;
           const r = a.o.r, q = fitAt(r, a.s), w = q < 0 ? (r.w || 6) : Math.min(r.w || 6, r.fit.w[q]);
           const lane = Math.max(w < 4.5 ? 0 : 1.0, w * 0.25) + (q < 0 ? 0 : a.dir * r.fit.o[q]), L = MOD[k].L;
-          place(a, lane, L, cam ? pair : null, undefined, state.cine ? (L < 2.6 ? 1.1 : L < 6.5 ? 1.5 : 3) : L < 2.6 ? 0.5 : L < 6.5 ? 1.2 : 1.9); } }   // two-wheelers, cars / autos, buses / trucks drown at these depths (cine: drawn until roof depth)
+          const hideD = state.cine ? (L < 2.6 ? 1.1 : L < 6.5 ? 1.5 : 3) : L < 2.6 ? 0.5 : L < 6.5 ? 1.2 : 1.9;
+          place(a, lane, L, cam ? pair : null, undefined, hideD); if (MK.visible && a.wd <= hideD) mark(a, a.stall ? MKC.stall : MKC.veh, 2.5); } }   // two-wheelers, cars / autos, buses / trucks drown at these depths (cine: drawn until roof depth)
       for (const q of pair) { q.instanceMatrix.needsUpdate = true; q.instanceColor.needsUpdate = true; q.userData.fx && q.userData.fx.userData.sync(); } }
     const pc = PEOPLE.map(() => 0), pv = state.people && camDist < 4500; pMeshes.forEach(m => m.visible = pv);
     if (pv) { const lim = people.length * state.density;
@@ -229,7 +240,8 @@ export function buildAgents({ layers, zAt, pop, nx, ny, res, H, veh, vahan, popT
         a.walk += a.v * dt / a.k; a.eff = Math.min(1, a.v / (0.8 * a.spd));   // own legs: metres walked (scaled by this person's stride) and effort
         if (n > lim) continue; const ddx = a.o.cx - cx, ddy = a.o.cy - cy; if (ddx * ddx + ddy * ddy > (Rp + a.o.L) ** 2) continue;
         const r = a.o.r, q = fitAt(r, a.s), w = q < 0 ? (r.w || 5) : Math.min(r.w || 5, r.fit.w[q]), sideM = q < 0 ? 0.8 : 0.25;
-        pMeshes[a.m].count = pc[a.m]; if (place(a, a.side * (w * 0.5 + sideM + (a.lead ? 0.6 : 0)) + (q < 0 ? 0 : a.dir * r.fit.o[q]), 1.2, pMeshes[a.m], undefined, state.cine ? 1.3 : 0.25)) pc[a.m]++; } }
+        pMeshes[a.m].count = pc[a.m]; if (place(a, a.side * (w * 0.5 + sideM + (a.lead ? 0.6 : 0)) + (q < 0 ? 0 : a.dir * r.fit.o[q]), 1.2, pMeshes[a.m], undefined, state.cine ? 1.3 : 0.25)) pc[a.m]++; if (MK.visible && a.wd <= (state.cine ? 1.3 : 0.25)) mark(a, MKC.ppl, 2); } }
+    MK.geometry.setDrawRange(0, mkI); MK.geometry.attributes.position.needsUpdate = true; MK.geometry.attributes.color.needsUpdate = true;
     pMeshes.forEach((m, i) => { m.count = pc[i]; m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; m.geometry.attributes.iWalk.needsUpdate = true; });
   }
   const counts = Object.fromEntries(CATS.map(c => [c, byCat(c).reduce((a, m) => a + pools[m.id].length, 0)]));

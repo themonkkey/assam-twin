@@ -291,3 +291,40 @@ input[type=range], input[type=checkbox] { accent-color: var(--ink); }
 .stats b.z { color: var(--i26) !important; font-weight: 400; }
 .stats b.hot { color: var(--k-model) !important; }
 .stats .rb::after { filter: brightness(1.45) saturate(1.15); }
+
+/* ---------- ux pass 2 (Dec 2026): calmer header, readable hints, phone bottom sheet ---------- */
+/* status: one plain line under the title that says what the map shows now */
+#status { font: 400 12.5px/1.4 var(--text); color: var(--i76); margin: 2px 0 2px; }
+#info .sub { font-size: 11px !important; color: var(--i26) !important; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* "How this map is made" = a quiet brass text link, not a block */
+#info #aboutBtn { width: auto !important; background: none !important; border: 0 !important; padding: 10px 0 2px !important; margin: 0 !important;
+  font: 500 12px var(--text) !important; letter-spacing: .02em !important; text-transform: none !important; color: var(--brass, #c9a76c) !important; text-align: left; cursor: pointer; }
+#info #aboutBtn:hover { color: var(--ink) !important; border: 0 !important; }
+/* drone hint: readable at first, steps back once the keys have been used */
+#drone { color: var(--i76) !important; font-size: 11.5px !important; }
+#drone .keys { color: var(--i46); }
+#drone.idle { opacity: .5 !important; } #drone.idle .keys { display: none; } #drone:hover .keys { display: inline; }
+/* window list: ellipsis instead of a hard cut */
+#win { text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+/* view bar overflow menu (phone only) */
+#moreBtn { display: none; }
+
+@media (max-width: 720px) {
+  /* top bar: Street view, Scenic tour and a "More" menu; the rest drops into the menu */
+  #viewBar { left: 8px !important; right: 8px !important; top: 8px !important; display: flex !important; flex-wrap: wrap !important; justify-content: flex-start; transform: none !important; max-width: none !important; }
+  #viewBar > #hideBtn, #viewBar > #fsBtn, #viewBar > #mapBtn, #viewBar > #qSel { display: none !important; }
+  body.vbMore #viewBar > #hideBtn, body.vbMore #viewBar > #fsBtn, body.vbMore #viewBar > #mapBtn, body.vbMore #viewBar > #qSel { display: inline-block !important; }
+  #moreBtn { display: inline-block !important; }
+  #viewBar button, #viewBar select { padding: 9px 12px !important; font-size: 10.5px !important; }
+  /* legend / numbers: a narrow column under the bar, collapsed by default */
+  #side { top: 54px !important; right: 8px !important; left: auto !important; width: min(220px, 60vw) !important; max-height: 40vh !important; }
+  body.vbMore #side { top: 96px !important; }
+  /* controls: a bottom sheet; collapsed it shows only the title and the status line */
+  #info { top: auto !important; bottom: 0 !important; left: 0 !important; right: 0 !important; width: auto !important; max-height: 60vh !important; overflow-y: auto;
+    border-left: 0 !important; border-right: 0 !important; border-bottom: 0 !important; padding-bottom: calc(10px + env(safe-area-inset-bottom)) !important; }
+  #info .ph { position: relative; padding-top: 10px; }
+  #info .ph::before { content: ""; position: absolute; top: 0; left: 50%; width: 36px; height: 2px; margin-left: -18px; background: var(--i26); }
+  #info .ph h1::before { display: none !important; }
+  #info.collapsed .sub { display: none; }
+  #drone { display: none !important; }
+}
