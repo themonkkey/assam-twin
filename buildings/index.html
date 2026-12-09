@@ -204,12 +204,12 @@ body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; 
   <select id="win"></select>
   <a id="back" href="#">&larr; Back to the district model</a>
   <div class="seg" id="lookSeg"><button data-v="real" class="on">Water view</button><button data-v="impact">Flood impact</button><button data-v="depth">Depth map</button></div>
+  <div class="seg" id="groundSeg" title="What the ground shows under the water"><button data-v="sat" class="on">Satellite photo</button><button data-v="lc">Crops &amp; land cover</button></div>
   <label>Water level vs observed <span id="dv">0.0 m</span></label>
   <input id="delta" type="range" min="-1" max="3" step="0.1" value="0">
   <input id="vert" type="hidden" value="2"><span id="vv" hidden></span>
   <details class="disp"><summary>Display</summary>
   <div class="seg tod" id="todSeg"><button data-v="dawn">Dawn</button><button data-v="morning" class="on">Morning</button><button data-v="noon">Noon</button><button data-v="afternoon">Afternoon</button><button data-v="golden">Golden</button></div>
-  <div class="seg" id="groundSeg"><button data-v="sat" class="on">Ground: satellite</button><button data-v="lc">Land cover</button></div>
   <div class="tog"><label><input type="checkbox" id="tTrees" checked> Trees</label><label><input type="checkbox" id="tLab" checked> Names</label><label><input type="checkbox" id="tVil" checked> Villages</label><label title="Rain that day from ILDAS"><input type="checkbox" id="tRain"> Rain <span id="rainInfo" style="opacity:.7"></span></label><label><input type="checkbox" id="tSnd" checked> Sound</label><label><input type="checkbox" id="tFloat" checked> Boats</label><label><input type="checkbox" id="tTraffic" checked> Traffic</label></div>
   <div class="seg" id="vilSeg" style="display:none"><button data-v="census" class="on">Villages: Census 2011</button><button data-v="soi">Survey of India</button></div></details>
   <div class="tog lay"><label title="MODEL: high ground that stays dry above the worst water seen this season + a margin, and walk time to it"><input type="checkbox" id="tSafe"> Safe spots <select id="safeM" style="font-size:11px"><option value="0.5">+0.5 m</option><option value="1" selected>+1 m</option><option value="2">+2 m</option></select></label><label title="Power cuts: MODEL risk from today's water (equation fitted on June 2022 night lights), or the MEASURED June 2022 night-light drop"><input type="checkbox" id="tPow"> Power <select id="powM" style="font-size:11px"><option value="risk" selected>risk (MODEL)</option><option value="seen">lights 2022 (MEASURED)</option></select></label></div>
@@ -370,13 +370,16 @@ async function loadBig(slug) {
     const img = await loadImg(B + "tex.jpg"), tw = img.width / WX, th = img.height / WY; cv.width = Math.min(Q().tex, DEV.mts, Math.round(EXX * tw * 2)); cv.height = Math.round(cv.width * EXY / EXX);
     cx2.drawImage(img, ox * tw, (WY - oy - EXY) * th, EXX * tw, EXY * th, 0, 0, cv.width, cv.height); }
   const texUrl = URL.createObjectURL(await new Promise(ok => cv.toBlob(ok, "image/jpeg", .9)));
+  // land cover for Display > Land cover: ESA WorldCover 2021 on the district's 30 m grid (lc.png, src/sim25d_lcpng.py), cropped to this window
+  let lcCv = null; try { const li = await loadImg(B + "lc.png"); lcCv = document.createElement("canvas"); lcCv.width = GC; lcCv.height = GR; const lx = lcCv.getContext("2d"); lx.imageSmoothingEnabled = false;
+    lx.drawImage(li, ox / res, (WY - oy - EXY) / res, EXX / res, EXY / res, 0, 0, GC, GR); } catch (e) { lcCv = null; }
   const kxd = 111320 * Math.cos(M.latc * Math.PI / 180), popWin = popW.reduce((a, b) => a + b, 0);
   const D_ = { slug, name: M.name, date: M.date, label: "MODEL", res: R, origin_m: [ox, oy], grid_shape: [GR, GC], ground, water_level: level, perm_water: permA, no_radar: noR,
     lonlat_sw: [M.bbox[0] + ox / kxd, M.bbox[1] + oy / 110574], latc: M.latc, buildings: bl, roads, rail, sources: M.sources, texture: "district image", textureUrl: texUrl,
     texture_source: texSrc };
   const PPL_ = { res: R, grid: [GR, GC], pop: Array.from(popW), pop_window: Math.round(popWin), pop_district: M.pop_district, vahan: M.vahan, veh: M.veh };
   const OM_ = await getJ(`data/${M.om}`).catch(() => null), IL_ = await getJ(`data/${M.il}`).catch(() => null);
-  return { D: D_, PPL: PPL_, OM: OM_, IL: IL_, BW: { slug, km, auto, S: S_, x0: ox, y0: oy, ex: EXX, ey: EXY, WX, WY, f, n: bl.length, nAll: n, tooBig, file: `big:${slug}`, cellIdx, nx, ny, twin: M.twin || [], base: B, mask: MK } };
+  return { D: D_, PPL: PPL_, OM: OM_, IL: IL_, BW: { lcCv, slug, km, auto, S: S_, x0: ox, y0: oy, ex: EXX, ey: EXY, WX, WY, f, n: bl.length, nAll: n, tooBig, file: `big:${slug}`, cellIdx, nx, ny, twin: M.twin || [], base: B, mask: MK } };
 }
 const BIG = qs.get("big") && BIGI[qs.get("big")] ? qs.get("big") : null;
 let FILE, D, OM, SOI = null, BS = null, IL, PPL, C = null, BW = null, BNAMES = null;
@@ -991,7 +994,8 @@ if (C?.lc) {
   const [h, w] = C.lc.shape, cv = document.createElement("canvas"); cv.width = w; cv.height = h; const cx = cv.getContext("2d");
   for (let r = 0; r < h; r++) for (let c = 0; c < w; c++) { cx.fillStyle = LCC[C.lc.grid[r * w + c]] || "#000"; cx.fillRect(c, h - 1 - r, 1, 1); }
   lcTex = new THREE.CanvasTexture(cv); lcTex.colorSpace = THREE.SRGBColorSpace; lcTex.magFilter = THREE.NearestFilter;
-}
+} else if (BW?.lcCv) { lcTex = new THREE.CanvasTexture(BW.lcCv); lcTex.colorSpace = THREE.SRGBColorSpace; lcTex.magFilter = THREE.NearestFilter; }   // district views: ESA WorldCover 2021
+const WCK = [["#e5c35c", "Cropland (paddy, other crops)"], ["#22622a", "Trees"], ["#a3b87a", "Shrubs"], ["#c9d38a", "Grass"], ["#5aa7a0", "Wetland"], ["#3f7fc0", "Water"], ["#c2786a", "Built-up"], ["#9a8f7a", "Bare / sand"]];
 
 // buildings that hold an OSM facility (point inside the footprint, else nearest centre within 15 m) take its colour
 const inPoly = (P, x, y) => { let k = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j];
@@ -1151,8 +1155,9 @@ function setLook() {
       `<div style="margin-top:4px"><span class="sw" style="background:#e4e0d8"></span>Building height measured (Google)</div><div><span class="sw" style="background:#b9b4ab"></span>Building height estimated</div>`;
   if (U.uDepthMap.value) $("legend").innerHTML = `<div style="color:var(--muted)">Flood depth 18 Jun 2022 (MODEL)</div>` + DBANDS.map(b => `<div><span class="sw" style="background:${b[1]}"></span>${b[0]}</div>`).join("") +
     `<div style="color:var(--muted);margin-top:4px;max-width:220px">Sentinel-1 radar water + FwDET depth on FABDEM 30 m; hover the ground for the depth at a point</div>`;
-  if (lcTex && terrMat.map === lcTex) $("legend").innerHTML += `<div style="margin-top:6px;color:var(--muted)">Land cover ${C.lc.year} (MODEL, 30 m)</div>` +
-    [1, 2, 3, 4, 5, 6].map(k => `<div><span class="sw" style="background:${LCC[k]}"></span>${C.lc.classes[k]}</div>`).join("");
+  if (lcTex && terrMat.map === lcTex) $("legend").innerHTML += C?.lc ? `<div style="margin-top:6px;color:var(--muted)">Land cover ${C.lc.year} (MODEL, 30 m)</div>` +
+    [1, 2, 3, 4, 5, 6].map(k => `<div><span class="sw" style="background:${LCC[k]}"></span>${C.lc.classes[k]}</div>`).join("")
+    : `<div style="margin-top:6px;color:var(--muted)">Land cover: ESA WorldCover 2021 (satellite classification, 10 m shown at 30 m)</div>` + WCK.map(([c, t]) => `<div><span class="sw" style="background:${c}"></span>${t}</div>`).join("");
   if (C) $("legend").innerHTML += `<div style="margin-top:6px"><span class="sw" style="background:#fff;outline:2px solid #eb5757"></span>Facility with water (MODEL)</div>` +
     (nFac ? `<div><span class="sw" style="background:#d98a84"></span>Building holding an OSM facility (${nFac}), tinted by type</div>` : "");
   if (OM) $("legend").innerHTML += `<div style="margin-top:6px;color:var(--muted)">GloFAS river cell (Omkar method)</div>` + OMC.map((c, i) => `<div><span class="sw" style="background:${c}"></span>${OMN[i]}</div>`).join("");
