@@ -396,8 +396,8 @@ async function loadBig(slug) {
 }
 const BIG = qs.get("big") && BIGI[qs.get("big")] ? qs.get("big") : null;
 // the 3 km blocks are retired: only whole districts (and the state map) remain. An old block link opens its district, centred on that block.
-if (!BIG && !CINE) { const w = IDX.find(o => o.file === qs.get("d")) || IDX.find(o => BIGI[o.slug]) || IDX[0], q = new URLSearchParams(location.search); q.delete("d"); q.set("big", BIGI[w.slug] ? w.slug : Object.keys(BIGI)[0]);
-  if (w.c && BIGI[w.slug]) q.set("c", w.c.join(",")); location.replace("?" + q.toString()); await new Promise(() => {}); }
+if (!BIG && !CINE) { const dq = qs.get("d") || "", w = IDX.find(o => o.file === dq) || IDX.find(o => dq.startsWith(o.slug + "_") && o.kind === "village") || IDX.find(o => BIGI[o.slug]) || IDX[0], q = new URLSearchParams(location.search); q.delete("d"); q.set("big", BIGI[w.slug] ? w.slug : Object.keys(BIGI)[0]);
+  if (w.c && BIGI[w.slug] && w.file === dq) q.set("c", w.c.join(",")); location.replace("?" + q.toString()); await new Promise(() => {}); }
 let FILE, D, OM, SOI = null, BS = null, IL, PPL, C = null, BW = null, BNAMES = null;
 await BOOT.step(1, .02, "Connecting");
 if (BIG) { const r = await loadBig(BIG); ({ C, D, OM, IL, PPL, BW } = r); if (C) { C.osm.roads = D.roads || []; C.osm.rail = D.rail || []; } FILE = BW.file; BNAMES = await getJ(`${BIGBASE}${BIG}/names.json`).catch(() => null); }
