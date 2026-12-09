@@ -184,7 +184,7 @@ body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; 
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="css/ink.css?v=25">
+<link rel="stylesheet" href="css/ink.css?v=26">
 </head>
 <body>
 <div id="boot" role="status" aria-live="polite">
@@ -222,7 +222,7 @@ body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; 
     <div class="pb"><div class="stats" id="stats"></div><div id="omkar"></div><div id="ildas"></div></div></div>
 </div>
 <div id="drone" class="panel"><b>Drone</b> <span id="alt"></span><br><span class="keys">W A S D move · Q / E down / up · arrows turn · Shift fast · V street view</span></div>
-<div id="viewBar"><span id="modeSeg"><button data-m="walk" title="Walk at eye level (M cycles modes)">Walk</button><button data-m="drone" class="on" title="Keyboard drone (M cycles modes)">Drone</button><button data-m="orbit" title="Mouse: drag to turn, wheel to zoom (M cycles modes)">Orbit</button><button data-m="flood" title="Glide along the edge of the water (M cycles modes)">Flood</button></span><button id="hideBtn" title="Hide all panels (H)">Hide panels</button><button id="streetBtn" title="Fly down to the busiest road to see traffic and people (V). Press again for the next spot">Street view</button><button id="tourBtn" title="Scenic drone tour of this area (T)">Scenic tour</button><button id="fsBtn" title="Full screen (F)">Full screen</button><button id="mapBtn" title="All of Assam: every window on the state map" onclick="location.href='assam.html'">Assam map</button><button id="moreBtn" title="More view options" onclick="document.body.classList.toggle('vbMore'); this.textContent = document.body.classList.contains('vbMore') ? 'Less' : 'More'">More</button></div>
+<div id="viewBar"><span id="dimSeg"><button data-v="2d" title="Top view of all of Assam, same place and day (2D map)">2D</button><button data-v="3d" class="on" title="This 3D / 4D view">3D</button></span><span id="modeSeg"><button data-m="walk" title="Walk at eye level (M cycles modes)">Walk</button><button data-m="drone" class="on" title="Keyboard drone (M cycles modes)">Drone</button><button data-m="orbit" title="Mouse: drag to turn, wheel to zoom (M cycles modes)">Orbit</button><button data-m="flood" title="Glide along the edge of the water (M cycles modes)">Flood</button></span><button id="hideBtn" title="Hide all panels (H)">Hide panels</button><button id="streetBtn" title="Fly down to the busiest road to see traffic and people (V). Press again for the next spot">Street view</button><button id="tourBtn" title="Scenic drone tour of this area (T)">Scenic tour</button><button id="fsBtn" title="Full screen (F)">Full screen</button><button id="moreBtn" title="More view options" onclick="document.body.classList.toggle('vbMore'); this.textContent = document.body.classList.contains('vbMore') ? 'Less' : 'More'">More</button></div>
 <div id="about" class="panel"></div>
 <div id="tip"></div>
 <script type="module">
@@ -1182,7 +1182,7 @@ function setLook() {
 const seg = (id, fn) => $(id).querySelectorAll("button").forEach(b => b.onclick = () => { $(id).querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); fn(b.dataset.v); });
 seg("lookSeg", v => { U.uImpact.value = v === "impact" ? 1 : 0; U.uDepthMap.value = v === "depth" ? 1 : 0; setLook(); });
 seg("groundSeg", v => { if (!satTex) satTex = terrMat.map; terrMat.map = v === "lc" && lcTex ? lcTex : satTex; terrMat.needsUpdate = true; setLook(); });
-if (!lcTex) $("groundSeg").style.display = "none";
+if (!lcTex) $("groundSeg").style.display = "none"; else if (qs.get("base") === "lc") $("groundSeg").querySelector('[data-v="lc"]').click();   // from the 2D map
 $("tTrees").onchange = e => { if (treeG) treeG.visible = e.target.checked; renderer.shadowMap.needsUpdate = true; };
 $("tLab").onchange = () => {};                                                  // read every frame in the render loop
 $("tVil").onchange = e => { if (vilG) vilG.visible = e.target.checked; };
@@ -1655,7 +1655,7 @@ async function init4D() {
   addEventListener("pointermove", e => drag && seek(e)); addEventListener("pointerup", () => drag = false);
   $("tlPlay").onclick = () => { T4.play = !T4.play; if (T4.play && T4.day >= nd - 1) setDay(0); $("tlPlay").innerHTML = T4.play ? "&#10074;&#10074;" : "&#9654;"; };
   addEventListener("keydown", e => { if (e.code === "Space" && !/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) && !TOUR.on) { e.preventDefault(); $("tlPlay").click(); } });
-  await setDay(dayOf(D.date)); T4.ready = 1;
+  { const q_ = /^\d{4}-\d\d-\d\d$/.test(qs.get("day") || "") ? dayOf(qs.get("day")) : null; await setDay(q_ != null && q_ >= 0 && q_ < nd ? q_ : dayOf(D.date)); } T4.ready = 1;   // ?day= from the 2D map
 }
 async function passGrid(date) {
   if (!T4.cache.has(date)) T4.cache.set(date, getBin(`${BW.base}twin/${date}.u8.gz`));
@@ -2057,6 +2057,15 @@ function stepStreet(dt) {
   controls.target.copy(L0).lerp(L1, ease(Math.min(1, STREET.t / STREET.T * 1.3))); camera.lookAt(controls.target);
 }
 $("streetBtn").onclick = e => { e.stopPropagation(); streetView(); };
+// 2D / 3D toggle: open the whole-Assam top view (assam-2d) on the spot the camera looks at, same day and ground
+const MAP2D = /github\.io$/.test(location.hostname) ? "https://themonkkey.github.io/assam-2d/" : "http://localhost:8840/";
+$("dimSeg").querySelector('[data-v="2d"]').onclick = e => { e.stopPropagation(); const q = new URLSearchParams();
+  if (D.lonlat_sw) { const [lo0, la0] = D.lonlat_sw, kx = 111320 * Math.cos((D.latc || la0) * Math.PI / 180), t = controls.target;
+    const tx = Math.min(SIZE_X, Math.max(0, t.x)), ty = Math.min(SIZE_Y, Math.max(0, SIZE_Y - t.z)), h = Math.max(camera.position.distanceTo(t), 300);
+    q.set("ll", `${(la0 + ty / 110574).toFixed(5)},${(lo0 + tx / kx).toFixed(5)}`); q.set("z", Math.min(13, Math.max(9.5, 17 - Math.log2(h / 50))).toFixed(2)); }
+  const day = T4.on && T4.iso ? T4.iso(T4.day) : D.date; if (day) q.set("day", day);
+  if ($("groundSeg").querySelector("button.on")?.dataset.v === "lc") q.set("base", "lc");
+  if (BIG) q.set("from", BIG); location.href = MAP2D + "?" + q.toString(); };
 addEventListener("keydown", e => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.metaKey || e.ctrlKey) return; if (e.key === "v" || e.key === "V") streetView(); else if (STREET.on && e.key !== "Shift") STREET.on = false; });
 renderer.domElement.addEventListener("pointerdown", () => { STREET.on = false; });
 window.__street = () => ({ on: STREET.on, i: STREET.i, spots: STREET.spots.map(s => [Math.round(s.x), Math.round(s.y), s.n]) });

@@ -335,3 +335,7 @@ input[type=range], input[type=checkbox] { accent-color: var(--ink); }
 #modeSeg button.on { color: var(--brass) !important; border-color: var(--brass) !important; background: rgba(201, 167, 108, .08) !important; }
 @media (max-width: 720px) { #modeSeg { display: none; } body.vbMore #modeSeg { display: inline-flex; width: 100%; margin: 0 0 4px; } body.vbMore #modeSeg button { flex: 1; } }
 #info label.busy { opacity: .55; }
+/* 2D / 3D toggle: first in the top bar, visible on phones too */
+#dimSeg { display: inline-flex; margin-right: 10px; }
+#dimSeg button + button { margin-left: -1px !important; }
+#dimSeg button.on { color: var(--brass) !important; border-color: var(--brass) !important; background: rgba(201, 167, 108, .08) !important; cursor: default; }
