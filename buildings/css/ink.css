@@ -339,3 +339,17 @@ input[type=range], input[type=checkbox] { accent-color: var(--ink); }
 #dimSeg { display: inline-flex; margin-right: 10px; }
 #dimSeg button + button { margin-left: -1px !important; }
 #dimSeg button.on { color: var(--brass) !important; border-color: var(--brass) !important; background: rgba(201, 167, 108, .08) !important; cursor: default; }
+/* 2D <-> 3D switch: arriving from the 2D map the loader keeps the same satellite picture (index.html boot script) with only a hairline
+   progress bar; panels stay hidden until the camera starts to tilt, then fade in. Leaving: panels fade, camera rises, graphite veil. */
+#boot .bt-img { position: absolute; inset: 0; background-repeat: no-repeat; opacity: 0; transition: opacity .45s ease; }
+#boot .bt-img.on { opacity: 1; }
+#boot.from2d .bt-k, #boot.from2d .bt-h, #boot.from2d .bt-pc { display: none; }
+#boot.from2d .bt-in { position: absolute; left: 0; right: 0; bottom: 0; width: auto; }
+#boot.from2d .bt-row { margin: 0; padding: 8px 16px; background: rgba(22, 21, 19, .72); font-size: 11px; }
+#boot.from2d .bt-bar { background: transparent; }
+body.intro :is(#info, #side, #viewBar, #tl4, #drone, .labR, #bigBar), body.outro :is(#info, #side, #viewBar, #tl4, #drone, .labR, #tip) { opacity: 0 !important; pointer-events: none !important; }
+body.outro :is(#info, #side, #viewBar, #tl4, #drone, .labR) { transition: opacity .5s ease !important; }
+body.introIn :is(#info, #side, #viewBar, #tl4, #drone, .labR) { animation: twIn .9s ease both; }
+@keyframes twIn { from { opacity: 0; } to { opacity: 1; } }
+#veil3 { position: fixed; inset: 0; z-index: 3000; background: var(--bg); opacity: 0; transition: opacity .35s ease; pointer-events: none; }
+#veil3.on { opacity: 1; }

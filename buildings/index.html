@@ -184,7 +184,7 @@ body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; 
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="css/ink.css?v=26">
+<link rel="stylesheet" href="css/ink.css?v=27">
 </head>
 <body>
 <div id="boot" role="status" aria-live="polite">
@@ -197,7 +197,23 @@ body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; 
   </div>
 </div>
 <script>(() => { const q = new URLSearchParams(location.search), b = q.get("big");
-  if (b) document.getElementById("bootH").textContent = b.replace(/-/g, " ") + (q.get("s") === "0" ? " \u00b7 whole district" : ""); })();</script>
+  if (b) document.getElementById("bootH").textContent = b.replace(/-/g, " ") + (q.get("s") === "0" ? " \u00b7 whole district" : "");
+  // from the 2D map (?via=2d&vs=<metres shown top to bottom>): hold the picture the map zoomed into, same spot and scale, until the 3D scene is ready
+  if (q.get("via") === "2d" && b && !q.has("cine")) { const el = document.getElementById("boot"), c = (q.get("c") || "").split(",").map(Number), vs = +q.get("vs") || 2000;
+    const base = /github\.io$/.test(location.hostname) ? "https://themonkkey.github.io/assam-25d-data/big/" : "data/big/"; el.classList.add("from2d");
+    if (c.length === 2 && c.every(isFinite)) Promise.all([fetch(base + b + "/meta.json").then(r => r.json()), fetch(base + b + "/s2/index.json").then(r => r.ok ? r.json() : null).catch(() => null)]).then(([m, S2]) => {
+      const [w, s, e, n] = m.bbox, dpr = Math.min(2, devicePixelRatio || 1), W = innerWidth, H = innerHeight, k = H / vs, cv = document.createElement("canvas"), g = cv.getContext("2d");
+      const Wm = (e - w) * 111320 * Math.cos(m.latc * Math.PI / 180), Hm = (n - s) * 110574;       // district box in metres
+      cv.className = "bt-img"; cv.width = W * dpr; cv.height = H * dpr; Object.assign(cv.style, { width: W + "px", height: H + "px" }); el.prepend(cv); g.scale(dpr, dpr); g.imageSmoothingQuality = "high";
+      const sx = x => W / 2 + (x - c[0]) * k, sy = y => H / 2 - (y - c[1]) * k;                    // district metres (from SW) -> screen
+      const draw = (src, x0, yTop, wm, hm) => new Promise(ok => { const im = new Image(); im.onload = () => { g.drawImage(im, sx(x0), sy(yTop), wm * k, hm * k); cv.classList.add("on"); ok(1); }; im.onerror = () => ok(0); im.src = src; });
+      if (!S2) return draw(base + b + "/tex.jpg", 0, Hm, Wm, Hm);
+      const R = S2.res, T = S2.tile * R, top = S2.ny * R;                                            // 10 m tiles, rows from the north
+      draw(base + b + "/s2/ov.jpg", 0, top, S2.nx * R, top).then(() => {                              // 40 m first, then the 10 m tiles on screen sharpen it
+        const xa = c[0] - W / 2 / k, xb = c[0] + W / 2 / k, ya = c[1] - H / 2 / k, yb = c[1] + H / 2 / k;
+        for (let r = Math.max(0, Math.floor((top - yb) / T)); r <= Math.min(S2.rows - 1, Math.floor((top - ya) / T)); r++)
+          for (let q = Math.max(0, Math.floor(xa / T)); q <= Math.min(S2.cols - 1, Math.floor(xb / T)); q++) draw(`${base}${b}/s2/t_${r}_${q}.jpg`, q * T, top - r * T, T, T); }); }).catch(() => {});
+  } })();</script>
 <div id="info" class="panel cp" data-k="ctl">
   <div class="ph"><div><h1 id="title">Building flood</h1><div id="status"></div><div class="sub" id="sub"></div></div><button class="cb" title="Collapse / expand">&#9662;</button></div>
   <div class="pb">
@@ -469,7 +485,7 @@ renderer.setSize(innerWidth, innerHeight); renderer.shadowMap.enabled = Q().shad
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
 document.body.prepend(renderer.domElement);
 const labelR = new CSS2DRenderer(); labelR.setSize(innerWidth, innerHeight);
-Object.assign(labelR.domElement.style, { position: "absolute", top: "0", left: "0", pointerEvents: "none", zIndex: "1" }); document.body.insertBefore(labelR.domElement, renderer.domElement.nextSibling);
+labelR.domElement.classList.add("labR"); Object.assign(labelR.domElement.style, { position: "absolute", top: "0", left: "0", pointerEvents: "none", zIndex: "1" }); document.body.insertBefore(labelR.domElement, renderer.domElement.nextSibling);
 const scene = new THREE.Scene(); scene.fog = new THREE.Fog(0xb9cbd9, 2500, 8000);
 const camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, 2, BW ? Math.max(20000, 2.5 * Math.max(BW.ex, BW.ey)) : 20000);
 // big windows: haze recedes as the camera climbs (display). Reach = the larger of the look distance and 4x the height above the ground: the
@@ -2015,11 +2031,25 @@ renderer.domElement.addEventListener("wheel", () => stopTour(), { passive: true 
 window.__tour = () => ({ on: TOUR.on, i: TOUR.i, ph: TOUR.ph, stops: TOUR.stops.map(s => [s.kind, Math.round(s.x), Math.round(s.y), s.cap]) });
 window.__startTour = startTour;
 function droneShake(t) { camera.rotateZ(DR.bank + Math.sin(t * 1.3) * .0025 + Math.sin(t * 3.1) * .0012 + DR.bump * Math.sin(t * 38) * .02); camera.rotateX(-DR.pitch + Math.sin(t * 1.7) * .0015); }
+// camera glide for the 2D <-> 3D switch: spherical (distance, angle from straight down, heading) around the target, distance eased in log space
+// so the drop feels even; heading takes the short way round. Panels stay hidden while arriving and fade in as the camera tilts.
+const VIA2D = qs.get("via") === "2d" && !!BW && !CINE && !FIXED, TW = { on: false };
+if (VIA2D) document.body.classList.add("intro");
+function camTween(A, B, T, t0 = 0, done = null) { let da = B.a - A.a; da = Math.atan2(Math.sin(da), Math.cos(da)); Object.assign(TW, { on: true, A, B: { ...B, a: A.a + da }, T, t: t0, done, tg: controls.target.clone() }); vel.set(0, 0, 0); stepTw2(0); }
+function stepTw2(dt) { TW.t += dt; const u = Math.min(1, Math.max(0, TW.t / TW.T)), e = u < .5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2, { A, B, tg } = TW;
+  const r = A.r * Math.pow(B.r / A.r, e), p = A.p + (B.p - A.p) * e, a = A.a + (B.a - A.a) * e;
+  camera.position.set(tg.x + r * Math.sin(p) * Math.sin(a), tg.y + r * Math.cos(p), tg.z + r * Math.sin(p) * Math.cos(a)); camera.lookAt(tg);
+  if (document.body.classList.contains("intro") && u > .35) { document.body.classList.remove("intro"); document.body.classList.add("introIn"); setTimeout(() => document.body.classList.remove("introIn"), 1200); }
+  if (u >= 1) { TW.on = false; controls.update(); if (TW.done) TW.done(); } }
 { // start close to the flooded houses (or the densest block if nothing is wet)
   const w = blds.filter(b => b.depth > 0.3), f = w.length ? w : blds, sub = f.length > 1500 ? f.filter((_, i) => i % Math.ceil(f.length / 1500) === 0) : f;
   const best = sub.reduce((a, b) => { const n = sub.filter(o => Math.hypot(o.cx - b.cx, o.cy - b.cy) < 200).length; return n > a[0] ? [n, b] : a; }, [0, sub[0]])[1];
-  const tx = LOD ? lodC[0] : best.cx, ty = LOD ? lodC[1] : best.cy, tz = SIZE_Y - ty, ty0 = (sample(ground, tx, ty) - Z0) * U.uV.value;
+  let tx = LOD ? lodC[0] : best.cx, ty = LOD ? lodC[1] : best.cy;
+  const c2 = (qs.get("c") || "").split(",").map(Number);
+  if (VIA2D && c2.length === 2 && c2.every(isFinite)) { tx = Math.min(SIZE_X, Math.max(0, c2[0] - BW.x0)); ty = Math.min(SIZE_Y, Math.max(0, c2[1] - BW.y0)); }
+  const tz = SIZE_Y - ty, ty0 = (sample(ground, tx, ty) - Z0) * U.uV.value;
   controls.target.set(tx, ty0, tz); camera.position.set(tx - 160, ty0 + 300, tz + 300); controls.update();
+  if (VIA2D) camTween({ r: (+qs.get("vs") || 2000) / 2 / Math.tan(camera.fov * Math.PI / 360), p: 1e-3, a: 0 }, { r: Math.hypot(160, 300, 300), p: Math.acos(300 / Math.hypot(160, 300, 300)), a: Math.atan2(-160, 300) }, 2.8, -.45);
 }
 window.__view = (x, y, dist = 120, h = 60) => { const z0 = (sample(ground, x, y) - Z0) * U.uV.value; controls.target.set(x, z0, SIZE_Y - y); camera.position.set(x - dist * .6, z0 + h, SIZE_Y - y + dist); vel.set(0, 0, 0); controls.update(); };
 window.__flo = () => FLO.map(f => [f.kind, Math.round(f.x), Math.round(f.y)]);
@@ -2059,13 +2089,18 @@ function stepStreet(dt) {
 $("streetBtn").onclick = e => { e.stopPropagation(); streetView(); };
 // 2D / 3D toggle: open the whole-Assam top view (assam-2d) on the spot the camera looks at, same day and ground
 const MAP2D = /github\.io$/.test(location.hostname) ? "https://themonkkey.github.io/assam-2d/" : "http://localhost:8840/";
-$("dimSeg").querySelector('[data-v="2d"]').onclick = e => { e.stopPropagation(); const q = new URLSearchParams();
-  if (D.lonlat_sw) { const [lo0, la0] = D.lonlat_sw, kx = 111320 * Math.cos((D.latc || la0) * Math.PI / 180), t = controls.target;
-    const tx = Math.min(SIZE_X, Math.max(0, t.x)), ty = Math.min(SIZE_Y, Math.max(0, SIZE_Y - t.z)), h = Math.max(camera.position.distanceTo(t), 300);
-    q.set("ll", `${(la0 + ty / 110574).toFixed(5)},${(lo0 + tx / kx).toFixed(5)}`); q.set("z", Math.min(13, Math.max(9.5, 17 - Math.log2(h / 50))).toFixed(2)); }
+$("dimSeg").querySelector('[data-v="2d"]').onclick = e => { e.stopPropagation(); if (TW.on || document.body.classList.contains("outro")) return;
+  const q = new URLSearchParams(), t = controls.target, r0 = camera.position.distanceTo(t), r1 = Math.min(8000, Math.max(1200, r0)), vs = Math.round(2 * r1 * Math.tan(camera.fov * Math.PI / 360));
+  if (D.lonlat_sw) { const [lo0, la0] = D.lonlat_sw, kx = 111320 * Math.cos((D.latc || la0) * Math.PI / 180);
+    const tx = Math.min(SIZE_X, Math.max(0, t.x)), ty = Math.min(SIZE_Y, Math.max(0, SIZE_Y - t.z));
+    q.set("ll", `${(la0 + ty / 110574).toFixed(5)},${(lo0 + tx / kx).toFixed(5)}`); q.set("vs", vs); q.set("via", "3d"); }
   const day = T4.on && T4.iso ? T4.iso(T4.day) : D.date; if (day) q.set("day", day);
   if ($("groundSeg").querySelector("button.on")?.dataset.v === "lc") q.set("base", "lc");
-  if (BIG) q.set("from", BIG); location.href = MAP2D + "?" + q.toString(); };
+  if (BIG) q.set("from", BIG);
+  TOUR.on = false; STREET.on = false; document.body.classList.add("outro");
+  const o = camera.position.clone().sub(t); camTween({ r: r0, p: Math.acos(Math.min(1, o.y / r0)), a: Math.atan2(o.x, o.z) }, { r: r1, p: 1e-3, a: 0 }, 1.15, 0, () => {
+    const v = document.createElement("div"); v.id = "veil3"; document.body.appendChild(v); requestAnimationFrame(() => v.classList.add("on"));
+    setTimeout(() => location.href = MAP2D + "?" + q.toString(), 380); }); };
 addEventListener("keydown", e => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.metaKey || e.ctrlKey) return; if (e.key === "v" || e.key === "V") streetView(); else if (STREET.on && e.key !== "Shift") STREET.on = false; });
 renderer.domElement.addEventListener("pointerdown", () => { STREET.on = false; });
 window.__street = () => ({ on: STREET.on, i: STREET.i, spots: STREET.spots.map(s => [Math.round(s.x), Math.round(s.y), s.n]) });
@@ -2423,7 +2458,7 @@ if (CINE) {   // cinema layers get the scene internals through one object (gette
   for (const m of ["./js/cine_life.js", "./js/cine_cam.js"]) { try { const mod = await import(m); await mod.init?.(window.__cineAPI); } catch (e) { console.error("cine module", m, e); } }
 }
 function frame() {
-  const raw = FIXED ? 1 / 30 : clock.getDelta(), dt = Math.min(raw, .1); TT += dt; if (!FIXED) stepPerf(raw); lodTick(); step4D(dt); if (T4.tw) stepTw(dt); U.uTime.value = TT; if (TOUR.on) stepTour(dt); else if (STREET.on) stepStreet(dt); else if (!window.__cineCamOn) stepMode(dt); stepTod(dt); stepWeather(dt); stepFloat(dt, TT); stepTraffic(dt); stepTrains(dt);
+  const raw = FIXED ? 1 / 30 : clock.getDelta(), dt = Math.min(raw, .1); TT += dt; if (!FIXED) stepPerf(raw); lodTick(); step4D(dt); if (T4.tw) stepTw(dt); U.uTime.value = TT; if (TW.on) stepTw2(dt); else if (TOUR.on) stepTour(dt); else if (STREET.on) stepStreet(dt); else if (!window.__cineCamOn) stepMode(dt); stepTod(dt); stepWeather(dt); stepFloat(dt, TT); stepTraffic(dt); stepTrains(dt);
   for (const f of CINE_STEPS) f(dt, TT);
   sunSprite.position.copy(camera.position).addScaledVector(sunDir, 9000); if (!window.__cineCamOn) droneShake(TT);
   { const nr = Math.min(400, Math.max(2, camera.position.y * .04));   // near plane follows height: 2 m near the ground, up to 400 m from 10 km up (stops water / ground flicker on whole-district views)
