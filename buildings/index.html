@@ -371,20 +371,36 @@ async function loadBig(slug) {
     cx2.drawImage(img, ox * tw, (WY - oy - EXY) * th, EXX * tw, EXY * th, 0, 0, cv.width, cv.height); }
   const texUrl = URL.createObjectURL(await new Promise(ok => cv.toBlob(ok, "image/jpeg", .9)));
   // land cover for Display > Land cover: ESA WorldCover 2021 on the district's 30 m grid (lc.png, src/sim25d_lcpng.py), cropped to this window
-  let lcCv = null; try { const li = await loadImg(B + "lc.png"); lcCv = document.createElement("canvas"); lcCv.width = GC; lcCv.height = GR; const lx = lcCv.getContext("2d"); lx.imageSmoothingEnabled = false;
+  const LM = await getJ(B + "lc_model.json").catch(() => null);           // our Sentinel-2 crop model for that season, where it exists; else WorldCover
+  let lcCv = null; try { const li = await loadImg(B + (LM ? "lc_model.png" : "lc.png")); lcCv = document.createElement("canvas"); lcCv.width = GC; lcCv.height = GR; const lx = lcCv.getContext("2d"); lx.imageSmoothingEnabled = false;
     lx.drawImage(li, ox / res, (WY - oy - EXY) / res, EXX / res, EXY / res, 0, 0, GC, GR); } catch (e) { lcCv = null; }
+  // what the 3 km blocks had, for the whole district (src/sim25d_bigctx.py): OSM facilities, village outlines, trees in 3 km tiles; cut to this window
+  const CX = await getJ(B + "ctx.json").catch(() => null), inW = (x, y) => x >= ox && y >= oy && x < ox + EXX && y < oy + EXY;
+  let TR = null; const TB = /github\.io$/.test(location.hostname) ? `data/trees/${slug}/` : `${B}trees/`;   // live: tree tiles sit in this site (the data site is near GitHub's 1 GB cap)
+  try { const TI = await getJ(TB + "index.json"), K = TI.tile, parts = [];
+    for (let r = Math.floor(oy / K); r <= Math.floor((oy + EXY) / K); r++) for (let c = Math.floor(ox / K); c <= Math.floor((ox + EXX) / K); c++) if (TI.n[`${r}_${c}`]) parts.push(getBin(`${TB}${r}_${c}.bin.gz`).catch(() => null));
+    const bufs = (await Promise.all(parts)).filter(Boolean), cap = Q().trees ? 400000 : 0, A = []; let k = 0;
+    for (const b of bufs) { const f = new Float32Array(b.buffer, b.byteOffset, b.byteLength / 4); for (let i = 0; i < f.length && k < cap; i += 4) if (inW(f[i], f[i + 1])) { A.push(f[i] - ox, f[i + 1] - oy, f[i + 2], f[i + 3]); k++; } }
+    TR = A.length ? { xyhr: Float32Array.from(A), n: k } : null; } catch (e) { TR = null; }
+  const C_ = CX ? { osm: { pois: CX.pois.filter(p => inW(p[0], p[1])).map(([x, y, c, n]) => ({ x: x - ox, y: y - oy, c, n })), roads: [], rail: [] },
+    villages: CX.villages.filter(v => v.rings.some(r => { for (let i = 0; i < r.length; i += 2) if (inW(r[i], r[i + 1])) return true; return false; }))
+      .map(v => ({ ...v, x: v.x - ox, y: v.y - oy, share: inW(v.x, v.y) ? 1 : .5, rings: v.rings.map(r => r.map((q, i) => q - (i % 2 ? oy : ox))) })),
+    trees: TR, sources: CX.sources } : null;
   const kxd = 111320 * Math.cos(M.latc * Math.PI / 180), popWin = popW.reduce((a, b) => a + b, 0);
   const D_ = { slug, name: M.name, date: M.date, label: "MODEL", res: R, origin_m: [ox, oy], grid_shape: [GR, GC], ground, water_level: level, perm_water: permA, no_radar: noR,
     lonlat_sw: [M.bbox[0] + ox / kxd, M.bbox[1] + oy / 110574], latc: M.latc, buildings: bl, roads, rail, sources: M.sources, texture: "district image", textureUrl: texUrl,
     texture_source: texSrc };
   const PPL_ = { res: R, grid: [GR, GC], pop: Array.from(popW), pop_window: Math.round(popWin), pop_district: M.pop_district, vahan: M.vahan, veh: M.veh };
   const OM_ = await getJ(`data/${M.om}`).catch(() => null), IL_ = await getJ(`data/${M.il}`).catch(() => null);
-  return { D: D_, PPL: PPL_, OM: OM_, IL: IL_, BW: { lcCv, slug, km, auto, S: S_, x0: ox, y0: oy, ex: EXX, ey: EXY, WX, WY, f, n: bl.length, nAll: n, tooBig, file: `big:${slug}`, cellIdx, nx, ny, twin: M.twin || [], base: B, mask: MK } };
+  return { C: C_, D: D_, PPL: PPL_, OM: OM_, IL: IL_, BW: { lcCv, LM, slug, km, auto, S: S_, x0: ox, y0: oy, ex: EXX, ey: EXY, WX, WY, f, n: bl.length, nAll: n, tooBig, file: `big:${slug}`, cellIdx, nx, ny, twin: M.twin || [], base: B, mask: MK } };
 }
 const BIG = qs.get("big") && BIGI[qs.get("big")] ? qs.get("big") : null;
+// the 3 km blocks are retired: only whole districts (and the state map) remain. An old block link opens its district, centred on that block.
+if (!BIG && !CINE) { const w = IDX.find(o => o.file === qs.get("d")) || IDX.find(o => BIGI[o.slug]) || IDX[0], q = new URLSearchParams(location.search); q.delete("d"); q.set("big", BIGI[w.slug] ? w.slug : Object.keys(BIGI)[0]);
+  if (w.c && BIGI[w.slug]) q.set("c", w.c.join(",")); location.replace("?" + q.toString()); await new Promise(() => {}); }
 let FILE, D, OM, SOI = null, BS = null, IL, PPL, C = null, BW = null, BNAMES = null;
 await BOOT.step(1, .02, "Connecting");
-if (BIG) { const r = await loadBig(BIG); ({ D, OM, IL, PPL, BW } = r); FILE = BW.file; BNAMES = await getJ(`${BIGBASE}${BIG}/names.json`).catch(() => null); }
+if (BIG) { const r = await loadBig(BIG); ({ C, D, OM, IL, PPL, BW } = r); if (C) { C.osm.roads = D.roads || []; C.osm.rail = D.rail || []; } FILE = BW.file; BNAMES = await getJ(`${BIGBASE}${BIG}/names.json`).catch(() => null); }
 else {
 FILE = IDX.some(w => w.file === qs.get("d")) ? qs.get("d") : IDX[0].file;
 { const [d0, , k0] = FILE.split("_"); document.getElementById("bootH").textContent = d0.replace(/-/g, " ") + (k0 ? ` \u00b7 ${k0} block` : ""); }
@@ -405,11 +421,9 @@ const $ = id => document.getElementById(id);
 // short labels for the window list (the district is already the optgroup) and readable dates: "Flooded village · 16 Jun 2022"
 const shortWin = l => l.replace(/^[^:]+:\s*/, "").replace(/ block/, "").replace(/^./, c => c.toUpperCase()).replace(/\s*\(3 km\)/, "").replace(/\s*\(([^)]+)\)/, " · $1");
 const niceDate = d => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(d); return m ? `${+m[3]} ${"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")[m[2] - 1]} ${m[1]}` : d; };
-{ const grp = {}; for (const w of IDX) (grp[w.district || w.slug] ??= []).push(w);         // one group per district
-  $("win").innerHTML = Object.entries(grp).map(([d, ws]) => `<optgroup label="${d}">` + ws.map(w => `<option value="${w.file}" title="${w.label}" ${w.file === FILE ? "selected" : ""}>${shortWin(w.label)}${w.date ? " · " + niceDate(w.date) : ""}</option>`).join("") + "</optgroup>").join(""); }
-$("win").innerHTML += `<optgroup label="Whole district (pick a size)">` + Object.entries(BIGI).sort((a, b) => a[1].name.localeCompare(b[1].name))
-  .map(([sl, v]) => `<option value="big:${sl}" ${BIG === sl ? "selected" : ""}>${v.name}: whole district · ${Math.round(v.n / 1000)}k buildings</option>`).join("") + "</optgroup>";
-$("win").onchange = e => { const v = e.target.value; location.search = v.startsWith("big:") ? "?big=" + v.slice(4) : "?d=" + v; };
+$("win").innerHTML = (BIG ? "" : `<option value="" selected>Pick a district</option>`) + Object.entries(BIGI).sort((a, b) => a[1].name.localeCompare(b[1].name))   // districts only (3 km blocks retired)
+  .map(([sl, v]) => `<option value="big:${sl}" ${BIG === sl ? "selected" : ""}>${v.name} · ${Math.round(v.n / 1000)}k buildings</option>`).join("") + `<option value="state">All of Assam: state map</option>`;
+$("win").onchange = e => { const v = e.target.value; if (v === "state") location.href = "assam.html"; else if (v.startsWith("big:")) location.search = "?big=" + v.slice(4); };
 if (BW) {                                                                     // big-window bar: size + move across the district
   const bar = document.createElement("div"); bar.id = "bigBar";
   const kmOpts = [["auto", `Auto (${autoKm()} km)`], ["3", "3 km"], ["6", "6 km"], ["9", "9 km"], ["15", "15 km"], ["0", BW.nAll > BIG_MAX ? `Whole district: too big (${Math.round(BW.nAll / 1000)}k buildings)` : "Whole district"]].filter(([v]) => !TIERS[DEV.tier].maxKm || v === "auto" || (+v > 0 && +v <= TIERS[DEV.tier].maxKm) || BW.km === +v);
@@ -1003,9 +1017,10 @@ const inPoly = (P, x, y) => { let k = false; for (let i = 0, j = P.length - 1; i
 let facDone = false, nFac = 0;
 function markFacilities() {
   if (facDone || !C) return; facDone = true;
+  const K = 60, H_ = new Map(); for (const b of blds) { const k = Math.floor(b.cx / K) * 100003 + Math.floor(b.cy / K); (H_.get(k) || H_.set(k, []).get(k)).push(b); }   // 60 m buckets: districts have 100k+ buildings
   for (const p of C.osm.pois) {
     if (MINOR.has(p.c) && p.c !== "fuel") continue;
-    const near = blds.filter(b => Math.abs(b.cx - p.x) < 60 && Math.abs(b.cy - p.y) < 60);
+    const near = []; for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (const b of H_.get((Math.floor(p.x / K) + a) * 100003 + Math.floor(p.y / K) + c) || []) if (Math.abs(b.cx - p.x) < 60 && Math.abs(b.cy - p.y) < 60) near.push(b);
     let hit = near.find(b => inPoly(b.pts, p.x, p.y));
     if (!hit) { const n = near.map(b => [Math.hypot(b.cx - p.x, b.cy - p.y), b]).sort((a, b) => a[0] - b[0])[0]; if (n && n[0] < 15) hit = n[1]; }
     if (hit && !hit.fac) { hit.fac = (POIS[p.c] || [, "#5f6368"])[1]; hit.facName = p.n || POIS[p.c]?.[2]; nFac++; }
@@ -1134,7 +1149,7 @@ function update() {
         : `<span class="h">Roads</span><span>None mapped in OSM here</span><b>-</b>`) +
     (C ? `<span class="h">Facilities (OSM)</span><span>Mapped here</span><b>${C.osm.pois.length}</b><span>With water</span><b>${wetF.length}</b>` +
       wetF.sort((a, b) => b[1] - a[1]).slice(0, 6).map(([p, d]) => `<span>&nbsp;&nbsp;${p.n || POIS[p.c]?.[2] || p.c}</span><b>${d.toFixed(1)} m</b>`).join("") : "") +
-    (C?.trees ? `<span class="h">Trees (Meta 1 m canopy)</span><span>Crowns</span><b>${C.trees.n.toLocaleString("en-IN")}</b><span>Canopy &ge; 3 m</span><b>${Math.round(C.trees.canopy_share * 100)}%</b>` : "") +
+    (C?.trees ? `<span class="h">Trees${BW ? " (district tree layer)" : " (Meta 1 m canopy)"}</span><span>Crowns${BW ? " in this window" : ""}</span><b>${C.trees.n.toLocaleString("en-IN")}</b>` + (C.trees.canopy_share != null ? `<span>Canopy &ge; 3 m</span><b>${Math.round(C.trees.canopy_share * 100)}%</b>` : "") : "") +
     (C?.lc ? `<span class="h">Land cover ${C.lc.year} (MODEL)</span>` + [1, 2, 3, 5, 6].map(k => `<span>&nbsp;&nbsp;${C.lc.classes[k]}</span><b>${Math.round(C.lc.share[C.lc.classes[k]] * 100)}%</b>`).join("") : "");
   $("stats").innerHTML = dec ? dec + `<details id="moreD" class="more"${moreOpen ? " open" : ""}><summary>More: flood depth, buildings, roads, facilities</summary><div class="stats">${rest}</div></details>` : rest;
   $("legX").innerHTML = (window.__safeLeg?.() || "") + (window.__powLeg?.() || "");
@@ -1157,6 +1172,7 @@ function setLook() {
     `<div style="color:var(--muted);margin-top:4px;max-width:220px">Sentinel-1 radar water + FwDET depth on FABDEM 30 m; hover the ground for the depth at a point</div>`;
   if (lcTex && terrMat.map === lcTex) $("legend").innerHTML += C?.lc ? `<div style="margin-top:6px;color:var(--muted)">Land cover ${C.lc.year} (MODEL, 30 m)</div>` +
     [1, 2, 3, 4, 5, 6].map(k => `<div><span class="sw" style="background:${LCC[k]}"></span>${C.lc.classes[k]}</div>`).join("")
+    : BW?.LM ? `<div style="margin-top:6px;color:var(--muted)">Land cover ${BW.LM.year} kharif (our Sentinel-2 model, 30 m, MODEL)</div>` + [1, 2, 3, 4, 5, 6].map(k => `<div><span class="sw" style="background:${LCC[k]}"></span>${BW.LM.classes[k]}</div>`).join("")
     : `<div style="margin-top:6px;color:var(--muted)">Land cover: ESA WorldCover 2021 (satellite classification, 10 m shown at 30 m)</div>` + WCK.map(([c, t]) => `<div><span class="sw" style="background:${c}"></span>${t}</div>`).join("");
   if (C) $("legend").innerHTML += `<div style="margin-top:6px"><span class="sw" style="background:#fff;outline:2px solid #eb5757"></span>Facility with water (MODEL)</div>` +
     (nFac ? `<div><span class="sw" style="background:#d98a84"></span>Building holding an OSM facility (${nFac}), tinted by type</div>` : "");
