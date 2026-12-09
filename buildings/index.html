@@ -184,7 +184,7 @@ body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; 
 { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js",
                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
 </script>
-<link rel="stylesheet" href="css/ink.css?v=23">
+<link rel="stylesheet" href="css/ink.css?v=24">
 </head>
 <body>
 <div id="boot" role="status" aria-live="polite">
@@ -222,7 +222,7 @@ body.hideui #viewBar { opacity: .45; } body.hideui #viewBar:hover { opacity: 1; 
     <div class="pb"><div class="stats" id="stats"></div><div id="omkar"></div><div id="ildas"></div></div></div>
 </div>
 <div id="drone" class="panel"><b>Drone</b> <span id="alt"></span><br><span class="keys">W A S D move · Q / E down / up · arrows turn · Shift fast · V street view</span></div>
-<div id="viewBar"><button id="hideBtn" title="Hide all panels (H)">Hide panels</button><button id="streetBtn" title="Fly down to the busiest road to see traffic and people (V). Press again for the next spot">Street view</button><button id="tourBtn" title="Scenic drone tour of this area (T)">Scenic tour</button><button id="fsBtn" title="Full screen (F)">Full screen</button><button id="mapBtn" title="All of Assam: every window on the state map" onclick="location.href='assam.html'">Assam map</button><button id="moreBtn" title="More view options" onclick="document.body.classList.toggle('vbMore'); this.textContent = document.body.classList.contains('vbMore') ? 'Less' : 'More'">More</button></div>
+<div id="viewBar"><span id="modeSeg"><button data-m="walk" title="Walk at eye level (M cycles modes)">Walk</button><button data-m="drone" class="on" title="Keyboard drone (M cycles modes)">Drone</button><button data-m="orbit" title="Mouse: drag to turn, wheel to zoom (M cycles modes)">Orbit</button><button data-m="flood" title="Glide along the edge of the water (M cycles modes)">Flood</button></span><button id="hideBtn" title="Hide all panels (H)">Hide panels</button><button id="streetBtn" title="Fly down to the busiest road to see traffic and people (V). Press again for the next spot">Street view</button><button id="tourBtn" title="Scenic drone tour of this area (T)">Scenic tour</button><button id="fsBtn" title="Full screen (F)">Full screen</button><button id="mapBtn" title="All of Assam: every window on the state map" onclick="location.href='assam.html'">Assam map</button><button id="moreBtn" title="More view options" onclick="document.body.classList.toggle('vbMore'); this.textContent = document.body.classList.contains('vbMore') ? 'Less' : 'More'">More</button></div>
 <div id="about" class="panel"></div>
 <div id="tip"></div>
 <script type="module">
@@ -424,7 +424,7 @@ if (BW) {                                                                     //
       if (P_.fps < 28 && P_.pr <= P_.min + .01 && i > 0) localStorage.setItem("s25big_km", ks[i - 1]);
       else if (P_.fps > 56 && P_.pr >= P_.max - .01 && i >= 0 && i < ks.length - 1) localStorage.setItem("s25big_km", ks[i + 1]); } catch (e) {} }, 15000);
 }
-$("back").href = `../district.html?d=${D.slug}&look=depth`;
+$("back").href = `${location.port === "8822" ? `http://${location.hostname}:8802/` : "../"}district.html?d=${D.slug}&look=depth`;   // local: the district model runs on its own server (port 8802); live: next to buildings/
 const [GR, GC] = D.grid_shape, RES = D.res, SIZE_X = GC * RES, SIZE_Y = GR * RES;
 const ground = Float32Array.from(D.ground), level = Float32Array.from(D.water_level), perm = Uint8Array.from(D.perm_water);
 const Z0 = ground.reduce((a, b) => Math.min(a, b), 1e9);
@@ -462,7 +462,7 @@ const fogK = () => { if (!BW && !TOUR.on) return 1; const h = camera.position.y 
 const controls = new OrbitControls(camera, renderer.domElement); controls.maxPolarAngle = Math.PI * .47; controls.enableDamping = true;
 // mouse never moves the camera (keyboard drone does: W A S D, Q / E, arrows). Touch drag / pinch stay for phones without keys
 controls.mouseButtons = { LEFT: -1, MIDDLE: -1, RIGHT: -1 };
-document.addEventListener("wheel", e => { if (e.target === renderer.domElement) e.stopPropagation(); }, { capture: true, passive: true });
+document.addEventListener("wheel", e => { if (e.target === renderer.domElement && window.__camMode !== "orbit") e.stopPropagation(); }, { capture: true, passive: true });   // wheel zoom in Orbit mode only
 const hemi = new THREE.HemisphereLight(0xdfe9f3, 0x4a4237, 1.2); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff3e0, 2.4); sun.position.set(SIZE_X / 2 - 1400, 1800, SIZE_Y / 2 + 900); sun.castShadow = true;
 Object.assign(sun.shadow.camera, { left: -2000, right: 2000, top: 2000, bottom: -2000, near: 100, far: 6000 }); sun.shadow.mapSize.set(Q().shadow || 512, Q().shadow || 512); sun.shadow.bias = -0.0004;
@@ -1531,6 +1531,78 @@ function drone(dt) {                                                   // displa
   const wl = sample(level, camera.position.x, SIZE_Y - camera.position.z) + delta, wet = wl - sample(ground, camera.position.x, SIZE_Y - camera.position.z) > .05;
   const h = camera.position.y / V + Z0 - wl; U.uDrone.value.set(camera.position.x, camera.position.z, wet ? Math.max(0, 1 - h / 45) : 0, 0);
 }
+// ---- camera modes (display only): Drone (keyboard flight, above), Walk (eye level on the ground), Orbit (mouse drag / wheel around a point),
+// Flood (the camera glides low along the edge of today's water). Buttons in the view bar, or M to cycle. Mouse moves the camera in Orbit only.
+let MODE = "drone"; const WK = { yaw: 0, pitch: 0, v: new THREE.Vector3(), bob: 0 }, FE = { curve: null, t: 0, len: 1, msg: "" };
+const MODES = ["walk", "drone", "orbit", "flood"], MODE_KEYS = { walk: "W A S D walk · arrows look · Shift run", drone: "W A S D move · Q / E down / up · arrows turn · Shift fast · V street view",
+  orbit: "Drag to turn · right-drag to pan · wheel to zoom", flood: "Gliding along the water's edge · any move key = drone" };
+const gW = (x, y) => (sample(ground, x, y) - Z0) * U.uV.value;                       // ground height in world units at map x, y
+const dryAt = (x, y) => { const l = sample(level, x, y); return l > -900 && l + delta - sample(ground, x, y) < -.2; };   // known dry: no level = river / no data, not land
+function setMode(m) {
+  if (!MODES.includes(m)) return; stopTour(); STREET.on = false; vel.set(0, 0, 0); Object.assign(DR, { yaw: 0, tilt: 0, bank: 0, pitch: 0, bump: 0 });
+  const V = U.uV.value; MODE = window.__camMode = m; document.querySelectorAll("#modeSeg button").forEach(b => b.classList.toggle("on", b.dataset.m === m));
+  const k = document.querySelector("#drone .keys"); if (k) k.textContent = MODE_KEYS[m]; const hb = document.querySelector("#drone b"); if (hb) hb.textContent = m[0].toUpperCase() + m.slice(1);
+  controls.mouseButtons = m === "orbit" ? { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN } : { LEFT: -1, MIDDLE: -1, RIGHT: -1 };
+  controls.enableZoom = controls.enablePan = controls.enableRotate = true;
+  if (m === "walk") {                                                             // land where the camera was looking, facing the same way
+    const t = controls.target, x = t.x, y = SIZE_Y - t.z; camera.getWorldDirection(_f); WK.yaw = Math.atan2(_f.x, -_f.z); WK.pitch = 0; WK.v.set(0, 0, 0);
+    camera.position.set(x, gW(x, y) + 1.7 * V, t.z); walkLook();
+  } else if (m === "orbit") {
+    const off = controls.target.clone().sub(camera.position); if (off.length() < 80 || off.y > -5) { camera.getWorldDirection(_f); controls.target.copy(camera.position).addScaledVector(_f.setY(Math.min(_f.y, -.35)).normalize(), 250); }
+    controls.update();
+  } else if (m === "flood") floodPath();
+}
+function walkLook() { const c = Math.cos(WK.pitch); controls.target.set(camera.position.x + Math.sin(WK.yaw) * c * 10, camera.position.y + Math.sin(WK.pitch) * 10, camera.position.z - Math.cos(WK.yaw) * c * 10); camera.lookAt(controls.target); }
+function walk(dt) {                                                               // 1.4 m/s walk, 5 m/s run; houses block; deep water = float at the surface
+  const V = U.uV.value, sp = keys.has("Shift") ? 5 : 1.4, f = new THREE.Vector3(Math.sin(WK.yaw), 0, -Math.cos(WK.yaw)), r = new THREE.Vector3(Math.cos(WK.yaw), 0, Math.sin(WK.yaw)), wish = new THREE.Vector3();
+  if (keys.has("w")) wish.add(f); if (keys.has("s")) wish.sub(f); if (keys.has("d")) wish.add(r); if (keys.has("a")) wish.sub(r);
+  if (wish.lengthSq()) wish.normalize().multiplyScalar(sp); WK.v.lerp(wish, 1 - Math.exp(-6 * dt));
+  const nx = camera.position.x + WK.v.x * dt, nz = camera.position.z + WK.v.z * dt;
+  if (!roofAt(nx, SIZE_Y - nz)) { camera.position.x = nx; camera.position.z = nz; } else WK.v.multiplyScalar(.2);   // walls: stop at the house
+  WK.yaw += ((keys.has("ArrowRight") ? 1 : 0) - (keys.has("ArrowLeft") ? 1 : 0)) * 1.6 * dt;
+  WK.pitch = Math.max(-1.2, Math.min(1.2, WK.pitch + ((keys.has("ArrowUp") ? 1 : 0) - (keys.has("ArrowDown") ? 1 : 0)) * 1.1 * dt));
+  const x = camera.position.x, y = SIZE_Y - camera.position.z, d = depthAt(x, y), g = gW(x, y), moving = WK.v.length() > .3;
+  WK.bob += dt * WK.v.length() * 2.2; const eye = d > 1.4 ? g + (d + .3) * V : g + (1.7 + (moving ? Math.sin(WK.bob * 2) * .03 : 0)) * V;
+  camera.position.y += (eye - camera.position.y) * (1 - Math.exp(-10 * dt)); walkLook();
+  $("alt").textContent = `${d > .05 ? (d > 1.4 ? `water ${d.toFixed(1)} m deep: too deep to wade` : `wading, water ${d.toFixed(1)} m`) : "dry ground"} · ${Math.round(PERF.fps)} fps`;
+}
+function floodPath() {                                                            // edge of today's water near the view: wet cell next to a dry one, chained into a path
+  const c = controls.target, cx = c.x, cy = SIZE_Y - c.z, R = Math.min(4000, Math.max(SIZE_X, SIZE_Y) / 2), st = 30, pts = [];
+  const wet = (x, y) => { if (x < 0 || y < 0 || x > SIZE_X || y > SIZE_Y) return false; const d = depthAt(x, y); return d > .1; };
+  for (let y = Math.max(0, cy - R); y < Math.min(SIZE_Y, cy + R); y += st) for (let x = Math.max(0, cx - R); x < Math.min(SIZE_X, cx + R); x += st)
+    if (wet(x, y) && [[st, 0], [-st, 0], [0, st], [0, -st]].some(([a, b]) => { const q = x + a, r = y + b; return q >= 0 && r >= 0 && q <= SIZE_X && r <= SIZE_Y && dryAt(q, r); }) && !roofAt(x, y)) pts.push([x, y]);
+  const homes = pts.filter(([x, y]) => { for (let a = -90; a <= 90; a += 30) for (let b = -90; b <= 90; b += 30) if (roofAt(x + a, y + b)) return true; return false; });   // where houses meet the water
+
+  if (pts.length < 10) { FE.curve = null; $("alt").textContent = "No flood edge near here: try another day or place"; setMode("drone"); return; }
+  const used = new Uint8Array(pts.length), near = (x, y) => { let b = -1, bd = 1e18; for (let i = 0; i < pts.length; i++) if (!used[i]) { const d = (pts[i][0] - x) ** 2 + (pts[i][1] - y) ** 2; if (d < bd) { bd = d; b = i; } } return [b, Math.sqrt(bd)]; };
+  let best = []; for (let tries = 0; tries < 6 && best.length < 60; tries++) {     // greedy chain from the edge point nearest the view; keep the longest of a few starts
+    const h0 = homes.length ? homes[tries ? (Math.random() * homes.length) | 0 : homes.reduce((b, p, k) => (p[0] - cx) ** 2 + (p[1] - cy) ** 2 < (homes[b][0] - cx) ** 2 + (homes[b][1] - cy) ** 2 ? k : b, 0)] : [cx, cy];   // start where houses meet the water
+    used.fill(0); let [i] = near(h0[0], h0[1]); if (i < 0) break; const path = [];
+    while (i >= 0 && path.length < 400) { used[i] = 1; path.push(pts[i]); const [j, d] = near(pts[i][0], pts[i][1]); if (j < 0 || d > 3 * st) break; i = j; }
+    if (path.length > best.length) best = path; }
+  const P = best.filter((_, k) => k % 3 === 0); if (P.length < 4) { setMode("drone"); return; }
+  FE.curve = new THREE.CatmullRomCurve3(P.map(([x, y]) => new THREE.Vector3(x, 0, SIZE_Y - y)), false, "centripetal", .5); FE.len = FE.curve.getLength(); FE.t = 0;
+}
+const _fp = new THREE.Vector3(), _fq = new THREE.Vector3(), _fn = new THREE.Vector3();
+function floodStep(dt) {                                                          // 14 m/s; camera 90 m behind and 60 m above the edge, looking at it 60 m ahead: land and water both in frame
+  if (!FE.curve) return; const V = U.uV.value; FE.t += 14 * dt / FE.len; if (FE.t >= 1) { floodPath(); return; }
+  const a = Math.max(0, FE.t - 90 / FE.len), b = Math.min(1, FE.t + 60 / FE.len); FE.curve.getPointAt(a, _fp); FE.curve.getPointAt(b, _fq);
+  const cy = Math.max(gW(_fp.x, SIZE_Y - _fp.z), gW(_fq.x, SIZE_Y - _fq.z)) + 60 * V, k = 1 - Math.exp(-(FE.t * FE.len < 40 ? 6 : 1.5) * dt);
+  camera.position.lerp(_fn.set(_fp.x, cy, _fp.z), k); controls.target.lerp(_fq.setY(gW(_fq.x, SIZE_Y - _fq.z)), k); camera.lookAt(controls.target);
+  $("alt").textContent = `along the water's edge · ${Math.round(FE.t * FE.len / 1000 * 10) / 10} of ${Math.round(FE.len / 100) / 10} km · ${Math.round(PERF.fps)} fps`;
+}
+function stepMode(dt) {
+  if (MODE === "walk") walk(dt);
+  else if (MODE === "flood") { if (["w", "a", "s", "d", "q", "e"].some(k => keys.has(k))) setMode("drone"); else floodStep(dt); }
+  else if (MODE === "orbit") { controls.update(); const V = U.uV.value, g = gW(camera.position.x, SIZE_Y - camera.position.z) + 8 * V; if (camera.position.y < g) camera.position.y = g;
+    $("alt").textContent = `${Math.round(camera.position.distanceTo(controls.target))} m from the centre · ${Math.round(PERF.fps)} fps`; }
+  else { drone(dt); controls.update(); }
+}
+document.querySelectorAll("#modeSeg button").forEach(b => b.onclick = e => { e.stopPropagation(); setMode(b.dataset.m); });
+addEventListener("keydown", e => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.metaKey || e.ctrlKey) return; if (e.key === "m" || e.key === "M") setMode(MODES[(MODES.indexOf(MODE) + 1) % MODES.length]); });
+window.__mode = () => { const p = camera.position, t = controls.target, V = U.uV.value; return { mode: MODE, fe: FE.curve ? Math.round(FE.len) : 0,
+  camAboveGround: Math.round((p.y - gW(p.x, SIZE_Y - p.z)) / V), camDepth: +depthAt(p.x, SIZE_Y - p.z).toFixed(2), tgtDepth: +depthAt(t.x, SIZE_Y - t.z).toFixed(2), dist: Math.round(p.distanceTo(t)),
+  edge: FE.curve ? FE.curve.points.slice(0, 6).map(q => +depthAt(q.x, SIZE_Y - q.z).toFixed(2)) : null }; }; window.__setMode = setMode;
 // ================= 4D: the monsoon replayed day by day (big windows) =================
 // Every Sentinel-1 pass over the district (twin/<date>.u8.gz, 30 m, FwDET depth) becomes the water on this day; between passes the last
 // pass holds (shown as "N days old": radar sees the ground only every few days). Level carried 300 m into villages, same rule as the
@@ -2303,7 +2375,7 @@ if (CINE) {   // cinema layers get the scene internals through one object (gette
   for (const m of ["./js/cine_life.js", "./js/cine_cam.js"]) { try { const mod = await import(m); await mod.init?.(window.__cineAPI); } catch (e) { console.error("cine module", m, e); } }
 }
 function frame() {
-  const raw = FIXED ? 1 / 30 : clock.getDelta(), dt = Math.min(raw, .1); TT += dt; if (!FIXED) stepPerf(raw); lodTick(); step4D(dt); if (T4.tw) stepTw(dt); U.uTime.value = TT; if (TOUR.on) stepTour(dt); else if (STREET.on) stepStreet(dt); else if (!window.__cineCamOn) { drone(dt); controls.update(); } stepTod(dt); stepWeather(dt); stepFloat(dt, TT); stepTraffic(dt); stepTrains(dt);
+  const raw = FIXED ? 1 / 30 : clock.getDelta(), dt = Math.min(raw, .1); TT += dt; if (!FIXED) stepPerf(raw); lodTick(); step4D(dt); if (T4.tw) stepTw(dt); U.uTime.value = TT; if (TOUR.on) stepTour(dt); else if (STREET.on) stepStreet(dt); else if (!window.__cineCamOn) stepMode(dt); stepTod(dt); stepWeather(dt); stepFloat(dt, TT); stepTraffic(dt); stepTrains(dt);
   for (const f of CINE_STEPS) f(dt, TT);
   sunSprite.position.copy(camera.position).addScaledVector(sunDir, 9000); if (!window.__cineCamOn) droneShake(TT);
   { const nr = Math.min(400, Math.max(2, camera.position.y * .04));   // near plane follows height: 2 m near the ground, up to 400 m from 10 km up (stops water / ground flicker on whole-district views)
